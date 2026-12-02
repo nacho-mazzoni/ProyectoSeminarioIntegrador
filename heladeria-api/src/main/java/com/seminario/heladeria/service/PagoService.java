@@ -176,6 +176,14 @@ public class PagoService {
     }
 
     @Transactional
+    public void actualizarMonto(Pedido pedido) {
+        pagoRepository.findByPedidoIdPedido(pedido.getIdPedido()).ifPresent(pago -> {
+            pago.setMonto(pedido.getTotal());
+            pagoRepository.save(pago);
+        });
+    }
+
+    @Transactional
     public void marcarCancelado(Pago pago) {
         pago.setEstadoPago("cancelado");
         pagoRepository.save(pago);
