@@ -94,14 +94,13 @@ class PedidoControllerTest {
         var pedido = new Pedido();
         var response = new PedidoResponse();
         when(clienteService.findById(eq(1L))).thenReturn(cliente);
-        when(pedidoService.crearConPago(eq(cliente), any(PedidoRequest.class)))
-                .thenReturn(new PedidoService.PedidoCreado(pedido, null));
+        when(pedidoService.crear(eq(cliente), any(PedidoRequest.class))).thenReturn(pedido);
         when(pedidoService.buildResponse(pedido)).thenReturn(response);
 
         mockMvc.perform(post("/api/pedidos").with(authentication(auth(1L)))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"idDireccion\":1,\"idZona\":1,\"metodoEntrega\":\"delivery\",\"detalles\":[{\"idProducto\":1,\"cantidad\":2}]}"))
+                        .content("{\"idDireccion\":1,\"idZona\":1,\"metodoEntrega\":\"delivery\",\"metodoPago\":\"efectivo\",\"detalles\":[{\"idProducto\":1,\"cantidad\":2}]}"))
                 .andExpect(status().isOk());
     }
 

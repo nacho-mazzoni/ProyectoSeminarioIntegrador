@@ -16,6 +16,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import com.seminario.heladeria.repository.ClienteRepository;
 
 import java.util.List;
 import java.util.Optional;
@@ -99,14 +101,14 @@ class AdminUsuariosControllerTest {
         rol.setNombreRol("Cliente");
         when(usuarioRepository.findByEmail("nuevo@test.com")).thenReturn(Optional.empty());
         when(rolRepository.findById(2L)).thenReturn(Optional.of(rol));
-        when(passwordEncoder.encode("secret1")).thenReturn("hash");
+        when(passwordEncoder.encode("secret123")).thenReturn("hash");
         when(usuarioRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(clienteRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         mockMvc.perform(post("/api/admin/usuarios").with(user("admin@test.com"))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"nuevo@test.com\",\"password\":\"secret1\",\"idRol\":2}"))
+                        .content("{\"email\":\"nuevo@test.com\",\"password\":\"secret123\",\"idRol\":2}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.email").value("nuevo@test.com"))
                 .andExpect(jsonPath("$.rol").value("CLIENTE"));
@@ -123,7 +125,7 @@ class AdminUsuariosControllerTest {
         mockMvc.perform(post("/api/admin/usuarios").with(user("admin@test.com"))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"email\":\"admin2@test.com\",\"password\":\"secret1\",\"idRol\":1}"))
+                        .content("{\"email\":\"admin2@test.com\",\"password\":\"secret123\",\"idRol\":1}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("No se puede crear un usuario con rol Administrador"));
     }

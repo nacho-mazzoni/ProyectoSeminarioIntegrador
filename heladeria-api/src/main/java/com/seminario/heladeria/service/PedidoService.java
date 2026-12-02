@@ -1,13 +1,11 @@
 package com.seminario.heladeria.service;
 
-import com.seminario.heladeria.dto.request.EditarPedidoRequest;
 import com.seminario.heladeria.dto.request.PedidoRequest;
 import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.entity.*;
-import com.seminario.heladeria.repository.*;
 import com.seminario.heladeria.exception.BusinessRuleException;
 import com.seminario.heladeria.exception.ResourceNotFoundException;
-import jakarta.persistence.EntityManager;
+import com.seminario.heladeria.repository.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,19 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class PedidoService {
 
-    private static final String ENTREGA_DELIVERY = "delivery";
+    static final String ENTREGA_DELIVERY = "delivery";
+    static final String ENTREGA_RETIRO = "retiro";
 
     private final PedidoRepository pedidoRepository;
     private final DetallePedidoRepository detallePedidoRepository;
@@ -38,7 +32,7 @@ public class PedidoService {
     private final DireccionService direccionService;
     private final HistorialEstadoRepository historialEstadoRepository;
     private final PagoService pagoService;
-    private final EntityManager entityManager;
+    private final StockService stockService;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          DetallePedidoRepository detallePedidoRepository,
@@ -49,7 +43,7 @@ public class PedidoService {
                          DireccionService direccionService,
                          HistorialEstadoRepository historialEstadoRepository,
                          PagoService pagoService,
-                         EntityManager entityManager) {
+                         StockService stockService) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.productoRepository = productoRepository;
@@ -59,7 +53,7 @@ public class PedidoService {
         this.direccionService = direccionService;
         this.historialEstadoRepository = historialEstadoRepository;
         this.pagoService = pagoService;
-        this.entityManager = entityManager;
+        this.stockService = stockService;
     }
 
     public List<Pedido> findByCliente(Long idCliente) {
@@ -78,85 +72,41 @@ public class PedidoService {
         return pedidoRepository.findAllByOrderByFechaDesc();
     }
 
+    // ---------------------------------------------------------------------
+    // Cancellation
+    // ---------------------------------------------------------------------
+
     @Transactional
     public Pedido cancelar(Pedido pedido) {
-        return cancelar(pedido, "Cancelado por el cliente");
+        return cancelar(pedido, "Cancelado por el cliente", null);
     }
 
     @Transactional
-    public Pedido cancelar(Pedido pedido, String notas) {
-        String estadoActual = getUltimoEstado(pedido.getIdPedido());
+    public Pedido cancelar(Pedido pedido, String motivo) {
+        return cancelar(pedido, motivo, null);
+    }
 
-        if (!"PENDIENTE".equals(estadoActual) && !"EN_PREPARACION".equals(estadoActual)) {
+    /** Only PENDIENTE or EN_PREPARACION orders can be cancelled; stock is given back. */
+    @Transactional
+    public Pedido cancelar(Pedido pedido, String motivo, Usuario operador) {
+        EstadoPedido estadoActual = EstadoPedido.parse(getUltimoEstado(pedido.getIdPedido()));
+
+        if (estadoActual != EstadoPedido.PENDIENTE && estadoActual != EstadoPedido.EN_PREPARACION) {
             log.error("Intento de cancelar pedido {} con estado {}", pedido.getIdPedido(), estadoActual);
             throw new BusinessRuleException("Solo se pueden cancelar pedidos pendientes o en preparación");
         }
 
-        restaurarStock(pedido.getIdPedido());
+        stockService.reponerPedido(pedido.getIdPedido());
 
         HistorialEstado historial = new HistorialEstado();
         historial.setFechaHora(Instant.now());
-        historial.setEstado("CANCELADO");
-        historial.setNotas(notas != null ? notas : "Cancelado por el cliente");
+        historial.setEstado(EstadoPedido.CANCELADO.name());
+        historial.setNotas(motivo);
         historial.setPedido(pedido);
+        historial.setOperador(operador);
         historialEstadoRepository.save(historial);
 
         return pedido;
-    }
-
-    @Transactional
-    public Pedido editar(Pedido pedido, EditarPedidoRequest request) {
-        String estadoActual = getUltimoEstado(pedido.getIdPedido());
-        if (!"PENDIENTE".equals(estadoActual)) {
-            log.error("Intento de editar pedido {} con estado {}", pedido.getIdPedido(), estadoActual);
-            throw new BusinessRuleException("Solo se pueden editar pedidos pendientes");
-        }
-        if (PagoService.MERCADO_PAGO.equals(pagoService.getMetodoPago(pedido.getIdPedido()))) {
-            // The MP checkout preference was created with the original total.
-            throw new BusinessRuleException(
-                    "Los pedidos con Mercado Pago no se pueden editar. Cancelalo y hacé uno nuevo.");
-        }
-
-        restaurarStock(pedido.getIdPedido());
-        detallePedidoRepository.deleteByPedidoIdPedido(pedido.getIdPedido());
-
-        if (request.getIdDireccion() != null && request.getIdDireccion() > 0) {
-            pedido.setDireccion(resolverDireccion(request.getIdDireccion(), pedido.getCliente()));
-        }
-        validarEntrega(pedido.getMetodoEntrega(), pedido.getDireccion());
-
-        Promocion promocion = resolverPromocion(request.getCodigoPromocion());
-        pedido.setPromocion(promocion);
-
-        BigDecimal subtotal = agregarDetalles(pedido, request.getDetalles());
-        pedido.setTotal(calcularTotal(subtotal, promocion, pedido.getMetodoEntrega(), pedido.getDireccion()));
-        pedido = pedidoRepository.save(pedido);
-        pagoService.actualizarMonto(pedido);
-
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(Instant.now());
-        historial.setEstado("PENDIENTE");
-        historial.setNotas("Pedido modificado por el cliente");
-        historial.setPedido(pedido);
-        historialEstadoRepository.save(historial);
-
-        return pedido;
-    }
-
-    public record PedidoCreado(Pedido pedido, String initPoint) {}
-
-    /**
-     * Creates the order, its payment record and (for Mercado Pago) the checkout preference
-     * in a single transaction: if Mercado Pago fails, the order and stock changes roll back.
-     */
-    @Transactional
-    public PedidoCreado crearConPago(Cliente cliente, PedidoRequest request) {
-        Pedido pedido = crear(cliente, request);
-        String initPoint = null;
-        if (PagoService.MERCADO_PAGO.equals(request.getMetodoPago())) {
-            initPoint = pagoService.crearPreferenciaMP(pedido);
-        }
-        return new PedidoCreado(pedido, initPoint);
     }
 
     /**
@@ -169,58 +119,91 @@ public class PedidoService {
         Pedido pedido = pago.getPedido();
         String estadoActual = getUltimoEstado(pedido.getIdPedido());
 
-        if ("PENDIENTE".equals(estadoActual)) {
-            cancelar(pedido, "Cancelado automáticamente: el pago con Mercado Pago no se completó a tiempo");
+        if (EstadoPedido.PENDIENTE.name().equals(estadoActual)) {
+            cancelar(pedido, "Cancelado automáticamente: el pago con Mercado Pago no se completó a tiempo", null);
             pagoService.marcarCancelado(pago);
             return true;
         }
-        if ("CANCELADO".equals(estadoActual)) {
+        if (EstadoPedido.CANCELADO.name().equals(estadoActual)) {
             pagoService.marcarCancelado(pago);
         }
         return false;
     }
 
+    // ---------------------------------------------------------------------
+    // Creation
+    // ---------------------------------------------------------------------
+
+    /**
+     * Creates the order, discounts stock and creates its payment (for Mercado Pago also the
+     * checkout preference) in one transaction: any failure rolls everything back.
+     * All prices and totals are computed here, never trusted from the client.
+     */
     @Transactional
     public Pedido crear(Cliente cliente, PedidoRequest request) {
-        Direccion direccion = resolverDireccion(request.getIdDireccion(), cliente);
-        validarEntrega(request.getMetodoEntrega(), direccion);
+        String metodoEntrega = normalizar(request.getMetodoEntrega());
+        String metodoPago = normalizar(request.getMetodoPago());
+        if (!ENTREGA_RETIRO.equals(metodoEntrega) && !ENTREGA_DELIVERY.equals(metodoEntrega)) {
+            throw new BusinessRuleException("Método de entrega inválido");
+        }
+        if (!PagoService.EFECTIVO.equals(metodoPago) && !PagoService.MERCADO_PAGO.equals(metodoPago)) {
+            throw new BusinessRuleException("Método de pago inválido");
+        }
+        if (request.getDetalles() == null || request.getDetalles().isEmpty()) {
+            throw new BusinessRuleException("El pedido debe tener al menos un producto");
+        }
+
+        Direccion direccion = resolverDireccion(metodoEntrega, request.getIdDireccion(), cliente);
         Promocion promocion = resolverPromocion(request.getCodigoPromocion());
 
         Pedido pedido = new Pedido();
         pedido.setFecha(Instant.now());
-        pedido.setMetodoEntrega(request.getMetodoEntrega());
+        pedido.setNumeroSeguimiento(generarNumeroSeguimiento());
+        pedido.setMetodoEntrega(metodoEntrega);
         pedido.setCliente(cliente);
         pedido.setDireccion(direccion);
         pedido.setPromocion(promocion);
         pedido.setTotal(BigDecimal.ZERO);
         pedido = pedidoRepository.save(pedido);
 
-        BigDecimal subtotal = agregarDetalles(pedido, request.getDetalles());
-        pedido.setTotal(calcularTotal(subtotal, promocion, request.getMetodoEntrega(), direccion));
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (PedidoRequest.DetalleRequest detReq : request.getDetalles()) {
+            subtotal = subtotal.add(construirDetalle(pedido, detReq));
+        }
+        stockService.descontar(request.getDetalles());
+
+        pedido.setTotal(calcularTotal(subtotal, promocion, metodoEntrega, direccion));
         pedido = pedidoRepository.save(pedido);
 
-        if (PagoService.MERCADO_PAGO.equals(request.getMetodoPago())) {
+        HistorialEstado historial = new HistorialEstado();
+        historial.setFechaHora(Instant.now());
+        historial.setEstado(EstadoPedido.PENDIENTE.name());
+        historial.setPedido(pedido);
+        historialEstadoRepository.save(historial);
+
+        if (PagoService.MERCADO_PAGO.equals(metodoPago)) {
             pagoService.crearPagoConMP(pedido);
         } else {
             pagoService.crearPagoEfectivo(pedido);
         }
 
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(Instant.now());
-        historial.setEstado("PENDIENTE");
-        historial.setPedido(pedido);
-        historialEstadoRepository.save(historial);
-
         return pedido;
     }
 
-    // ---------------------------------------------------------------------
-    // Shared order building / validation (used by crear and editar)
-    // ---------------------------------------------------------------------
+    private static String generarNumeroSeguimiento() {
+        return "RH-" + UUID.randomUUID().toString().replace("-", "").substring(0, 20).toUpperCase(Locale.ROOT);
+    }
 
-    private Direccion resolverDireccion(Long idDireccion, Cliente cliente) {
-        if (idDireccion == null || idDireccion <= 0) {
+    private Direccion resolverDireccion(String metodoEntrega, Long idDireccion, Cliente cliente) {
+        boolean tieneDireccion = idDireccion != null && idDireccion > 0;
+        if (!ENTREGA_DELIVERY.equals(metodoEntrega)) {
+            if (tieneDireccion) {
+                throw new BusinessRuleException("El retiro en local no admite dirección");
+            }
             return null;
+        }
+        if (!tieneDireccion) {
+            throw new BusinessRuleException("La entrega a domicilio requiere una dirección");
         }
         Direccion direccion = direccionService.findById(idDireccion);
         if (direccion.getCliente() == null
@@ -231,44 +214,30 @@ public class PedidoService {
         return direccion;
     }
 
-    private void validarEntrega(String metodoEntrega, Direccion direccion) {
-        if (ENTREGA_DELIVERY.equalsIgnoreCase(metodoEntrega) && direccion == null) {
-            throw new BusinessRuleException("Para delivery tenés que elegir una dirección de entrega");
-        }
-    }
-
     private Promocion resolverPromocion(String codigo) {
         if (codigo == null || codigo.isBlank()) {
             return null;
         }
-        Promocion promocion = promocionRepository.findByCodigoAndActivaTrue(codigo)
-                .orElseThrow(() -> new BusinessRuleException("Promoción inválida o inactiva"));
-        if (!promocion.estaVigente(Instant.now())) {
-            log.error("Intento de usar promoción fuera de vigencia: {}", codigo);
-            throw new BusinessRuleException("La promoción no está vigente");
-        }
-        return promocion;
+        return promocionRepository.findVigenteByCodigo(codigo.trim().toUpperCase(Locale.ROOT), Instant.now())
+                .orElseThrow(() -> new BusinessRuleException("Promoción inválida, inactiva o fuera de vigencia"));
     }
 
-    /** Validates and saves every order line, then discounts stock. Returns the subtotal. */
-    private BigDecimal agregarDetalles(Pedido pedido, List<PedidoRequest.DetalleRequest> detalles) {
-        BigDecimal subtotal = BigDecimal.ZERO;
-        for (PedidoRequest.DetalleRequest detReq : detalles) {
-            subtotal = subtotal.add(construirDetalle(pedido, detReq));
-        }
-        descontarStock(detalles);
-        return subtotal;
-    }
-
+    /** Validates and saves one order line. Returns its subtotal (unit price x quantity). */
     private BigDecimal construirDetalle(Pedido pedido, PedidoRequest.DetalleRequest detReq) {
         Producto producto = productoRepository.findById(detReq.getIdProducto())
                 .orElseThrow(() -> {
-                    log.error("Producto no encontrado al crear/editar pedido: {}", detReq.getIdProducto());
+                    log.error("Producto no encontrado al crear pedido: {}", detReq.getIdProducto());
                     return new ResourceNotFoundException("Producto no encontrado: " + detReq.getIdProducto());
                 });
+        if (!Boolean.TRUE.equals(producto.getActivo())) {
+            throw new BusinessRuleException("El producto no está disponible: " + producto.getNombre());
+        }
+        if (detReq.getCantidad() == null || detReq.getCantidad() <= 0) {
+            throw new BusinessRuleException("La cantidad debe ser positiva");
+        }
+
         List<Long> idsSabor = detReq.getIdsSabor() != null ? detReq.getIdsSabor() : List.of();
         List<Long> idsAdicional = detReq.getIdsAdicional() != null ? detReq.getIdsAdicional() : List.of();
-
         validarSabores(producto, idsSabor);
 
         DetallePedido detalle = new DetallePedido();
@@ -281,7 +250,7 @@ public class PedidoService {
             Sabor sabor = saborRepository.findById(idSabor)
                     .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado: " + idSabor));
             if (!Boolean.TRUE.equals(sabor.getDisponible())) {
-                throw new BusinessRuleException("El sabor " + sabor.getNombre() + " no está disponible");
+                throw new BusinessRuleException("El sabor no está disponible: " + sabor.getNombre());
             }
             DetallePedidoSabor dps = new DetallePedidoSabor();
             dps.setId(new DetallePedidoSaborId(null, idSabor));
@@ -297,7 +266,7 @@ public class PedidoService {
             Adicional adic = adicionalRepository.findById(idAdicional)
                     .orElseThrow(() -> new ResourceNotFoundException("Adicional no encontrado: " + idAdicional));
             if (!Boolean.TRUE.equals(adic.getDisponible())) {
-                throw new BusinessRuleException("El adicional " + adic.getNombre() + " no está disponible");
+                throw new BusinessRuleException("El adicional no está disponible: " + adic.getNombre());
             }
             if (adic.getPrecioExtra() != null) {
                 precioAdicionales = precioAdicionales.add(adic.getPrecioExtra());
@@ -318,7 +287,14 @@ public class PedidoService {
     }
 
     private void validarSabores(Producto producto, List<Long> idsSabor) {
-        if (Boolean.TRUE.equals(producto.getCategoria().getRequiereSabores()) && idsSabor.isEmpty()) {
+        if (new HashSet<>(idsSabor).size() != idsSabor.size()) {
+            throw new BusinessRuleException("No se permiten sabores repetidos");
+        }
+        boolean requiereSabores = Boolean.TRUE.equals(producto.getCategoria().getRequiereSabores());
+        if (!requiereSabores && !idsSabor.isEmpty()) {
+            throw new BusinessRuleException("El producto no admite sabores");
+        }
+        if (requiereSabores && idsSabor.isEmpty()) {
             throw new BusinessRuleException("El producto " + producto.getNombre() + " requiere al menos un sabor");
         }
         if (idsSabor.size() > producto.getMaxSabores()) {
@@ -369,13 +345,16 @@ public class PedidoService {
         return total.setScale(2, RoundingMode.HALF_UP);
     }
 
+    // ---------------------------------------------------------------------
+    // Responses / helpers
+    // ---------------------------------------------------------------------
+
     public PedidoResponse buildResponse(Pedido pedido) {
         PedidoResponse response = PedidoResponse.from(pedido);
 
-        String metodoPago = pagoService.getMetodoPago(pedido.getIdPedido());
-        String estadoPago = pagoService.getEstadoPago(pedido.getIdPedido());
-        response.setMetodoPago(metodoPago);
-        response.setEstadoPago(estadoPago);
+        response.setMetodoPago(pagoService.getMetodoPago(pedido.getIdPedido()));
+        response.setEstadoPago(pagoService.getEstadoPago(pedido.getIdPedido()));
+        response.setInitPoint(pagoService.getInitPoint(pedido.getIdPedido()));
 
         List<DetallePedido> detalles = detallePedidoRepository.findByPedidoIdPedido(pedido.getIdPedido());
         List<PedidoResponse.DetallePedidoResponse> detalleResponses = new ArrayList<>();
@@ -410,52 +389,10 @@ public class PedidoService {
                 .stream()
                 .reduce((first, second) -> second)
                 .map(HistorialEstado::getEstado)
-                .orElse("PENDIENTE");
+                .orElse(EstadoPedido.PENDIENTE.name());
     }
 
-    private void restaurarStock(Long idPedido) {
-        Map<Long, Integer> porProducto = new TreeMap<>();
-        for (DetallePedido detalle : detallePedidoRepository.findByPedidoIdPedido(idPedido)) {
-            porProducto.merge(detalle.getProducto().getIdProducto(), detalle.getCantidad(), Integer::sum);
-        }
-        Instant ahora = Instant.now();
-        porProducto.forEach((idProducto, cantidad) -> {
-            productoRepository.reponerStock(idProducto, cantidad, ahora);
-            refrescarProducto(idProducto);
-        });
-    }
-
-    /**
-     * Bulk UPDATEs bypass the persistence context: reload the Producto if it is already
-     * managed so later reads in the same transaction see the real stock.
-     */
-    private void refrescarProducto(Long idProducto) {
-        Producto cargado = entityManager.find(Producto.class, idProducto);
-        if (cargado != null) {
-            entityManager.refresh(cargado);
-        }
-    }
-
-    /**
-     * Discounts stock with one atomic UPDATE per product. Quantities are grouped per product
-     * (two lines of the same product can't jointly exceed stock) and processed in id order
-     * so concurrent orders lock rows in the same order and don't deadlock.
-     */
-    private void descontarStock(List<PedidoRequest.DetalleRequest> detalles) {
-        Map<Long, Integer> porProducto = new TreeMap<>();
-        for (PedidoRequest.DetalleRequest d : detalles) {
-            porProducto.merge(d.getIdProducto(), d.getCantidad(), Integer::sum);
-        }
-        Instant ahora = Instant.now();
-        porProducto.forEach((idProducto, cantidad) -> {
-            if (productoRepository.descontarStock(idProducto, cantidad, ahora) == 0) {
-                String nombre = productoRepository.findById(idProducto)
-                        .map(Producto::getNombre)
-                        .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + idProducto));
-                log.error("Stock insuficiente para {} (solicitado {})", nombre, cantidad);
-                throw new BusinessRuleException("Stock insuficiente para: " + nombre);
-            }
-            refrescarProducto(idProducto);
-        });
+    private static String normalizar(String value) {
+        return value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
     }
 }

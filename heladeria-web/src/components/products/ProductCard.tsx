@@ -15,6 +15,7 @@ import { cn, isStaff } from "@/lib/utils";
 export function ProductCard({ product }: { product: ProductoResponse }) {
   const { addItem } = useCart();
   const { isAuthenticated, user } = useAuth();
+  const sinStock = product.stockEnvases <= 0;
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -23,11 +24,12 @@ export function ProductCard({ product }: { product: ProductoResponse }) {
       toast.info("Seleccioná los sabores en la página del producto");
       return;
     }
+    if (sinStock) { toast.error("Este producto no tiene stock disponible"); return; }
     addItem(product, 1, [], []);
     toast.success(`${product.nombre} agregado al carrito`);
   };
 
-  const canAdd = isAuthenticated && !isStaff(user?.rol);
+  const canAdd = isAuthenticated && !isStaff(user?.rol) && !sinStock;
 
   return (
     <Link

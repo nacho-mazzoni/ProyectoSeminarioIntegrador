@@ -25,7 +25,7 @@ app:
     expiration: ${JWT_EXPIRATION:86400000}
 
 mercadopago:
-  access-token: ${MP_ACCESS_TOKEN}
+  access-token: ${MP_ACCESS_TOKEN:}
   notification-url: ${MP_NOTIFICATION_URL:}
   webhook-secret: ${MP_WEBHOOK_SECRET:}
   preference-ttl-minutes: ${MP_PREFERENCE_TTL_MINUTES:30}

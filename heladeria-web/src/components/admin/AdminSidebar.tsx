@@ -9,6 +9,7 @@ import {
   Droplets,
   Sparkles,
   Tags,
+  BadgePercent,
   Truck,
   Users,
   LogOut,
@@ -29,15 +30,19 @@ const links = [
   { href: "/admin/categorias", label: "Categorías", icon: Tags },
   { href: "/admin/zonas", label: "Zonas de envío", icon: Truck },
   { href: "/admin/usuarios", label: "Usuarios", icon: Users },
+  { href: "/admin/promociones", label: "Promociones", icon: BadgePercent },
 ];
+
+const CAJERO_LINKS = ["/admin/pedidos", "/admin/productos", "/admin/promociones"];
 
 export function AdminSidebar({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const router = useRouter();
 
+  // Cashiers manage orders, products and promotions only (spec).
   const visibleLinks = user?.rol === "CAJERO"
-    ? links.filter((link) => link.href === "/admin/pedidos")
+    ? links.filter((link) => CAJERO_LINKS.includes(link.href))
     : links;
 
   return (

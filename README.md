@@ -157,6 +157,9 @@ Todos los secretos se administran desde `.env` (archivo local, ignorado por Git)
 | `JWT_EXPIRATION`        | No                | Expiración del token en milisegundos (por defecto `86400000` = 1 día).   |
 | `MP_ACCESS_TOKEN`       | No*               | Access Token de Mercado Pago (solo para pagos con Mercado Pago).         |
 | `MP_NOTIFICATION_URL`   | No                | URL de notificaciones de pago de Mercado Pago.                           |
+| `MP_WEBHOOK_SECRET`     | Recomendada con MP | Secreto para validar la firma HMAC (`x-signature`) de las notificaciones. Sin él no se valida la firma, pero cada pago igual se verifica contra la API de Mercado Pago. |
+| `MP_PREFERENCE_TTL_MINUTES` | No            | Minutos para pagar con Mercado Pago antes de que el pedido se cancele y se reponga el stock (por defecto `30`). |
+| `APP_CORS_ALLOWED_ORIGINS` | No             | Orígenes del frontend permitidos, separados por coma (por defecto `http://localhost:3000`). |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | No | Solo para el perfil `prod` (producción).                   |
 
 \* Sin `MP_ACCESS_TOKEN` el sistema funciona con pagos en **efectivo**; la creación de
@@ -172,6 +175,9 @@ El script de seed carga datos de demostración (usuarios con contraseña encript
 |--------------|-----------------------|----------------|
 | Administrador| `admin@heladeria.com` | `admin123`     |
 | Cliente      | `cliente@test.com`    | `password123`  |
+
+El rol `Cajero` se crea en el seed y puede acceder al Backoffice de pedidos,
+productos y promociones. No tiene acceso a usuarios, roles, reportes ni al checkout.
 
 ---
 

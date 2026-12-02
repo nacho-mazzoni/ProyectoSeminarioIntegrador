@@ -32,4 +32,5 @@ public interface ProductoRepository extends JpaRepository<Producto, Long>, JpaSp
              WHERE p.idProducto = :id
             """)
     int reponerStock(@Param("id") Long id, @Param("cantidad") int cantidad, @Param("ahora") Instant ahora);
+    List<Producto> findByActivoTrueAndStockEnvasesGreaterThan(int stock);
 }

@@ -32,6 +32,8 @@ public class Producto {
 
     @Column(name = "precio_por_bocha", precision = 10, scale = 2)
     private BigDecimal precioPorBocha;
+    @Column(nullable = false)
+    private Boolean activo = true;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_categoria", nullable = false)
@@ -78,6 +80,8 @@ public class Producto {
 
     public Integer getMaxSabores() { return maxSabores; }
     public void setMaxSabores(Integer maxSabores) { this.maxSabores = maxSabores; }
+    public Boolean getActivo() { return activo; }
+    public void setActivo(Boolean activo) { this.activo = activo; }
 
     public Integer getMaxBochas() { return maxBochas; }
     public void setMaxBochas(Integer maxBochas) { this.maxBochas = maxBochas; }

@@ -4,7 +4,6 @@ import com.seminario.heladeria.dto.request.*;
 import com.seminario.heladeria.dto.response.*;
 import com.seminario.heladeria.entity.*;
 import com.seminario.heladeria.repository.*;
-import com.seminario.heladeria.service.PedidoService;
 import com.seminario.heladeria.exception.BusinessRuleException;
 import com.seminario.heladeria.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
@@ -33,6 +32,7 @@ public class AdminService {
     private final ZonaEnvioRepository zonaEnvioRepository;
     private final ClienteRepository clienteRepository;
     private final PedidoService pedidoService;
+    private final StockService stockService;
 
     public AdminService(ProductoRepository productoRepository,
                         PedidoRepository pedidoRepository,
@@ -43,7 +43,8 @@ public class AdminService {
                         AdicionalRepository adicionalRepository,
                         CategoriaRepository categoriaRepository,
                         ZonaEnvioRepository zonaEnvioRepository,
-                        PedidoService pedidoService) {
+                        PedidoService pedidoService,
+                        StockService stockService) {
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
@@ -54,6 +55,7 @@ public class AdminService {
         this.categoriaRepository = categoriaRepository;
         this.zonaEnvioRepository = zonaEnvioRepository;
         this.pedidoService = pedidoService;
+        this.stockService = stockService;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +63,7 @@ public class AdminService {
         DashboardStatsResponse stats = new DashboardStatsResponse();
 
         stats.setTotalProductos(productoRepository.count());
-        stats.setTotalPedidos(pedidoRepository.count());
+        stats.setTotalPedidos(pedidoRepository.countPedidosEntregados());
         stats.setPedidosPendientes(historialEstadoRepository.countByUltimoEstado("PENDIENTE"));
         stats.setTotalUsuarios(usuarioRepository.count());
         stats.setIngresosMes(pedidoRepository.sumIngresosMesActual());
@@ -88,8 +90,12 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<PedidoResponse> listarPedidos() {
-        return pedidoRepository.findAllByOrderByFechaDesc().stream()
+    public List<PedidoResponse> listarPedidos(String estado) {
+        LocalDate hoy = LocalDate.now();
+        Instant desde = hoy.atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Instant hasta = hoy.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        String filtro = estado == null || estado.isBlank() ? null : EstadoPedido.parse(estado).name();
+        return pedidoRepository.findAdminPedidos(desde, hasta, filtro).stream()
                 .map(pedidoService::buildResponse)
                 .toList();
     }
@@ -101,7 +107,7 @@ public class AdminService {
     }
 
     @Transactional
-    public PedidoResponse cambiarEstadoPedido(Long id, CambioEstadoRequest request) {
+    public PedidoResponse cambiarEstadoPedido(Long id, CambioEstadoRequest request, Usuario operador) {
         Pedido pedido = pedidoService.findById(id);
 
         String estadoActual = historialEstadoRepository
@@ -110,62 +116,56 @@ public class AdminService {
                 .reduce((first, second) -> second)
                 .map(HistorialEstado::getEstado)
                 .orElse("PENDIENTE");
+        EstadoPedido actual = EstadoPedido.parse(estadoActual);
+        EstadoPedido nuevo = EstadoPedido.parse(request.getEstado());
+        validarTransicion(pedido, actual, nuevo);
 
-        String nuevoEstado = request.getEstado();
-        boolean esDelivery = "delivery".equalsIgnoreCase(pedido.getMetodoEntrega());
-        boolean transitionValid = false;
-
-        switch (estadoActual) {
-            case "PENDIENTE":
-                transitionValid = "EN_PREPARACION".equals(nuevoEstado) || "CANCELADO".equals(nuevoEstado);
-                break;
-            case "EN_PREPARACION":
-                if ("CANCELADO".equals(nuevoEstado)) {
-                    transitionValid = true;
-                } else if (esDelivery && "LISTO_PARA_ENVIO".equals(nuevoEstado)) {
-                    transitionValid = true;
-                } else if (!esDelivery && "LISTO_PARA_RETIRAR".equals(nuevoEstado)) {
-                    transitionValid = true;
-                }
-                break;
-            case "LISTO_PARA_RETIRAR":
-                transitionValid = "FINALIZADO".equals(nuevoEstado);
-                break;
-            case "LISTO_PARA_ENVIO":
-                transitionValid = "EN_CAMINO".equals(nuevoEstado);
-                break;
-            case "EN_CAMINO":
-                transitionValid = "ENTREGADO".equals(nuevoEstado);
-                break;
-            case "FINALIZADO":
-            case "ENTREGADO":
-            case "CANCELADO":
-            default:
-                transitionValid = false;
-                break;
-        }
-
-        if (!transitionValid) {
-            log.error("Transición de estado no permitida para pedido {}: '{}' -> '{}' (método de entrega: '{}')",
-                    id, estadoActual, nuevoEstado, pedido.getMetodoEntrega());
-            throw new BusinessRuleException(
-                    String.format("Transición no permitida: no se puede pasar de '%s' a '%s' para un pedido con entrega '%s'",
-                            estadoActual, nuevoEstado, pedido.getMetodoEntrega())
-            );
-        }
-
-        if ("CANCELADO".equals(nuevoEstado)) {
-            pedido = pedidoService.cancelar(pedido, "Cancelado por el administrador");
+        if (nuevo == EstadoPedido.CANCELADO) {
+            if (request.getMotivo() == null || request.getMotivo().isBlank()) {
+                throw new BusinessRuleException("El motivo de cancelación es obligatorio");
+            }
+            pedidoService.cancelar(pedido, request.getMotivo().trim(), operador);
             return pedidoService.buildResponse(pedido);
+        }
+
+        if (nuevo == EstadoPedido.RECHAZADO) {
+            // Same as a rejected Mercado Pago payment: the order will never be prepared.
+            stockService.reponerPedido(pedido.getIdPedido());
         }
 
         HistorialEstado historial = new HistorialEstado();
         historial.setFechaHora(Instant.now());
-        historial.setEstado(nuevoEstado);
+        historial.setEstado(nuevo.name());
+        historial.setNotas(request.getMotivo());
         historial.setPedido(pedido);
+        historial.setOperador(operador);
         historialEstadoRepository.save(historial);
 
         return pedidoService.buildResponse(pedido);
+    }
+
+    private void validarTransicion(Pedido pedido, EstadoPedido actual, EstadoPedido nuevo) {
+        boolean valida = switch (actual) {
+            case PENDIENTE -> nuevo == EstadoPedido.PAGADO || nuevo == EstadoPedido.RECHAZADO
+                    || nuevo == EstadoPedido.CANCELADO;
+            case PAGADO -> nuevo == EstadoPedido.EN_PREPARACION;
+            case EN_PREPARACION -> nuevo == EstadoPedido.CANCELADO
+                    || (esRetiro(pedido) ? nuevo == EstadoPedido.LISTO_PARA_RETIRO
+                    : esDelivery(pedido) && nuevo == EstadoPedido.EN_CAMINO);
+            case LISTO_PARA_RETIRO, EN_CAMINO -> nuevo == EstadoPedido.ENTREGADO;
+            case RECHAZADO, ENTREGADO, CANCELADO -> false;
+        };
+        if (!valida) {
+            throw new BusinessRuleException("Transición de estado no permitida: " + actual + " -> " + nuevo);
+        }
+    }
+
+    private boolean esRetiro(Pedido pedido) {
+        return "retiro".equalsIgnoreCase(pedido.getMetodoEntrega());
+    }
+
+    private boolean esDelivery(Pedido pedido) {
+        return "delivery".equalsIgnoreCase(pedido.getMetodoEntrega());
     }
 
     @Transactional(readOnly = true)
@@ -218,7 +218,10 @@ public class AdminService {
 
     @Transactional
     public void eliminarSabor(Long id) {
-        saborRepository.deleteById(id);
+        Sabor sabor = saborRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado"));
+        sabor.setDisponible(false);
+        saborRepository.save(sabor);
     }
 
     // --- ADICIONALES ---
@@ -249,7 +252,10 @@ public class AdminService {
 
     @Transactional
     public void eliminarAdicional(Long id) {
-        adicionalRepository.deleteById(id);
+        Adicional adicional = adicionalRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Adicional no encontrado"));
+        adicional.setDisponible(false);
+        adicionalRepository.save(adicional);
     }
 
     // --- CATEGORIAS ---

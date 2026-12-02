@@ -1,251 +1,98 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
-import { Loader2, Plus, Users, AlertCircle } from "lucide-react";
+import { AlertCircle, Pencil, Plus, ShieldCheck, Users } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
-import type { Rol } from "@/lib/types";
-import { useAuth } from "@/context/auth-context";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ApiError } from "@/services/api";
 import { EmptyState } from "@/components/shared/EmptyState";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Badge } from "@/components/ui/badge";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAuth } from "@/context/auth-context";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Label } from "@/components/ui/label";
 
-const schema = z.object({
-  email: z.string().email("El email no es válido"),
-  password: z.string().min(6, "La contraseña debe tener al menos 6 caracteres"),
-  telefono: z.string().optional(),
-  idRol: z.string().min(1, "Seleccioná un rol"),
-});
-
-type FormData = z.infer<typeof schema>;
-
-function UsuarioFormDialog({
-  open, onOpenChange, roles, onSuccess,
-}: {
-  open: boolean;
-  onOpenChange: (v: boolean) => void;
-  roles: Rol[];
-  onSuccess: () => void;
-}) {
-  const form = useForm<FormData>({
-    resolver: zodResolver(schema),
-    defaultValues: { email: "", password: "", telefono: "", idRol: "" },
-  });
-
-  const mutation = useMutation({
-    mutationFn: (data: FormData) =>
-      api.admin.usuarios.crear({
-        email: data.email,
-        password: data.password,
-        telefono: data.telefono?.trim() || undefined,
-        idRol: Number(data.idRol),
-      }),
-    onSuccess: () => { toast.success("Usuario creado"); onSuccess(); onOpenChange(false); },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo crear el usuario"),
-  });
-
-  // eslint-disable-next-line react-hooks/incompatible-library
-  const idRol = form.watch("idRol");
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Nuevo usuario</DialogTitle>
-          <DialogDescription>Creá un usuario con el rol que necesites.</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={form.handleSubmit((d) => mutation.mutate(d))} className="space-y-4">
-          <div className="space-y-2">
-            <Label htmlFor="usuario-email">Email</Label>
-            <Input id="usuario-email" type="email" {...form.register("email")} className="h-11" />
-            {form.formState.errors.email && (
-              <p className="text-sm text-destructive">{form.formState.errors.email.message}</p>
-            )}
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-2">
-              <Label htmlFor="usuario-password">Contraseña</Label>
-              <Input id="usuario-password" type="password" {...form.register("password")} className="h-11" />
-              {form.formState.errors.password && (
-                <p className="text-sm text-destructive">{form.formState.errors.password.message}</p>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="usuario-telefono">Teléfono</Label>
-              <Input id="usuario-telefono" {...form.register("telefono")} placeholder="Opcional" className="h-11" />
-            </div>
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="usuario-rol">Rol</Label>
-            <Select value={idRol} onValueChange={(v) => form.setValue("idRol", v)}>
-              <SelectTrigger id="usuario-rol" className="h-11">
-                <SelectValue placeholder="Seleccioná un rol" />
-              </SelectTrigger>
-              <SelectContent>
-                {roles.map((r) => (
-                  <SelectItem key={r.idRol} value={String(r.idRol)}>{r.nombreRol}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {form.formState.errors.idRol && (
-              <p className="text-sm text-destructive">{form.formState.errors.idRol.message}</p>
-            )}
-          </div>
-          <DialogFooter>
-            <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
-              {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-              Crear usuario
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
+const roleLabels: Record<string, string> = { CLIENTE: "Cliente", CAJERO: "Cajero", ADMINISTRADOR: "Administrador" };
 
 export default function AdminUsuariosPage() {
   const qc = useQueryClient();
-  const { user } = useAuth();
+  const { user, isReady, isAuthenticated } = useAuth();
+  const [term, setTerm] = useState("");
+  const [roleFilter, setRoleFilter] = useState("todos");
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [form, setForm] = useState({ email: "", password: "", idRol: "" });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const { data: usuarios = [], isLoading, error } = useQuery({ queryKey: ["admin-usuarios"], queryFn: api.admin.usuarios.listar, enabled: isReady && isAuthenticated });
+  const { data: roles = [] } = useQuery({ queryKey: ["admin-roles"], queryFn: api.admin.usuarios.roles, enabled: isReady && isAuthenticated });
 
-  const { data: usuarios = [], isLoading, error } = useQuery({
-    queryKey: ["admin-usuarios"],
-    queryFn: api.admin.usuarios.listar,
-  });
-
-  const { data: roles = [] } = useQuery({
-    queryKey: ["admin-roles"],
-    queryFn: api.admin.roles.listar,
-  });
-
-  const rolesDisponibles = roles.filter((r) => r.nombreRol !== "Administrador");
-
-  const rolMutation = useMutation({
-    mutationFn: ({ id, idRol }: { id: number; idRol: number }) =>
-      api.admin.usuarios.actualizarRol(id, { idRol }),
+  const roleMutation = useMutation({
+    mutationFn: ({ id, idRol }: { id: number; idRol: number }) => api.admin.usuarios.actualizarRol(id, idRol),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-usuarios"] }); toast.success("Rol actualizado"); },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo cambiar el rol"),
+    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo actualizar el rol"),
+  });
+  const activeMutation = useMutation({
+    mutationFn: api.admin.usuarios.toggleActivo,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-usuarios"] }); toast.success("Estado del usuario actualizado"); },
+    onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo actualizar el estado"),
+  });
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload = { email: form.email.trim(), ...(form.password ? { password: form.password } : {}), idRol: Number(form.idRol) };
+      return editingId === null ? api.admin.usuarios.crear(payload) : api.admin.usuarios.actualizar(editingId, payload);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin-usuarios"] });
+      setDialogOpen(false);
+      toast.success(editingId === null ? "Usuario creado" : "Usuario actualizado");
+    },
+    onError: (err) => {
+      setFieldErrors(err instanceof ApiError ? err.fieldErrors : {});
+      toast.error(err instanceof Error ? err.message : "No se pudo guardar el usuario");
+    },
   });
 
-  const toggleMutation = useMutation({
-    mutationFn: (id: number) => api.admin.usuarios.toggleActivo(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-usuarios"] }); toast.success("Estado actualizado"); },
-    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo cambiar el estado"),
-  });
+  const openNew = () => {
+    setEditingId(null);
+    setFieldErrors({});
+    setForm({ email: "", password: "", idRol: roles[0] ? String(roles[0].idRol) : "" });
+    setDialogOpen(true);
+  };
+  const openEdit = (usuario: typeof usuarios[number]) => {
+    const role = roles.find((item) => item.nombreRol === usuario.rol);
+    setEditingId(usuario.idUsuario);
+    setFieldErrors({});
+    setForm({ email: usuario.email, password: "", idRol: role ? String(role.idRol) : "" });
+    setDialogOpen(true);
+  };
+
+  const filtered = useMemo(() => usuarios.filter((u) => {
+    const matchesTerm = !term.trim() || u.email.toLowerCase().includes(term.toLowerCase()) || (u.telefono ?? "").includes(term);
+    return matchesTerm && (roleFilter === "todos" || u.rol === roleFilter);
+  }), [usuarios, term, roleFilter]);
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="font-display text-xl font-semibold">Usuarios</h2>
-          <p className="text-sm text-muted-foreground">Listado de usuarios registrados en el sistema.</p>
-        </div>
-        <Button onClick={() => setDialogOpen(true)} className="rounded-full">
-          <Plus className="size-4" /> Nuevo usuario
-        </Button>
+      <div className="flex flex-wrap items-center justify-between gap-4"><div><h2 className="font-display text-xl font-semibold">Usuarios</h2><p className="text-sm text-muted-foreground">Administrá roles, acceso y contraseñas temporales.</p></div><Button onClick={openNew} className="rounded-full"><Plus className="size-4" /> Nuevo usuario</Button></div>
+      <div className="flex flex-wrap gap-3">
+        <Input value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Buscar por email o teléfono" className="max-w-sm" />
+        <Select value={roleFilter} onValueChange={setRoleFilter}><SelectTrigger className="w-48"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="todos">Todos los roles</SelectItem>{roles.map((role) => <SelectItem key={role.idRol} value={role.nombreRol}>{roleLabels[role.nombreRol] ?? role.nombreRol}</SelectItem>)}</SelectContent></Select>
       </div>
-
       <div className="rounded-2xl border border-border bg-card shadow-soft">
-        {isLoading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : error ? (
-          <div className="py-12">
-            <EmptyState icon={AlertCircle} title="Error al cargar" description={error.message} />
-          </div>
-        ) : usuarios.length === 0 ? (
-          <div className="py-12">
-            <EmptyState icon={Users} title="Sin usuarios" description="Todavía no hay usuarios registrados." />
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">ID</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Rol</TableHead>
-                <TableHead>Activo</TableHead>
-                <TableHead>Teléfono</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {usuarios.map((u) => {
-                const rolActual = rolesDisponibles.find((r) => r.nombreRol.toUpperCase() === u.rol);
-                return (
-                  <TableRow key={u.idUsuario}>
-                    <TableCell className="text-muted-foreground">{u.idUsuario}</TableCell>
-                    <TableCell className="font-medium">{u.email}</TableCell>
-                    <TableCell>
-                      {u.rol === "ADMINISTRADOR" ? (
-                        <span className="inline-block rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                          ADMINISTRADOR
-                        </span>
-                      ) : rolActual ? (
-                        <Select
-                          value={String(rolActual.idRol)}
-                          onValueChange={(v) =>
-                            rolMutation.mutate({ id: u.idUsuario, idRol: Number(v) })
-                          }
-                          disabled={rolMutation.isPending}
-                        >
-                          <SelectTrigger className="h-9 w-36 rounded-full">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {rolesDisponibles.map((r) => (
-                              <SelectItem key={r.idRol} value={String(r.idRol)}>{r.nombreRol}</SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      ) : (
-                        <span className="inline-block rounded-full bg-secondary px-2.5 py-0.5 text-xs font-medium text-secondary-foreground">
-                          {u.rol}
-                        </span>
-                      )}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2">
-                        <Switch
-                          checked={u.activo}
-                          disabled={u.idUsuario === user?.idUsuario || toggleMutation.isPending}
-                          onCheckedChange={() => toggleMutation.mutate(u.idUsuario)}
-                          aria-label={u.activo ? `Desactivar ${u.email}` : `Activar ${u.email}`}
-                        />
-                        <span className="text-sm text-muted-foreground">{u.activo ? "Sí" : "No"}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{u.telefono ?? "—"}</TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
+        {isLoading ? <div className="space-y-4 p-6">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div> : error ? <div className="py-12"><EmptyState icon={AlertCircle} title="Error al cargar usuarios" description={error.message} /></div> : filtered.length === 0 ? <div className="py-12"><EmptyState icon={Users} title="Sin usuarios" description="No hay usuarios que coincidan con el filtro." /></div> : (
+          <Table><TableHeader><TableRow><TableHead>Email</TableHead><TableHead>Rol</TableHead><TableHead>Estado</TableHead><TableHead>Teléfono</TableHead><TableHead className="text-right">Acciones</TableHead></TableRow></TableHeader><TableBody>
+             {filtered.map((u) => <TableRow key={u.idUsuario}><TableCell className="font-medium">{u.email}</TableCell><TableCell><Select value={u.rol} onValueChange={(value) => { const role = roles.find((r) => r.nombreRol === value); if (role) roleMutation.mutate({ id: u.idUsuario, idRol: role.idRol }); }} disabled={roleMutation.isPending || u.idUsuario === user?.idUsuario}><SelectTrigger className="h-8 w-44"><SelectValue /></SelectTrigger><SelectContent>{roles.map((role) => <SelectItem key={role.idRol} value={role.nombreRol}>{roleLabels[role.nombreRol] ?? role.nombreRol}</SelectItem>)}</SelectContent></Select></TableCell><TableCell><Badge variant={u.activo ? "secondary" : "outline"}>{u.activo ? "Activo" : "Desactivado"}</Badge></TableCell><TableCell className="text-muted-foreground">{u.telefono ?? "Sin teléfono"}</TableCell><TableCell className="flex justify-end gap-2 text-right"><Button variant="outline" size="sm" className="rounded-full" onClick={() => openEdit(u)}><Pencil className="size-3.5" /> Editar</Button><AlertDialog><AlertDialogTrigger asChild><Button variant="outline" size="sm" className="rounded-full" disabled={u.idUsuario === user?.idUsuario || activeMutation.isPending}>{u.activo ? "Desactivar" : "Activar"}</Button></AlertDialogTrigger><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{u.activo ? "Desactivar usuario" : "Activar usuario"}</AlertDialogTitle><AlertDialogDescription>{u.activo ? `¿Desactivar a ${u.email}? No podrá iniciar sesión.` : `¿Activar a ${u.email}?`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>Cancelar</AlertDialogCancel><AlertDialogAction onClick={() => activeMutation.mutate(u.idUsuario)}>{u.activo ? "Desactivar" : "Activar"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog></TableCell></TableRow>)}
+          </TableBody></Table>
         )}
       </div>
-
-      <UsuarioFormDialog
-        open={dialogOpen}
-        onOpenChange={setDialogOpen}
-        roles={rolesDisponibles}
-        onSuccess={() => qc.invalidateQueries({ queryKey: ["admin-usuarios"] })}
-      />
+      <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4" /> Por seguridad, no podés modificar tu propio rol ni desactivar tu cuenta.</p>
+       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent><DialogHeader><DialogTitle>{editingId === null ? "Nuevo usuario" : "Editar usuario"}</DialogTitle><DialogDescription>La contraseña se envía al servidor y nunca se muestra en texto plano después de guardar.</DialogDescription></DialogHeader><div className="space-y-4"><div className="space-y-2"><Label htmlFor="usuario-email">Email</Label><Input id="usuario-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required aria-invalid={!!fieldErrors.email} />{fieldErrors.email && <p className="text-xs text-destructive">{fieldErrors.email}</p>}</div><div className="space-y-2"><Label htmlFor="usuario-password">Contraseña temporal</Label><Input id="usuario-password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={editingId === null ? "Mínimo 8 caracteres, letras y números" : "Dejar vacío para conservarla"} required={editingId === null} aria-invalid={!!fieldErrors.password} />{fieldErrors.password && <p className="text-xs text-destructive">{fieldErrors.password}</p>}</div><div className="space-y-2"><Label>Rol</Label><Select value={form.idRol} onValueChange={(idRol) => setForm({ ...form, idRol })}><SelectTrigger aria-invalid={!!fieldErrors.idRol}><SelectValue placeholder="Seleccionar rol" /></SelectTrigger><SelectContent>{roles.map((role) => <SelectItem key={role.idRol} value={String(role.idRol)}>{roleLabels[role.nombreRol] ?? role.nombreRol}</SelectItem>)}</SelectContent></Select>{fieldErrors.idRol && <p className="text-xs text-destructive">{fieldErrors.idRol}</p>}</div></div><DialogFooter><Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !form.email || (editingId === null && !form.password) || !form.idRol} className="rounded-full">{saveMutation.isPending ? "Guardando..." : "Guardar usuario"}</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }

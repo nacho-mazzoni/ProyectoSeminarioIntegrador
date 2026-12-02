@@ -25,7 +25,7 @@ export default function LoginPage() {
       const u = await login(email, password);
       toast.success("¡Bienvenido de vuelta!");
       router.push(
-        u.rol === "ADMINISTRADOR" ? "/admin" : u.rol === "CAJERO" ? "/admin/pedidos" : "/account"
+        u.rol === "ADMINISTRADOR" ? "/admin" : u.rol === "CAJERO" ? "/admin/pedidos" : "/account",
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "No pudimos iniciar sesión. Verificá tus datos.";

@@ -1,6 +1,5 @@
 package com.seminario.heladeria.service;
 
-import com.seminario.heladeria.dto.request.EditarPedidoRequest;
 import com.seminario.heladeria.dto.request.PedidoRequest;
 import com.seminario.heladeria.entity.*;
 import com.seminario.heladeria.exception.BusinessRuleException;
@@ -14,7 +13,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 
@@ -38,7 +36,7 @@ class PedidoServiceReglasTest {
     @Mock private DireccionService direccionService;
     @Mock private HistorialEstadoRepository historialEstadoRepository;
     @Mock private PagoService pagoService;
-    @Mock private jakarta.persistence.EntityManager entityManager;
+    @Mock private StockService stockService;
 
     @InjectMocks
     private PedidoService pedidoService;
@@ -93,7 +91,7 @@ class PedidoServiceReglasTest {
     }
 
     @Test
-    void crear_cobraAdicionales() {
+    void crear_cobraAdicionalesYDescuentaStock() {
         Adicional salsa = new Adicional();
         salsa.setIdAdicional(7L);
         salsa.setNombre("Salsa");
@@ -103,7 +101,6 @@ class PedidoServiceReglasTest {
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
         when(adicionalRepository.findById(7L)).thenReturn(Optional.of(salsa));
-        when(productoRepository.descontarStock(eq(10L), eq(2), any())).thenReturn(1);
 
         PedidoRequest request = request("retiro", null, detalle(10L, 2, List.of(), List.of(7L)));
 
@@ -111,6 +108,9 @@ class PedidoServiceReglasTest {
 
         // (1000 + 200) * 2
         assertThat(pedido.getTotal()).isEqualByComparingTo("2400.00");
+        assertThat(pedido.getNumeroSeguimiento()).startsWith("RH-");
+        verify(stockService).descontar(request.getDetalles());
+        verify(pagoService).crearPagoEfectivo(pedido);
     }
 
     // ---- validations -----------------------------------------------------
@@ -141,39 +141,53 @@ class PedidoServiceReglasTest {
     }
 
     @Test
-    void crear_conPromocionVencida_falla() {
-        Promocion vencida = new Promocion();
-        vencida.setActiva(true);
-        vencida.setPorcDesc(new BigDecimal("10"));
-        vencida.setFechaFin(Instant.now().minus(1, ChronoUnit.DAYS));
-        when(promocionRepository.findByCodigoAndActivaTrue("VIEJA")).thenReturn(Optional.of(vencida));
-
-        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
-        request.setCodigoPromocion("VIEJA");
+    void crear_retiroConDireccion_falla() {
+        PedidoRequest request = request("retiro", 5L, detalle(10L, 1, List.of(), List.of()));
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("vigente");
+                .hasMessageContaining("retiro");
     }
 
     @Test
-    void crear_sinStockSuficiente_falla() {
-        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
-        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
-        when(productoRepository.descontarStock(eq(10L), eq(8), any())).thenReturn(0);
-
-        // two lines of the same product are grouped: 3 + 5 = 8
-        PedidoRequest request = request("retiro", null,
-                detalle(10L, 3, List.of(), List.of()),
-                detalle(10L, 5, List.of(), List.of()));
+    void crear_metodoDePagoInvalido_falla() {
+        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
+        request.setMetodoPago("bitcoin");
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Stock insuficiente para: Cucurucho");
+                .hasMessageContaining("pago");
+    }
+
+    @Test
+    void crear_conPromocionVencida_falla() {
+        when(promocionRepository.findVigenteByCodigo(eq("VIEJA"), any(Instant.class))).thenReturn(Optional.empty());
+
+        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
+        request.setCodigoPromocion(" vieja ");
+
+        assertThatThrownBy(() -> pedidoService.crear(cliente, request))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("vigencia");
+    }
+
+    @Test
+    void crear_productoInactivo_falla() {
+        producto.setActivo(false);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
+
+        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
+
+        assertThatThrownBy(() -> pedidoService.crear(cliente, request))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("no está disponible");
+        verify(stockService, never()).descontar(any());
     }
 
     @Test
     void crear_conSaborNoDisponible_falla() {
+        producto.getCategoria().setRequiereSabores(true);
         Sabor agotado = new Sabor();
         agotado.setIdSabor(3L);
         agotado.setNombre("Dulce de leche");
@@ -191,43 +205,49 @@ class PedidoServiceReglasTest {
     }
 
     @Test
-    void editar_validaMaximoDeSabores() {
-        Pedido pedido = pedidoExistente();
-        when(pagoService.getMetodoPago(1L)).thenReturn("efectivo");
+    void crear_saboresRepetidosOExcesoDeSabores_falla() {
+        producto.getCategoria().setRequiereSabores(true);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
 
-        EditarPedidoRequest request = new EditarPedidoRequest();
-        request.setDetalles(List.of(detalle(10L, 1, List.of(1L, 2L, 3L, 4L), List.of())));
+        PedidoRequest repetidos = request("retiro", null, detalle(10L, 1, List.of(1L, 1L), List.of()));
+        assertThatThrownBy(() -> pedidoService.crear(cliente, repetidos))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("repetidos");
 
-        assertThatThrownBy(() -> pedidoService.editar(pedido, request))
+        PedidoRequest demasiados = request("retiro", null, detalle(10L, 1, List.of(1L, 2L, 3L, 4L), List.of()));
+        assertThatThrownBy(() -> pedidoService.crear(cliente, demasiados))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Máximo 3 sabores");
     }
 
     @Test
-    void editar_pedidoDeMercadoPago_falla() {
-        Pedido pedido = pedidoExistente();
-        when(pagoService.getMetodoPago(1L)).thenReturn(PagoService.MERCADO_PAGO);
+    void crear_saboresEnProductoQueNoLosAdmite_falla() {
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
 
-        EditarPedidoRequest request = new EditarPedidoRequest();
-        request.setDetalles(List.of(detalle(10L, 1, List.of(), List.of())));
+        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(1L), List.of()));
 
-        assertThatThrownBy(() -> pedidoService.editar(pedido, request))
+        assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Mercado Pago");
-        verify(detallePedidoRepository, never()).deleteByPedidoIdPedido(any());
+                .hasMessageContaining("no admite sabores");
+    }
+
+    @Test
+    void crear_errorDeMercadoPago_seRelanzaParaRevertirTodo() {
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
+        when(pagoService.crearPagoConMP(any())).thenThrow(new BusinessRuleException("No se pudo iniciar el pago"));
+
+        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
+        request.setMetodoPago("mercado_pago");
+
+        assertThatThrownBy(() -> pedidoService.crear(cliente, request))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("No se pudo iniciar el pago");
     }
 
     // ---- helpers ---------------------------------------------------------
-
-    private Pedido pedidoExistente() {
-        Pedido pedido = new Pedido();
-        pedido.setIdPedido(1L);
-        pedido.setCliente(cliente);
-        pedido.setMetodoEntrega("retiro");
-        when(historialEstadoRepository.findByPedidoIdPedidoOrderByFechaHoraAsc(1L)).thenReturn(List.of());
-        return pedido;
-    }
 
     private static PedidoRequest request(String entrega, Long idDireccion, PedidoRequest.DetalleRequest... detalles) {
         PedidoRequest r = new PedidoRequest();

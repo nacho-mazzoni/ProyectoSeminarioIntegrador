@@ -2,11 +2,10 @@ package com.seminario.heladeria.service;
 
 import com.seminario.heladeria.dto.request.CambioEstadoRequest;
 import com.seminario.heladeria.dto.response.PedidoResponse;
-import com.seminario.heladeria.entity.HistorialEstado;
 import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.exception.BusinessRuleException;
-import com.seminario.heladeria.repository.HistorialEstadoRepository;
 import com.seminario.heladeria.repository.PedidoRepository;
+import com.seminario.heladeria.repository.ProductoRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -17,6 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+/**
+ * Official order flow (spec):
+ * retiro:   PENDIENTE -> PAGADO -> EN_PREPARACION -> LISTO_PARA_RETIRO -> ENTREGADO
+ * delivery: PENDIENTE -> PAGADO -> EN_PREPARACION -> EN_CAMINO -> ENTREGADO
+ * rejected: PENDIENTE -> RECHAZADO (terminal)
+ */
 @SpringBootTest
 @ActiveProfiles("test")
 @Transactional
@@ -30,104 +35,100 @@ class AdminServiceTest {
     private PedidoRepository pedidoRepository;
 
     @Autowired
-    private HistorialEstadoRepository historialEstadoRepository;
+    private ProductoRepository productoRepository;
+
+    private PedidoResponse cambiar(long idPedido, String estado) {
+        return cambiar(idPedido, estado, null);
+    }
+
+    private PedidoResponse cambiar(long idPedido, String estado, String motivo) {
+        CambioEstadoRequest req = new CambioEstadoRequest();
+        req.setEstado(estado);
+        req.setMotivo(motivo);
+        return adminService.cambiarEstadoPedido(idPedido, req, null);
+    }
+
+    private static String ultimoEstado(PedidoResponse r) {
+        return r.getHistorial().get(r.getHistorial().size() - 1).getEstado();
+    }
 
     @Test
     void cambiarEstado_flujoDeliveryCompleto() {
-        // Pedido 1 en test-seed es 'delivery' y tiene estado 'PENDIENTE'
-        CambioEstadoRequest reqPrep = new CambioEstadoRequest();
-        reqPrep.setEstado("EN_PREPARACION");
-        PedidoResponse r1 = adminService.cambiarEstadoPedido(1L, reqPrep);
-        assertThat(r1.getHistorial().get(r1.getHistorial().size() - 1).getEstado()).isEqualTo("EN_PREPARACION");
-
-        // No puede pasar directamente a ENTREGADO o a LISTO_PARA_RETIRAR
-        CambioEstadoRequest reqInvalido = new CambioEstadoRequest();
-        reqInvalido.setEstado("LISTO_PARA_RETIRAR");
-        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(1L, reqInvalido))
+        // Pedido 1 en test-seed es 'delivery' y está PENDIENTE
+        assertThatThrownBy(() -> cambiar(1L, "EN_PREPARACION"))
+                .as("no se prepara un pedido sin pagar")
                 .isInstanceOf(BusinessRuleException.class);
 
-        // Pasa a LISTO_PARA_ENVIO
-        CambioEstadoRequest reqListo = new CambioEstadoRequest();
-        reqListo.setEstado("LISTO_PARA_ENVIO");
-        PedidoResponse r2 = adminService.cambiarEstadoPedido(1L, reqListo);
-        assertThat(r2.getHistorial().get(r2.getHistorial().size() - 1).getEstado()).isEqualTo("LISTO_PARA_ENVIO");
+        assertThat(ultimoEstado(cambiar(1L, "PAGADO"))).isEqualTo("PAGADO");
+        assertThat(ultimoEstado(cambiar(1L, "EN_PREPARACION"))).isEqualTo("EN_PREPARACION");
 
-        // En LISTO_PARA_ENVIO no puede cancelarse
-        CambioEstadoRequest reqCancel = new CambioEstadoRequest();
-        reqCancel.setEstado("CANCELADO");
-        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(1L, reqCancel))
+        assertThatThrownBy(() -> cambiar(1L, "LISTO_PARA_RETIRO"))
+                .as("un delivery no pasa por retiro")
                 .isInstanceOf(BusinessRuleException.class);
 
-        // Pasa a EN_CAMINO
-        CambioEstadoRequest reqCamino = new CambioEstadoRequest();
-        reqCamino.setEstado("EN_CAMINO");
-        PedidoResponse r3 = adminService.cambiarEstadoPedido(1L, reqCamino);
-        assertThat(r3.getHistorial().get(r3.getHistorial().size() - 1).getEstado()).isEqualTo("EN_CAMINO");
+        assertThat(ultimoEstado(cambiar(1L, "EN_CAMINO"))).isEqualTo("EN_CAMINO");
 
-        // Pasa a ENTREGADO
-        CambioEstadoRequest reqEntregado = new CambioEstadoRequest();
-        reqEntregado.setEstado("ENTREGADO");
-        PedidoResponse r4 = adminService.cambiarEstadoPedido(1L, reqEntregado);
-        assertThat(r4.getHistorial().get(r4.getHistorial().size() - 1).getEstado()).isEqualTo("ENTREGADO");
+        assertThatThrownBy(() -> cambiar(1L, "CANCELADO", "ya salió"))
+                .as("en camino no se cancela")
+                .isInstanceOf(BusinessRuleException.class);
 
-        // ENTREGADO es terminal, no puede volver a cambiar
-        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(1L, reqCamino))
+        assertThat(ultimoEstado(cambiar(1L, "ENTREGADO"))).isEqualTo("ENTREGADO");
+
+        assertThatThrownBy(() -> cambiar(1L, "EN_CAMINO"))
+                .as("ENTREGADO es terminal")
                 .isInstanceOf(BusinessRuleException.class);
     }
 
     @Test
     void cambiarEstado_flujoRetiroCompleto() {
-        // Creamos un pedido con retiro en PENDIENTE modificando pedido 1 a retiro
         Pedido p = pedidoRepository.findById(1L).orElseThrow();
         p.setMetodoEntrega("retiro");
         pedidoRepository.save(p);
 
-        // PENDIENTE -> EN_PREPARACION
-        CambioEstadoRequest reqPrep = new CambioEstadoRequest();
-        reqPrep.setEstado("EN_PREPARACION");
-        adminService.cambiarEstadoPedido(1L, reqPrep);
+        cambiar(1L, "PAGADO");
+        cambiar(1L, "EN_PREPARACION");
 
-        // EN_PREPARACION no puede ir a LISTO_PARA_ENVIO porque es retiro
-        CambioEstadoRequest reqEnvio = new CambioEstadoRequest();
-        reqEnvio.setEstado("LISTO_PARA_ENVIO");
-        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(1L, reqEnvio))
+        assertThatThrownBy(() -> cambiar(1L, "EN_CAMINO"))
+                .as("un retiro no sale en camino")
                 .isInstanceOf(BusinessRuleException.class);
 
-        // EN_PREPARACION -> LISTO_PARA_RETIRAR
-        CambioEstadoRequest reqListo = new CambioEstadoRequest();
-        reqListo.setEstado("LISTO_PARA_RETIRAR");
-        PedidoResponse r1 = adminService.cambiarEstadoPedido(1L, reqListo);
-        assertThat(r1.getHistorial().get(r1.getHistorial().size() - 1).getEstado()).isEqualTo("LISTO_PARA_RETIRAR");
+        assertThat(ultimoEstado(cambiar(1L, "LISTO_PARA_RETIRO"))).isEqualTo("LISTO_PARA_RETIRO");
 
-        // LISTO_PARA_RETIRAR no puede cancelarse
-        CambioEstadoRequest reqCancel = new CambioEstadoRequest();
-        reqCancel.setEstado("CANCELADO");
-        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(1L, reqCancel))
+        assertThatThrownBy(() -> cambiar(1L, "CANCELADO", "no vino"))
+                .as("listo para retirar no se cancela")
                 .isInstanceOf(BusinessRuleException.class);
 
-        // LISTO_PARA_RETIRAR -> FINALIZADO
-        CambioEstadoRequest reqFin = new CambioEstadoRequest();
-        reqFin.setEstado("FINALIZADO");
-        PedidoResponse r2 = adminService.cambiarEstadoPedido(1L, reqFin);
-        assertThat(r2.getHistorial().get(r2.getHistorial().size() - 1).getEstado()).isEqualTo("FINALIZADO");
-
-        // FINALIZADO es terminal
-        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(1L, reqListo))
-                .isInstanceOf(BusinessRuleException.class);
+        assertThat(ultimoEstado(cambiar(1L, "ENTREGADO"))).isEqualTo("ENTREGADO");
     }
 
     @Test
-    void cambiarEstado_cancelarDesdeEnPreparacion() {
-        CambioEstadoRequest reqPrep = new CambioEstadoRequest();
-        reqPrep.setEstado("EN_PREPARACION");
-        adminService.cambiarEstadoPedido(1L, reqPrep);
+    void cambiarEstado_cancelarExigeMotivoYLoGuarda() {
+        cambiar(1L, "PAGADO");
+        cambiar(1L, "EN_PREPARACION");
 
-        CambioEstadoRequest reqCancel = new CambioEstadoRequest();
-        reqCancel.setEstado("CANCELADO");
-        PedidoResponse response = adminService.cambiarEstadoPedido(1L, reqCancel);
+        assertThatThrownBy(() -> cambiar(1L, "CANCELADO", " "))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("motivo");
+
+        PedidoResponse response = cambiar(1L, "CANCELADO", "Sin stock de cucuruchos");
 
         var ultimo = response.getHistorial().get(response.getHistorial().size() - 1);
         assertThat(ultimo.getEstado()).isEqualTo("CANCELADO");
-        assertThat(ultimo.getNotas()).isEqualTo("Cancelado por el administrador");
+        assertThat(ultimo.getNotas()).isEqualTo("Sin stock de cucuruchos");
+    }
+
+    @Test
+    void cambiarEstado_rechazadoReponeStock() {
+        // Pedido 1: 2 x producto 1 (test-seed)
+        int stockAntes = productoRepository.findById(1L).orElseThrow().getStockEnvases();
+
+        assertThat(ultimoEstado(cambiar(1L, "RECHAZADO"))).isEqualTo("RECHAZADO");
+
+        int stockDespues = productoRepository.findById(1L).orElseThrow().getStockEnvases();
+        assertThat(stockDespues).isEqualTo(stockAntes + 2);
+
+        assertThatThrownBy(() -> cambiar(1L, "PAGADO"))
+                .as("RECHAZADO es terminal")
+                .isInstanceOf(BusinessRuleException.class);
     }
 }
