@@ -94,7 +94,8 @@ class PedidoControllerTest {
         var pedido = new Pedido();
         var response = new PedidoResponse();
         when(clienteService.findById(eq(1L))).thenReturn(cliente);
-        when(pedidoService.crear(eq(cliente), any(PedidoRequest.class))).thenReturn(pedido);
+        when(pedidoService.crearConPago(eq(cliente), any(PedidoRequest.class)))
+                .thenReturn(new PedidoService.PedidoCreado(pedido, null));
         when(pedidoService.buildResponse(pedido)).thenReturn(response);
 
         mockMvc.perform(post("/api/pedidos").with(authentication(auth(1L)))
