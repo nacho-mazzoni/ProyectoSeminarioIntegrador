@@ -5,7 +5,7 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/heladeria_test
     username: postgres
-    password: N_03012003
+    password: ${DB_TEST_PASSWORD:}
     driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 5
@@ -25,6 +25,8 @@ spring:
         dialect: org.hibernate.dialect.PostgreSQLDialect
 
 app:
+  jobs:
+    enabled: false
   jwt:
     secret: test-jwt-secret-1234567890abcdef1234567890abcdef
     expiration: 86400000
