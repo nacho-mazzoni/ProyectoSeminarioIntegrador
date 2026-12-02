@@ -45,9 +45,10 @@ class RolRepositoryTest {
     }
 
     @Test
-    void findAll_shouldReturnBothRoles() {
+    void findAll_shouldReturnAllRoles() {
         var result = rolRepository.findAll();
 
-        assertThat(result).hasSize(2);
+        // Administrador, Cliente y Cajero (test-seed.sql)
+        assertThat(result).hasSize(3);
     }
 }

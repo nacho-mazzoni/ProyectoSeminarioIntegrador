@@ -77,7 +77,8 @@ INSERT INTO direccion (id_direccion, calle, numero, ciudad, referencia, id_usuar
 
 INSERT INTO pedido (id_pedido, fecha, total, metodo_entrega, id_cliente, id_direccion, id_promocion) VALUES
     (1, now() - interval '2 days', 5000.00, 'delivery', 2, 1, 1),
-    (2, now() - interval '5 days', 2400.00, 'retiro', 2, 1, NULL);
+    -- Pedido 2 siempre dentro del mes actual (los reportes del mes lo esperan entregado)
+    (2, greatest(date_trunc('month', now()), now() - interval '5 days'), 2400.00, 'retiro', 2, 1, NULL);
 
 INSERT INTO detalle_pedido (id_detalle, cantidad, precio_unit_hist, id_pedido, id_producto) VALUES
     (1, 2, 2500.00, 1, 1),
@@ -87,9 +88,9 @@ INSERT INTO detalle_pedido_sabor (id_detalle, id_sabor) VALUES (1, 1), (1, 2);
 
 INSERT INTO historial_estado (id_hist, fecha_hora, estado, notas, id_pedido) VALUES
     (1, now() - interval '2 days', 'PENDIENTE', 'Pedido creado', 1),
-    (2, now() - interval '5 days', 'PENDIENTE', 'Pedido creado', 2),
-    (3, now() - interval '4 days', 'CONFIRMADO', 'Pago confirmado', 2),
-    (4, now() - interval '3 days', 'ENTREGADO', 'Entregado al cliente', 2);
+    (2, greatest(date_trunc('month', now()), now() - interval '5 days'), 'PENDIENTE', 'Pedido creado', 2),
+    (3, greatest(date_trunc('month', now()), now() - interval '5 days') + interval '1 second', 'CONFIRMADO', 'Pago confirmado', 2),
+    (4, greatest(date_trunc('month', now()), now() - interval '5 days') + interval '2 seconds', 'ENTREGADO', 'Entregado al cliente', 2);
 
 INSERT INTO carrito (id_carrito, id_cliente) VALUES (1, 2);
 

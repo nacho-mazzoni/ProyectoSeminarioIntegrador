@@ -4,6 +4,15 @@ server:
 spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Bases que ya existian antes de Flyway (sin flyway_schema_history) se marcan como
+    # versión 1.1 (esquema V1 + datos de demo V1.1) sin ejecutar nada; desde V2 en adelante
+    # las migraciones se aplican normalmente. Una base vacía corre todo desde V1.
+    baseline-on-migrate: true
+    baseline-version: 1.1
+    validate-on-migrate: true
 
 app:
   cors:

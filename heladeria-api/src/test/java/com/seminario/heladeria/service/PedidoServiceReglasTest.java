@@ -38,6 +38,7 @@ class PedidoServiceReglasTest {
     @Mock private DireccionService direccionService;
     @Mock private HistorialEstadoRepository historialEstadoRepository;
     @Mock private PagoService pagoService;
+    @Mock private jakarta.persistence.EntityManager entityManager;
 
     @InjectMocks
     private PedidoService pedidoService;

@@ -76,6 +76,7 @@ class CarritoServiceTest {
         CarritoItemRequest request = new CarritoItemRequest();
         request.setIdProducto(3L);
         request.setCantidad(3);
+        request.setIdsSabor(java.util.List.of(1L)); // Palito requires a flavour
 
         var item = carritoService.agregarItem(usuario, request);
 

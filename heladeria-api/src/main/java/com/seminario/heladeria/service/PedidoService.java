@@ -7,6 +7,7 @@ import com.seminario.heladeria.entity.*;
 import com.seminario.heladeria.repository.*;
 import com.seminario.heladeria.exception.BusinessRuleException;
 import com.seminario.heladeria.exception.ResourceNotFoundException;
+import jakarta.persistence.EntityManager;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +38,7 @@ public class PedidoService {
     private final DireccionService direccionService;
     private final HistorialEstadoRepository historialEstadoRepository;
     private final PagoService pagoService;
+    private final EntityManager entityManager;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          DetallePedidoRepository detallePedidoRepository,
@@ -46,7 +48,8 @@ public class PedidoService {
                          PromocionRepository promocionRepository,
                          DireccionService direccionService,
                          HistorialEstadoRepository historialEstadoRepository,
-                         PagoService pagoService) {
+                         PagoService pagoService,
+                         EntityManager entityManager) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.productoRepository = productoRepository;
@@ -56,6 +59,7 @@ public class PedidoService {
         this.direccionService = direccionService;
         this.historialEstadoRepository = historialEstadoRepository;
         this.pagoService = pagoService;
+        this.entityManager = entityManager;
     }
 
     public List<Pedido> findByCliente(Long idCliente) {
@@ -415,7 +419,21 @@ public class PedidoService {
             porProducto.merge(detalle.getProducto().getIdProducto(), detalle.getCantidad(), Integer::sum);
         }
         Instant ahora = Instant.now();
-        porProducto.forEach((idProducto, cantidad) -> productoRepository.reponerStock(idProducto, cantidad, ahora));
+        porProducto.forEach((idProducto, cantidad) -> {
+            productoRepository.reponerStock(idProducto, cantidad, ahora);
+            refrescarProducto(idProducto);
+        });
+    }
+
+    /**
+     * Bulk UPDATEs bypass the persistence context: reload the Producto if it is already
+     * managed so later reads in the same transaction see the real stock.
+     */
+    private void refrescarProducto(Long idProducto) {
+        Producto cargado = entityManager.find(Producto.class, idProducto);
+        if (cargado != null) {
+            entityManager.refresh(cargado);
+        }
     }
 
     /**
@@ -437,6 +455,7 @@ public class PedidoService {
                 log.error("Stock insuficiente para {} (solicitado {})", nombre, cantidad);
                 throw new BusinessRuleException("Stock insuficiente para: " + nombre);
             }
+            refrescarProducto(idProducto);
         });
     }
 }

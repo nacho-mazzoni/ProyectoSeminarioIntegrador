@@ -175,22 +175,30 @@ El script de seed carga datos de demostración (usuarios con contraseña encript
 
 ---
 
-## Inicialización de la base de datos
+## Base de datos y migraciones (Flyway)
 
-En una instalación limpia, PostgreSQL se inicializa automáticamente con los scripts de
-`infra/postgres/init/`, montados en `/docker-entrypoint-initdb.d`:
+El esquema lo maneja **Flyway** desde el backend: al arrancar, la API aplica las migraciones
+pendientes. Ya no hace falta correr scripts a mano.
 
-- `01_schema.sql` — esquema completo (tablas, secuencias, funciones y constraints).
-- `02_seed.sql` — datos de demostración (productos, sabores, zonas, usuarios, pedidos…).
+| Carpeta | Contenido | Perfiles |
+|---|---|---|
+| `heladeria-api/src/main/resources/db/migration/` | Esquema (`V1__esquema_inicial.sql`) y cambios posteriores (`V2__...`, `V3__...`) | todos |
+| `heladeria-api/src/main/resources/db/seed/` | Datos de demo (`V1_1__datos_demo.sql`) | `local`, `docker` |
 
-> **Importante:** los scripts de init solo se ejecutan **cuando el volumen se crea por
-> primera vez**. Si ya existe un volumen `postgres_data` con datos, no se vuelven a correr.
+Reglas:
 
-Para reiniciar la base desde cero (borra **todos** los datos del volumen):
+- **Nunca editar una migración ya aplicada.** Todo cambio de esquema es un archivo nuevo
+  `V<n>__descripcion.sql` con el siguiente número libre.
+- Hibernate corre con `ddl-auto: validate`: si una entidad no coincide con la base, la API no arranca.
+- Una base que ya existía antes de Flyway se registra automáticamente como versión 1.1
+  (`baseline-on-migrate`) sin tocar sus datos.
+- Base de tests: crear la base vacía `heladeria_test`; Flyway arma el esquema al correr los tests.
+
+Para reiniciar la base de Docker desde cero (borra **todos** los datos del volumen):
 
 ```bash
 docker compose down -v          # elimina contenedores y volúmenes
-docker compose up -d --build    # recrea el volumen y re-ejecuta los scripts de init
+docker compose up -d --build    # la API recrea el esquema y los datos de demo
 ```
 
 ---

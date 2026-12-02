@@ -101,6 +101,17 @@ Tipografía cargada desde Google Fonts en `layout.tsx`.
 
 ---
 
+## Base de datos (Flyway)
+
+- El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
+- Datos de demo: `db/seed/V1_1__datos_demo.sql`, solo en perfiles `local` y `docker`.
+- **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
+- Hibernate usa `ddl-auto: validate` (si entidad y tabla no coinciden, la API no arranca).
+- Bases previas a Flyway se registran como versión 1.1 (`baseline-on-migrate`) sin tocar datos.
+- Tests: base vacía `heladeria_test`; Flyway crea el esquema y `test-seed.sql` carga los datos.
+
+---
+
 ## Decisiones técnicas clave
 
 - **API base:** `http://localhost:8080/api` (configurable via `NEXT_PUBLIC_API_URL`)

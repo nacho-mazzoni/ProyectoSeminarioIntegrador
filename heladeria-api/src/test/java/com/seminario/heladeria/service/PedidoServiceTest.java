@@ -134,6 +134,7 @@ class PedidoServiceTest {
         PedidoRequest.DetalleRequest det = new PedidoRequest.DetalleRequest();
         det.setIdProducto(2L);
         det.setCantidad(100);
+        det.setIdsSabor(List.of(1L));
 
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
@@ -155,7 +156,7 @@ class PedidoServiceTest {
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Promocion");
+                .hasMessageContaining("Promoción");
     }
 
     @Test
@@ -168,7 +169,7 @@ class PedidoServiceTest {
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Promocion");
+                .hasMessageContaining("Promoción");
     }
 
     @Test
@@ -180,7 +181,7 @@ class PedidoServiceTest {
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(RuntimeException.class)
-                .hasMessageContaining("Direccion");
+                .hasMessageContaining("Dirección");
     }
 
     @Test

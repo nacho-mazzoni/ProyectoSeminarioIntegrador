@@ -15,6 +15,10 @@ spring:
     init:
       mode: never
 
+  flyway:
+    # Crea el esquema en heladeria_test; los datos los carga test-seed.sql
+    locations: classpath:db/migration
+
   jpa:
     hibernate:
       ddl-auto: validate
@@ -30,3 +34,6 @@ app:
   jwt:
     secret: test-jwt-secret-1234567890abcdef1234567890abcdef
     expiration: 86400000
+
+mercadopago:
+  access-token: TEST-token-no-real
