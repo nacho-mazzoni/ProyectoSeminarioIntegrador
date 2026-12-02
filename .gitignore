@@ -47,3 +47,5 @@ opencode.json
 
 # vscode
 .vscode/
+# backups locales de la base (contienen datos reales)
+backups/
