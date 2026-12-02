@@ -17,7 +17,9 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -244,12 +246,13 @@ public class PedidoService {
         return promocion;
     }
 
-    /** Builds and saves every order line, discounting stock. Returns the subtotal. */
+    /** Validates and saves every order line, then discounts stock. Returns the subtotal. */
     private BigDecimal agregarDetalles(Pedido pedido, List<PedidoRequest.DetalleRequest> detalles) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PedidoRequest.DetalleRequest detReq : detalles) {
             subtotal = subtotal.add(construirDetalle(pedido, detReq));
         }
+        descontarStock(detalles);
         return subtotal;
     }
 
@@ -263,7 +266,6 @@ public class PedidoService {
         List<Long> idsAdicional = detReq.getIdsAdicional() != null ? detReq.getIdsAdicional() : List.of();
 
         validarSabores(producto, idsSabor);
-        descontarStock(producto, detReq.getCantidad());
 
         DetallePedido detalle = new DetallePedido();
         detalle.setCantidad(detReq.getCantidad());
@@ -341,16 +343,6 @@ public class PedidoService {
         }
     }
 
-    private void descontarStock(Producto producto, int cantidad) {
-        if (producto.getStockEnvases() < cantidad) {
-            log.error("Stock insuficiente para {}: disponible {}, solicitado {}",
-                    producto.getNombre(), producto.getStockEnvases(), cantidad);
-            throw new BusinessRuleException("Stock insuficiente para: " + producto.getNombre());
-        }
-        producto.setStockEnvases(producto.getStockEnvases() - cantidad);
-        productoRepository.save(producto);
-    }
-
     /** Base price + extra scoops + add-ons. Must match the price shown by the web cart (cart-utils.ts). */
     static BigDecimal calcularPrecioUnitario(Producto producto, int cantidadSabores, BigDecimal precioAdicionales) {
         BigDecimal precio = producto.getPrecioBase();
@@ -418,11 +410,33 @@ public class PedidoService {
     }
 
     private void restaurarStock(Long idPedido) {
-        List<DetallePedido> detalles = detallePedidoRepository.findByPedidoIdPedido(idPedido);
-        for (DetallePedido detalle : detalles) {
-            Producto producto = detalle.getProducto();
-            producto.setStockEnvases(producto.getStockEnvases() + detalle.getCantidad());
-            productoRepository.save(producto);
+        Map<Long, Integer> porProducto = new TreeMap<>();
+        for (DetallePedido detalle : detallePedidoRepository.findByPedidoIdPedido(idPedido)) {
+            porProducto.merge(detalle.getProducto().getIdProducto(), detalle.getCantidad(), Integer::sum);
         }
+        Instant ahora = Instant.now();
+        porProducto.forEach((idProducto, cantidad) -> productoRepository.reponerStock(idProducto, cantidad, ahora));
+    }
+
+    /**
+     * Discounts stock with one atomic UPDATE per product. Quantities are grouped per product
+     * (two lines of the same product can't jointly exceed stock) and processed in id order
+     * so concurrent orders lock rows in the same order and don't deadlock.
+     */
+    private void descontarStock(List<PedidoRequest.DetalleRequest> detalles) {
+        Map<Long, Integer> porProducto = new TreeMap<>();
+        for (PedidoRequest.DetalleRequest d : detalles) {
+            porProducto.merge(d.getIdProducto(), d.getCantidad(), Integer::sum);
+        }
+        Instant ahora = Instant.now();
+        porProducto.forEach((idProducto, cantidad) -> {
+            if (productoRepository.descontarStock(idProducto, cantidad, ahora) == 0) {
+                String nombre = productoRepository.findById(idProducto)
+                        .map(Producto::getNombre)
+                        .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + idProducto));
+                log.error("Stock insuficiente para {} (solicitado {})", nombre, cantidad);
+                throw new BusinessRuleException("Stock insuficiente para: " + nombre);
+            }
+        });
     }
 }
