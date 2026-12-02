@@ -206,6 +206,43 @@ public class PedidoService {
         return pedido;
     }
 
+    public record PedidoCreado(Pedido pedido, String initPoint) {}
+
+    /**
+     * Creates the order, its payment record and (for Mercado Pago) the checkout preference
+     * in a single transaction: if Mercado Pago fails, the order and stock changes roll back.
+     */
+    @Transactional
+    public PedidoCreado crearConPago(Cliente cliente, PedidoRequest request) {
+        Pedido pedido = crear(cliente, request);
+        String initPoint = null;
+        if (PagoService.MERCADO_PAGO.equals(request.getMetodoPago())) {
+            initPoint = pagoService.crearPreferenciaMP(pedido);
+        }
+        return new PedidoCreado(pedido, initPoint);
+    }
+
+    /**
+     * Cancels an order whose Mercado Pago payment was never completed, restoring stock.
+     * Returns true when the order was cancelled.
+     */
+    @Transactional
+    public boolean cancelarPorPagoVencido(Long idPago) {
+        Pago pago = pagoService.findById(idPago);
+        Pedido pedido = pago.getPedido();
+        String estadoActual = getUltimoEstado(pedido.getIdPedido());
+
+        if ("PENDIENTE".equals(estadoActual)) {
+            cancelar(pedido, "Cancelado automáticamente: el pago con Mercado Pago no se completó a tiempo");
+            pagoService.marcarCancelado(pago);
+            return true;
+        }
+        if ("CANCELADO".equals(estadoActual)) {
+            pagoService.marcarCancelado(pago);
+        }
+        return false;
+    }
+
     @Transactional
     public Pedido crear(Cliente cliente, PedidoRequest request) {
         Pedido pedido = new Pedido();

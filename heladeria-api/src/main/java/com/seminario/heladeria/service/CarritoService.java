@@ -275,20 +275,12 @@ public class CarritoService {
         }
         pedidoRequest.setDetalles(detalles);
 
-        Pedido pedido = pedidoService.crear(cliente, pedidoRequest);
-        PedidoResponse pedidoResponse = pedidoService.buildResponse(pedido);
+        pedidoRequest.setMetodoPago(request.getMetodoPago());
 
-        if ("mercado_pago".equals(request.getMetodoPago())) {
-            pagoService.crearPagoConMP(pedido);
-            String initPoint = pagoService.crearPreferenciaMP(pedido);
-            PedidoResponse finalResponse = pedidoService.buildResponse(pedido);
-            carritoRepository.delete(carrito);
-            return new CheckoutResponse(finalResponse, initPoint, null);
-        } else {
-            pagoService.crearPagoEfectivo(pedido);
-            PedidoResponse finalResponse = pedidoService.buildResponse(pedido);
-            carritoRepository.delete(carrito);
-            return new CheckoutResponse(finalResponse, null, null);
-        }
+        // crearConPago already creates the Pago record (and the MP preference if needed).
+        PedidoService.PedidoCreado creado = pedidoService.crearConPago(cliente, pedidoRequest);
+        PedidoResponse pedidoResponse = pedidoService.buildResponse(creado.pedido());
+        carritoRepository.delete(carrito);
+        return new CheckoutResponse(pedidoResponse, creado.initPoint(), null);
     }
 }

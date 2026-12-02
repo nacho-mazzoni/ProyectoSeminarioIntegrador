@@ -63,12 +63,9 @@ public class PedidoController {
             return ResponseEntity.badRequest()
                     .body(Map.of("error", "Completá tus datos de perfil antes de realizar un pedido"));
         }
-        Pedido pedido = pedidoService.crear(cliente, request);
-        PedidoResponse response = pedidoService.buildResponse(pedido);
-        if ("mercado_pago".equals(request.getMetodoPago())) {
-            String initPoint = pagoService.crearPreferenciaMP(pedido);
-            response.setInitPoint(initPoint);
-        }
+        PedidoService.PedidoCreado creado = pedidoService.crearConPago(cliente, request);
+        PedidoResponse response = pedidoService.buildResponse(creado.pedido());
+        response.setInitPoint(creado.initPoint());
         return ResponseEntity.ok(response);
     }
 
