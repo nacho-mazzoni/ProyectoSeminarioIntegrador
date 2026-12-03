@@ -131,3 +131,85 @@
     padding-inline: 2rem;
   }
 }
+
+/* ------------------------------------------------------------------
+   Ticket del mostrador (impresora térmica de 80 mm).
+   El ticket se monta como hijo directo de <body>; al imprimir se oculta
+   todo lo demás. Texto negro: la impresora térmica no imprime color.
+   ------------------------------------------------------------------ */
+.ticket-80mm {
+  display: none;
+}
+
+@media print {
+  body:has(> .ticket-80mm) > *:not(.ticket-80mm) {
+    display: none !important;
+  }
+
+  body:has(> .ticket-80mm) {
+    background: #fff;
+  }
+
+  .ticket-80mm {
+    display: block;
+    width: 72mm;
+    padding: 4mm 4mm 8mm;
+    color: #000;
+    background: #fff;
+    font-family: ui-monospace, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .ticket-80mm p {
+    margin: 0;
+  }
+
+  .ticket-80mm hr {
+    margin: 2mm 0;
+    border: 0;
+    border-top: 1px dashed #000;
+  }
+
+  .ticket-80mm table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .ticket-80mm td {
+    padding: 0.5mm 0;
+    vertical-align: top;
+  }
+
+  .ticket-80mm__center {
+    text-align: center;
+  }
+
+  .ticket-80mm__marca {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .ticket-80mm__detalle {
+    display: block;
+    padding-left: 3mm;
+    font-size: 10px;
+  }
+
+  .ticket-80mm__importe {
+    padding-left: 2mm;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .ticket-80mm__total td {
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .ticket-80mm__legal {
+    margin-top: 1mm;
+    font-size: 9px;
+  }
+}

@@ -59,17 +59,18 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public DashboardStatsResponse getDashboardStats() {
+    public DashboardStatsResponse getDashboardStats(CanalVenta canal) {
+        String filtroCanal = CanalVenta.nombreOrNull(canal);
         DashboardStatsResponse stats = new DashboardStatsResponse();
 
         stats.setTotalProductos(productoRepository.count());
-        stats.setTotalPedidos(pedidoRepository.countPedidosEntregados());
-        stats.setPedidosPendientes(historialEstadoRepository.countByUltimoEstado("PENDIENTE"));
+        stats.setTotalPedidos(pedidoRepository.countPedidosEntregados(filtroCanal));
+        stats.setPedidosPendientes(historialEstadoRepository.countByUltimoEstado("PENDIENTE", filtroCanal));
         stats.setTotalUsuarios(usuarioRepository.count());
-        stats.setIngresosMes(pedidoRepository.sumIngresosMesActual());
+        stats.setIngresosMes(pedidoRepository.sumIngresosMesActual(filtroCanal));
 
         List<DashboardStatsResponse.EstadoCount> pedidosPorEstado = new ArrayList<>();
-        for (Object[] row : historialEstadoRepository.countPedidosByUltimoEstado()) {
+        for (Object[] row : historialEstadoRepository.countPedidosByUltimoEstado(filtroCanal)) {
             pedidosPorEstado.add(new DashboardStatsResponse.EstadoCount(
                     (String) row[0],
                     ((Number) row[1]).longValue()
@@ -78,7 +79,7 @@ public class AdminService {
         stats.setPedidosPorEstado(pedidosPorEstado);
 
         List<DashboardStatsResponse.ProductoVendido> productosMasVendidos = new ArrayList<>();
-        for (Object[] row : pedidoRepository.findProductosMasVendidos()) {
+        for (Object[] row : pedidoRepository.findProductosMasVendidos(filtroCanal)) {
             productosMasVendidos.add(new DashboardStatsResponse.ProductoVendido(
                     (String) row[0],
                     ((Number) row[1]).longValue()
@@ -86,16 +87,21 @@ public class AdminService {
         }
         stats.setProductosMasVendidos(productosMasVendidos);
 
+        stats.setSaboresBajoMinimo(saborRepository.findBajoMinimo().stream()
+                .map(s -> new DashboardStatsResponse.SaborBajoMinimo(s.getIdSabor(), s.getNombre(),
+                        s.getStockGramos(), s.getStockMinimoGramos(), s.getGramosPorBalde(), s.getDisponible()))
+                .toList());
+
         return stats;
     }
 
     @Transactional(readOnly = true)
-    public List<PedidoResponse> listarPedidos(String estado) {
+    public List<PedidoResponse> listarPedidos(String estado, CanalVenta canal) {
         LocalDate hoy = LocalDate.now();
         Instant desde = hoy.atStartOfDay(ZoneId.systemDefault()).toInstant();
         Instant hasta = hoy.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
         String filtro = estado == null || estado.isBlank() ? null : EstadoPedido.parse(estado).name();
-        return pedidoRepository.findAdminPedidos(desde, hasta, filtro).stream()
+        return pedidoRepository.findAdminPedidos(desde, hasta, filtro, CanalVenta.nombreOrNull(canal)).stream()
                 .map(pedidoService::buildResponse)
                 .toList();
     }
@@ -130,7 +136,7 @@ public class AdminService {
 
         if (nuevo == EstadoPedido.RECHAZADO) {
             // Same as a rejected Mercado Pago payment: the order will never be prepared.
-            stockService.reponerPedido(pedido.getIdPedido());
+            stockService.reponerPedido(pedido.getIdPedido(), operador);
         }
 
         HistorialEstado historial = new HistorialEstado();
@@ -169,14 +175,14 @@ public class AdminService {
     }
 
     @Transactional(readOnly = true)
-    public List<IngresoMensualResponse> getIngresosMensuales(int meses) {
+    public List<IngresoMensualResponse> getIngresosMensuales(int meses, CanalVenta canal) {
         int clamped = Math.max(3, Math.min(12, meses));
         LocalDate to = LocalDate.now();
         LocalDate from = to.minusMonths(clamped - 1).withDayOfMonth(1);
         Instant desde = from.atStartOfDay(ZoneId.systemDefault()).toInstant();
         Instant hasta = to.withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
 
-        List<Object[]> rows = pedidoRepository.sumIngresosPorMes(desde, hasta);
+        List<Object[]> rows = pedidoRepository.sumIngresosPorMes(desde, hasta, CanalVenta.nombreOrNull(canal));
         List<IngresoMensualResponse> result = new ArrayList<>();
         for (Object[] row : rows) {
             result.add(new IngresoMensualResponse(
@@ -195,24 +201,40 @@ public class AdminService {
         return saborRepository.findAll().stream().map(SaborResponse::from).toList();
     }
 
+    /** Un sabor nuevo nace sin stock: queda apagado por el sistema hasta que se cargue producción. */
     @Transactional
     public SaborResponse crearSabor(SaborRequest request) {
         Sabor sabor = new Sabor();
         sabor.setNombre(request.getNombre());
-        sabor.setStockBaldes(request.getStockBaldes());
-        sabor.setDisponible(request.getDisponible());
-        sabor.setCapBalde(request.getCapBalde());
+        sabor.setGramosPorBalde(request.getGramosPorBalde());
+        sabor.setStockMinimoGramos(request.getStockMinimoGramos());
+        sabor.setStockGramos(0);
+        sabor.setDisponible(false);
+        sabor.setAgotadoAuto(Boolean.TRUE.equals(request.getDisponible()));
         return SaborResponse.from(saborRepository.save(sabor));
     }
 
+    /**
+     * Edita los datos del sabor, nunca su stock (eso es {@code StockSaborService}). Habilitar o
+     * deshabilitar a mano limpia {@code agotadoAuto}: un sabor apagado a mano no se reactiva solo
+     * al cargar producción.
+     */
     @Transactional
     public SaborResponse actualizarSabor(Long id, SaborRequest request) {
         Sabor sabor = saborRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado"));
         sabor.setNombre(request.getNombre());
-        sabor.setStockBaldes(request.getStockBaldes());
-        sabor.setDisponible(request.getDisponible());
-        sabor.setCapBalde(request.getCapBalde());
+        sabor.setGramosPorBalde(request.getGramosPorBalde());
+        sabor.setStockMinimoGramos(request.getStockMinimoGramos());
+
+        boolean disponible = Boolean.TRUE.equals(request.getDisponible());
+        if (disponible != Boolean.TRUE.equals(sabor.getDisponible())) {
+            if (disponible && sabor.getStockGramos() <= 0) {
+                throw new BusinessRuleException("No se puede habilitar un sabor sin stock: cargá producción primero");
+            }
+            sabor.setDisponible(disponible);
+            sabor.setAgotadoAuto(false);
+        }
         return SaborResponse.from(saborRepository.save(sabor));
     }
 
@@ -221,6 +243,7 @@ public class AdminService {
         Sabor sabor = saborRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado"));
         sabor.setDisponible(false);
+        sabor.setAgotadoAuto(false);
         saborRepository.save(sabor);
     }
 

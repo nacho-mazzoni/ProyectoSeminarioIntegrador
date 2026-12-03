@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { IceCream, Menu, ShoppingBag, Shield, User } from "lucide-react";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
-import { isStaff } from "@/lib/utils";
+import { isStaff, staffHome } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -96,7 +96,7 @@ export function Navbar() {
                    {(user?.rol === "ADMINISTRADOR" || user?.rol === "CAJERO") && (
                     <>
                       <DropdownMenuItem asChild>
-                         <Link href={user?.rol === "CAJERO" ? "/admin/pedidos" : "/admin"}>
+                         <Link href={staffHome(user?.rol)}>
                           <Shield className="mr-2 size-4" />
                           Panel Admin
                         </Link>

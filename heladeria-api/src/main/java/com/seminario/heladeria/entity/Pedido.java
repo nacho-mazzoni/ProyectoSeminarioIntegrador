@@ -25,9 +25,19 @@ public class Pedido {
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal total;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private CanalVenta canal = CanalVenta.ONLINE;
+
+    /** Null for counter sales to walk-in customers (canal MOSTRADOR). */
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_cliente", nullable = false)
+    @JoinColumn(name = "id_cliente")
     private Cliente cliente;
+
+    /** Staff member who charged a counter sale; null for online orders. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_vendedor")
+    private Usuario vendedor;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_direccion")
@@ -71,8 +81,19 @@ public class Pedido {
     public BigDecimal getTotal() { return total; }
     public void setTotal(BigDecimal total) { this.total = total; }
 
+    public CanalVenta getCanal() { return canal; }
+    public void setCanal(CanalVenta canal) { this.canal = canal; }
+
     public Cliente getCliente() { return cliente; }
     public void setCliente(Cliente cliente) { this.cliente = cliente; }
+
+    public Usuario getVendedor() { return vendedor; }
+    public void setVendedor(Usuario vendedor) { this.vendedor = vendedor; }
+
+    /** True when the order belongs to the given customer (counter sales belong to nobody). */
+    public boolean perteneceA(Long idUsuario) {
+        return cliente != null && idUsuario != null && idUsuario.equals(cliente.getIdUsuario());
+    }
 
     public Direccion getDireccion() { return direccion; }
     public void setDireccion(Direccion direccion) { this.direccion = direccion; }

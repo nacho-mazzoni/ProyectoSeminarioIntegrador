@@ -7,7 +7,6 @@ import com.seminario.heladeria.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -38,7 +37,6 @@ class PedidoServiceReglasTest {
     @Mock private PagoService pagoService;
     @Mock private StockService stockService;
 
-    @InjectMocks
     private PedidoService pedidoService;
 
     private Cliente cliente;
@@ -46,6 +44,12 @@ class PedidoServiceReglasTest {
 
     @BeforeEach
     void setUp() {
+        // Real ArmadoPedido (the rules under test) over mocked repositories.
+        ArmadoPedido armadoPedido = new ArmadoPedido(productoRepository, saborRepository, adicionalRepository,
+                promocionRepository, detallePedidoRepository, stockService);
+        pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
+                historialEstadoRepository, pagoService, stockService, armadoPedido);
+
         cliente = new Cliente();
         cliente.setIdUsuario(1L);
 
@@ -68,7 +72,7 @@ class PedidoServiceReglasTest {
         producto.setMaxBochas(3);
         producto.setPrecioPorBocha(new BigDecimal("300.00"));
 
-        BigDecimal precio = PedidoService.calcularPrecioUnitario(producto, 3, new BigDecimal("150.00"));
+        BigDecimal precio = ArmadoPedido.calcularPrecioUnitario(producto, 3, new BigDecimal("150.00"));
 
         // 1000 base + 2 extra scoops * 300 + 150 add-ons
         assertThat(precio).isEqualByComparingTo("1750.00");
@@ -83,7 +87,7 @@ class PedidoServiceReglasTest {
         Direccion direccion = new Direccion();
         direccion.setZonaEnvio(zona);
 
-        BigDecimal total = PedidoService.calcularTotal(new BigDecimal("1333.33"), promo, "delivery", direccion);
+        BigDecimal total = ArmadoPedido.calcularTotal(new BigDecimal("1333.33"), promo, "delivery", direccion);
 
         // 1333.33 - 200.00 (15%, HALF_UP) + 500
         assertThat(total).isEqualByComparingTo("1633.33");
@@ -109,7 +113,7 @@ class PedidoServiceReglasTest {
         // (1000 + 200) * 2
         assertThat(pedido.getTotal()).isEqualByComparingTo("2400.00");
         assertThat(pedido.getNumeroSeguimiento()).startsWith("RH-");
-        verify(stockService).descontar(request.getDetalles());
+        verify(stockService).descontar(any(), eq(request.getDetalles()));
         verify(pagoService).crearPagoEfectivo(pedido);
     }
 
@@ -182,7 +186,7 @@ class PedidoServiceReglasTest {
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("no está disponible");
-        verify(stockService, never()).descontar(any());
+        verify(stockService, never()).descontar(any(), any());
     }
 
     @Test

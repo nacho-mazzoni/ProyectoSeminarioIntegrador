@@ -101,6 +101,33 @@ Tipografía cargada desde Google Fonts en `layout.tsx`.
 
 ---
 
+## Venta en mostrador (fase 1)
+
+- `pedido.canal` = `ONLINE` | `MOSTRADOR`; `pedido.id_cliente` es NULL en ventas a consumidor final; `pedido.id_vendedor` = quién cobró (V7).
+- `pago.monto_recibido` guarda lo entregado en efectivo; el vuelto se calcula (`monto_recibido - monto`).
+- Medios de pago: `efectivo`, `mercado_pago` (solo online), `debito`, `credito`, `transferencia` (mostrador; débito/crédito se cobran en el posnet).
+- `ArmadoPedido` concentra las reglas de armado (detalles, precios, sabores/bochas, stock) para ambos canales: no duplicarlas.
+- `POST /api/mostrador/ventas` (CAJERO, ADMINISTRADOR): la venta nace `ENTREGADO` con pago `aprobado`. `GET /api/mostrador/ventas/resumen?fecha=` alimenta `/admin/caja`.
+- Reportes y dashboard aceptan `?canal=ONLINE|MOSTRADOR` (sin parámetro = todos).
+- El cajero entra a `/admin/mostrador` al iniciar sesión (`staffHome()` en `lib/utils.ts`).
+- Fuera de esta fase: cobro con QR de Mercado Pago en el mostrador.
+
+---
+
+## Stock de sabores (fase 3)
+
+- `sabor.stock_gramos` reemplaza a `stock_baldes`; `gramos_por_balde` (5000 por defecto) reemplaza a `cap_balde`; `stock_minimo_gramos` dispara la alerta del dashboard (`saboresBajoMinimo` en `/admin/dashboard/stats`).
+- `producto.gramos_por_unidad` (potes, se reparte entre los sabores elegidos) o `gramos_por_bocha` (cucuruchos/vasitos), nunca ambos. Palitos y postres: ambos NULL, solo usan `stock_envases`. Un producto con `max_bochas` exige `gramos_por_bocha`.
+- `StockService` es el único que mueve stock de ventas: descuento atómico y un `movimiento_stock` por producto y por sabor (`VENTA`, cantidad negativa). `reponerPedido` repone exactamente lo que dicen esos movimientos y es idempotente (`CANCELACION`).
+- Al llegar a 0 el sabor queda `disponible=false` con `agotado_auto=true` (misma sentencia SQL que el descuento). Producción o cancelación lo reactivan **solo si `agotado_auto`**; uno apagado a mano sigue apagado.
+- El stock de un sabor solo cambia por movimientos: `POST /api/admin/sabores/{id}/produccion` (baldes con decimales), `.../ajustes` (AJUSTE con signo / MERMA, motivo obligatorio) y `GET .../movimientos`. El PUT de sabores ya no recibe stock.
+- Pedidos anteriores a V8 (sin movimientos `VENTA`) solo reponen envases al cancelarse.
+- `stock_baldes` y `cap_balde` siguen en la tabla (obsoletas, la app no las usa): borrarlas en una migración posterior (V9) cuando todo esté probado.
+- Datos de demo: `db/seed/V8_1__stock_sabores_demo.sql` (gramos de los potes, mínimos, cucurucho y vasito).
+- **Producción:** tras migrar, cargar `gramos_por_unidad` en los potes existentes (queda NULL y hasta entonces no descuentan sabores).
+
+---
+
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
@@ -151,7 +178,9 @@ Ver prompts en el historial de la sesión. Hacen falta:
 | `/account` | Perfil + edición de datos, cambio de contraseña, eliminar cuenta |
 | `/addresses` | CRUD de direcciones |
 | `/orders` | Historial de pedidos con cancelación y detalle |
-| `/admin` | Dashboard |
+| `/admin` | Dashboard (filtro por canal: online / mostrador) |
+| `/admin/mostrador` | Venta en mostrador (POS): ticket, cobro, vuelto, ticket 80 mm |
+| `/admin/caja` | Ventas del mostrador del día por medio de pago |
 | `/admin/productos` | CRUD de productos |
 | `/admin/productos/new` | Crear producto |
 | `/admin/productos/[id]/edit` | Editar producto |

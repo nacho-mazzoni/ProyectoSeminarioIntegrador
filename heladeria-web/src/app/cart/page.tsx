@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowRight, LogIn, ShieldAlert, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
-import { isStaff } from "@/lib/utils";
+import { isStaff, staffHome } from "@/lib/utils";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { CartItemRow } from "@/components/cart/CartItemRow";
 import { OrderSummary } from "@/components/cart/OrderSummary";
@@ -42,7 +42,7 @@ export default function CartPage() {
           description="El personal del local no puede usar el carrito de compras."
           action={
             <Button asChild size="lg" className="rounded-full">
-              <Link href={user?.rol === "CAJERO" ? "/admin/pedidos" : "/admin"}>Ir al Panel de Control</Link>
+              <Link href={staffHome(user?.rol)}>Ir al Panel de Control</Link>
             </Button>
           }
         />

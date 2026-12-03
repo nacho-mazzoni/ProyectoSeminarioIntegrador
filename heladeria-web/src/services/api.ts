@@ -12,6 +12,10 @@ import type {
   IngresoMensual,
   ProductoRequest,
   SaborRequest,
+  ProduccionRequest,
+  AjusteStockRequest,
+  MovimientoStockResponse,
+  PaginaResponse,
   AdicionalRequest,
   CategoriaRequest,
   ZonaRequest,
@@ -22,6 +26,9 @@ import type {
   CheckoutResponse,
   ReporteDashboardResponse,
   ReporteIngresosResponse,
+  CanalVenta,
+  VentaMostradorRequest,
+  ResumenCajaResponse,
 } from "@/lib/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
@@ -60,6 +67,16 @@ async function getPublic<T>(path: string): Promise<T> {
   });
   if (!res.ok) await handleError(res);
   return res.json();
+}
+
+/** Builds "?a=1&b=2" skipping empty values. */
+function query(params: Record<string, string | number | undefined | null>): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== "") search.set(key, String(value));
+  }
+  const s = search.toString();
+  return s ? `?${s}` : "";
 }
 
 async function getAuth<T>(path: string): Promise<T> {
@@ -172,8 +189,8 @@ export const api = {
         patchAuth<ProductoResponse>(`/admin/productos/${id}/disponibilidad?activo=${activo}`),
     },
     pedidos: {
-      listar: (estado?: string) =>
-        getAuth<PedidoResponse[]>(`/admin/pedidos${estado ? `?estado=${estado}` : ""}`),
+      listar: (estado?: string, canal?: CanalVenta) =>
+        getAuth<PedidoResponse[]>(`/admin/pedidos${query({ estado, canal })}`),
       obtener: (id: number) => getAuth<PedidoResponse>(`/admin/pedidos/${id}`),
       cambiarEstado: (id: number, data: CambioEstadoRequest) =>
         putAuth<PedidoResponse>(`/admin/pedidos/${id}/estado`, data),
@@ -184,6 +201,14 @@ export const api = {
       actualizar: (id: number, data: SaborRequest) =>
         putAuth<SaborResponse>(`/admin/sabores/${id}`, data),
       eliminar: (id: number) => delAuth(`/admin/sabores/${id}`),
+      cargarProduccion: (id: number, data: ProduccionRequest) =>
+        postAuth<SaborResponse>(`/admin/sabores/${id}/produccion`, data),
+      registrarAjuste: (id: number, data: AjusteStockRequest) =>
+        postAuth<SaborResponse>(`/admin/sabores/${id}/ajustes`, data),
+      movimientos: (id: number, page = 0, size = 10) =>
+        getAuth<PaginaResponse<MovimientoStockResponse>>(
+          `/admin/sabores/${id}/movimientos${query({ page, size })}`,
+        ),
     },
     adicionales: {
       listar: () => getAuth<AdicionalResponse[]>("/admin/adicionales"),
@@ -229,18 +254,21 @@ export const api = {
       eliminar: (id: number) => delAuth(`/admin/promociones/${id}`),
     },
     dashboard: {
-      stats: () => getAuth<DashboardStatsResponse>("/admin/dashboard/stats"),
-      ingresosMensuales: (meses = 6) =>
-        getAuth<IngresoMensual[]>(`/admin/dashboard/ingresos-mensuales?meses=${meses}`),
+      stats: (canal?: CanalVenta) =>
+        getAuth<DashboardStatsResponse>(`/admin/dashboard/stats${query({ canal })}`),
+      ingresosMensuales: (meses = 6, canal?: CanalVenta) =>
+        getAuth<IngresoMensual[]>(`/admin/dashboard/ingresos-mensuales${query({ meses, canal })}`),
     },
   },
   reportes: {
-    dashboard: () => getAuth<ReporteDashboardResponse>("/admin/reportes/dashboard"),
-    ingresos: (desde?: string, hasta?: string) => {
-      const params = new URLSearchParams();
-      if (desde) params.set("desde", desde);
-      if (hasta) params.set("hasta", hasta);
-      return getAuth<ReporteIngresosResponse>(`/admin/reportes/ingresos${params.toString() ? `?${params}` : ""}`);
-    },
+    dashboard: (canal?: CanalVenta) =>
+      getAuth<ReporteDashboardResponse>(`/admin/reportes/dashboard${query({ canal })}`),
+    ingresos: (desde?: string, hasta?: string, canal?: CanalVenta) =>
+      getAuth<ReporteIngresosResponse>(`/admin/reportes/ingresos${query({ desde, hasta, canal })}`),
+  },
+  mostrador: {
+    registrarVenta: (data: VentaMostradorRequest) => postAuth<PedidoResponse>("/mostrador/ventas", data),
+    /** Counter sales of a day (yyyy-MM-dd, default today) with totals per payment method. */
+    resumen: (fecha?: string) => getAuth<ResumenCajaResponse>(`/mostrador/ventas/resumen${query({ fecha })}`),
   },
 };

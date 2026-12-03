@@ -15,9 +15,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -25,6 +29,11 @@ public class PagoService {
 
     public static final String MERCADO_PAGO = "mercado_pago";
     public static final String EFECTIVO = "efectivo";
+    /** Counter payments charged on the card terminal (posnet) or by bank transfer. */
+    public static final String DEBITO = "debito";
+    public static final String CREDITO = "credito";
+    public static final String TRANSFERENCIA = "transferencia";
+    public static final Set<String> METODOS_MOSTRADOR = Set.of(EFECTIVO, DEBITO, CREDITO, TRANSFERENCIA);
 
     private final PagoRepository pagoRepository;
     private final HistorialEstadoRepository historialEstadoRepository;
@@ -80,6 +89,32 @@ public class PagoService {
         }
         Pago pago = pagoRepository.saveAndFlush(nuevoPago(pedido, MERCADO_PAGO));
         pago.setInitPoint(crearPreferenciaMP(pedido));
+        return pagoRepository.save(pago);
+    }
+
+    /**
+     * Records a payment already collected at the counter (cash, card on the posnet or
+     * transfer): it is approved on creation. For cash {@code montoRecibido} must cover the
+     * total; for the other methods the exact total is charged, so it is stored as received.
+     */
+    @Transactional
+    public Pago registrarPagoMostrador(Pedido pedido, String metodo, BigDecimal montoRecibido) {
+        if (!METODOS_MOSTRADOR.contains(metodo)) {
+            throw new BusinessRuleException("Medio de pago inválido para el mostrador");
+        }
+        BigDecimal recibido = pedido.getTotal();
+        if (EFECTIVO.equals(metodo)) {
+            if (montoRecibido == null) {
+                throw new BusinessRuleException("Ingresá el monto recibido en efectivo");
+            }
+            if (montoRecibido.compareTo(pedido.getTotal()) < 0) {
+                throw new BusinessRuleException("El monto recibido no alcanza para cubrir el total");
+            }
+            recibido = montoRecibido.setScale(2, RoundingMode.HALF_UP);
+        }
+        Pago pago = nuevoPago(pedido, metodo);
+        pago.setEstadoPago("aprobado");
+        pago.setMontoRecibido(recibido);
         return pagoRepository.save(pago);
     }
 
@@ -237,6 +272,10 @@ public class PagoService {
     public List<Pago> findPagosMPVencidos(Instant limite) {
         return pagoRepository.findByMetodoPagoAndEstadoPagoInAndCreatedAtBefore(
                 MERCADO_PAGO, List.of("pendiente"), limite);
+    }
+
+    public Optional<Pago> findByPedido(Long idPedido) {
+        return pagoRepository.findByPedidoIdPedido(idPedido);
     }
 
     public String getInitPoint(Long idPedido) {

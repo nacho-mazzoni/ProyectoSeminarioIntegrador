@@ -127,7 +127,7 @@ public class CarritoService {
             for (Long idSabor : request.getIdsSabor()) {
                 Sabor sabor = saborRepository.findById(idSabor)
                         .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado: " + idSabor));
-                if (!Boolean.TRUE.equals(sabor.getDisponible()) || sabor.getStockBaldes() <= 0) {
+                if (!Boolean.TRUE.equals(sabor.getDisponible()) || sabor.getStockGramos() <= 0) {
                     throw new BusinessRuleException("El sabor no está disponible");
                 }
                 CarritoItemSabor cis = new CarritoItemSabor();

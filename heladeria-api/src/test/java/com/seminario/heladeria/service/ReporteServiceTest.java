@@ -16,6 +16,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.isNull;
 
 @ExtendWith(MockitoExtension.class)
 class ReporteServiceTest {
@@ -31,11 +32,11 @@ class ReporteServiceTest {
 
     @Test
     void dashboardReturnsZeroAndEmptyRankingsWithoutSales() {
-        when(pedidoRepository.sumIngresosSinCancelados()).thenReturn(BigDecimal.ZERO);
-        when(pedidoRepository.findTopProductos(any())).thenReturn(List.of());
-        when(pedidoRepository.findTopSabores(any())).thenReturn(List.of());
+        when(pedidoRepository.sumIngresosSinCancelados(null)).thenReturn(BigDecimal.ZERO);
+        when(pedidoRepository.findTopProductos(isNull(), any())).thenReturn(List.of());
+        when(pedidoRepository.findTopSabores(isNull(), any())).thenReturn(List.of());
 
-        DashboardResponse response = reporteService.getDashboard();
+        DashboardResponse response = reporteService.getDashboard(null);
 
         assertThat(response.getIngresosTotales()).isZero();
         assertThat(response.getTopProductos()).isEmpty();
@@ -45,11 +46,11 @@ class ReporteServiceTest {
     @Test
     void ingresosReturnsZeroAverageWhenThereAreNoDeliveredOrders() {
         Instant now = Instant.now();
-        when(pedidoRepository.sumIngresosByFechaBetween(now, now)).thenReturn(BigDecimal.ZERO);
-        when(pedidoRepository.countByFechaBetween(now, now)).thenReturn(0L);
-        when(pedidoRepository.sumIngresosAgrupadoPorDia(now, now)).thenReturn(List.of());
+        when(pedidoRepository.sumIngresosByFechaBetween(now, now, null)).thenReturn(BigDecimal.ZERO);
+        when(pedidoRepository.countByFechaBetween(now, now, null)).thenReturn(0L);
+        when(pedidoRepository.sumIngresosAgrupadoPorDia(now, now, null)).thenReturn(List.of());
 
-        ReporteIngresosResponse response = reporteService.getIngresos(now, now);
+        ReporteIngresosResponse response = reporteService.getIngresos(now, now, null);
 
         assertThat(response.getTotalIngresos()).isZero();
         assertThat(response.getCantidadPedidos()).isZero();

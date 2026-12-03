@@ -1,3 +1,4 @@
+TRUNCATE TABLE movimiento_stock CASCADE;
 TRUNCATE TABLE producto_sabor CASCADE;
 TRUNCATE TABLE carrito_item_adicional CASCADE;
 TRUNCATE TABLE carrito_item_sabor CASCADE;
@@ -38,20 +39,22 @@ INSERT INTO categoria (id_categoria, nombre, requiere_sabores) VALUES
     (2, 'Helado Palito', true),
     (3, 'Postre', true);
 
-INSERT INTO sabor (id_sabor, nombre, stock_baldes, disponible, cap_balde) VALUES
-    (1, 'Chocolate', 10, true, '5L'),
-    (2, 'Vainilla', 8, true, '5L'),
-    (3, 'Frutilla', 5, true, '5L'),
-    (4, 'Dulce de Leche', 0, true, '5L'),
-    (5, 'No Disponible', 10, false, '5L'),
-    (6, 'Limón', 10, true, '5L');
+-- Baldes de 5000 g. Frutilla (25000 g) esta bajo su minimo (30000 g); Dulce de Leche esta
+-- agotado y apagado por el sistema; "No Disponible" esta apagado a mano.
+INSERT INTO sabor (id_sabor, nombre, stock_gramos, gramos_por_balde, stock_minimo_gramos, disponible, agotado_auto) VALUES
+    (1, 'Chocolate', 50000, 5000, 0, true, false),
+    (2, 'Vainilla', 40000, 5000, 0, true, false),
+    (3, 'Frutilla', 25000, 5000, 30000, true, false),
+    (4, 'Dulce de Leche', 0, 5000, 0, false, true),
+    (5, 'No Disponible', 50000, 5000, 0, false, false),
+    (6, 'Limón', 50000, 5000, 0, true, false);
 
-INSERT INTO producto (id_producto, nombre, stock_envases, precio_base, max_sabores, id_categoria) VALUES
-    (1, 'Pote 1/2 Kg', 10, 2500.00, 2, 1),
-    (2, 'Pote 1 Kg', 5, 4500.00, 3, 1),
-    (3, 'Palito de Crema', 20, 800.00, 1, 2),
-    (4, 'Palito de Agua', 15, 600.00, 1, 2),
-    (5, 'Postre Especial', 8, 3200.00, 2, 3);
+INSERT INTO producto (id_producto, nombre, stock_envases, precio_base, max_sabores, gramos_por_unidad, id_categoria) VALUES
+    (1, 'Pote 1/2 Kg', 10, 2500.00, 2, 500, 1),
+    (2, 'Pote 1 Kg', 5, 4500.00, 3, 1000, 1),
+    (3, 'Palito de Crema', 20, 800.00, 1, NULL, 2),
+    (4, 'Palito de Agua', 15, 600.00, 1, NULL, 2),
+    (5, 'Postre Especial', 8, 3200.00, 2, NULL, 3);
 
 INSERT INTO producto_sabor (id_producto, id_sabor) VALUES
     (1, 1), (1, 2), (1, 3), (1, 4), (1, 6),
@@ -105,6 +108,7 @@ SELECT setval('rol_id_rol_seq', (SELECT MAX(id_rol) FROM rol));
 SELECT setval('usuario_id_usuario_seq', (SELECT MAX(id_usuario) FROM usuario));
 SELECT setval('zona_envio_id_zona_seq', (SELECT MAX(id_zona) FROM zona_envio));
 SELECT setval('categoria_id_categoria_seq', (SELECT MAX(id_categoria) FROM categoria));
+SELECT setval('movimiento_stock_id_movimiento_seq', 1, false);
 SELECT setval('sabor_id_sabor_seq', (SELECT MAX(id_sabor) FROM sabor));
 SELECT setval('producto_id_producto_seq', (SELECT MAX(id_producto) FROM producto));
 SELECT setval('adicional_id_adicional_seq', (SELECT MAX(id_adicional) FROM adicional));

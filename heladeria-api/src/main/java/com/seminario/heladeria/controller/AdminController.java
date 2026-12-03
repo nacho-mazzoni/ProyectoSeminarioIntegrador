@@ -3,7 +3,9 @@ package com.seminario.heladeria.controller;
 import com.seminario.heladeria.dto.request.*;
 import com.seminario.heladeria.dto.response.*;
 import com.seminario.heladeria.service.AdminService;
+import com.seminario.heladeria.service.StockSaborService;
 import jakarta.validation.Valid;
+import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.Usuario;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,29 +19,34 @@ import java.util.List;
 public class AdminController {
 
     private final AdminService adminService;
+    private final StockSaborService stockSaborService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, StockSaborService stockSaborService) {
         this.adminService = adminService;
+        this.stockSaborService = stockSaborService;
     }
 
     @GetMapping("/dashboard/stats")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
-    public ResponseEntity<DashboardStatsResponse> getDashboardStats() {
-        return ResponseEntity.ok(adminService.getDashboardStats());
+    public ResponseEntity<DashboardStatsResponse> getDashboardStats(
+            @RequestParam(required = false) String canal) {
+        return ResponseEntity.ok(adminService.getDashboardStats(CanalVenta.parseFiltro(canal)));
     }
 
     @GetMapping("/dashboard/ingresos-mensuales")
     @PreAuthorize("hasRole('ADMINISTRADOR')")
     public ResponseEntity<List<IngresoMensualResponse>> getIngresosMensuales(
-            @RequestParam(defaultValue = "6") int meses) {
-        return ResponseEntity.ok(adminService.getIngresosMensuales(meses));
+            @RequestParam(defaultValue = "6") int meses,
+            @RequestParam(required = false) String canal) {
+        return ResponseEntity.ok(adminService.getIngresosMensuales(meses, CanalVenta.parseFiltro(canal)));
     }
 
     @GetMapping("/pedidos")
     @PreAuthorize("hasAnyRole('ADMINISTRADOR', 'CAJERO')")
     public ResponseEntity<List<PedidoResponse>> listarPedidos(
-            @RequestParam(required = false) String estado) {
-        return ResponseEntity.ok(adminService.listarPedidos(estado));
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) String canal) {
+        return ResponseEntity.ok(adminService.listarPedidos(estado, CanalVenta.parseFiltro(canal)));
     }
 
     @GetMapping("/pedidos/{id}")
@@ -83,6 +90,31 @@ public class AdminController {
     public ResponseEntity<Void> eliminarSabor(@PathVariable Long id) {
         adminService.eliminarSabor(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/sabores/{id}/produccion")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<SaborResponse> cargarProduccion(
+            @PathVariable Long id, @Valid @RequestBody ProduccionRequest request,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(stockSaborService.cargarProduccion(id, request, usuario));
+    }
+
+    @PostMapping("/sabores/{id}/ajustes")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<SaborResponse> registrarAjuste(
+            @PathVariable Long id, @Valid @RequestBody AjusteStockRequest request,
+            @AuthenticationPrincipal Usuario usuario) {
+        return ResponseEntity.ok(stockSaborService.registrarAjuste(id, request, usuario));
+    }
+
+    @GetMapping("/sabores/{id}/movimientos")
+    @PreAuthorize("hasRole('ADMINISTRADOR')")
+    public ResponseEntity<PaginaResponse<MovimientoStockResponse>> historialSabor(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return ResponseEntity.ok(stockSaborService.historial(id, page, size));
     }
 
     // --- ADICIONALES ---

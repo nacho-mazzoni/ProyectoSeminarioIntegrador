@@ -2,16 +2,25 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Package, IceCreamCone, Users, DollarSign, AlertCircle } from "lucide-react";
+import Link from "next/link";
+import { Package, IceCreamCone, Users, DollarSign, AlertCircle, AlertTriangle } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
+import { formatBaldes } from "@/lib/stock-utils";
 import { StatsCard } from "@/components/admin/StatsCard";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
+import type { CanalVenta } from "@/lib/types";
+
+const CANAL_OPCIONES: { value: "TODOS" | CanalVenta; label: string }[] = [
+  { value: "TODOS", label: "Todos los canales" },
+  { value: "ONLINE", label: "Online" },
+  { value: "MOSTRADOR", label: "Mostrador" },
+];
 
 const ESTADO_COLORS: Record<string, string> = {
   PENDIENTE: "var(--color-secondary)",
@@ -45,6 +54,8 @@ function formatMesLabel(mes: string): string {
 export default function AdminDashboard() {
   const { isReady, isAuthenticated } = useAuth();
   const [meses, setMeses] = useState(6);
+  const [filtroCanal, setFiltroCanal] = useState<"TODOS" | CanalVenta>("TODOS");
+  const canal = filtroCanal === "TODOS" ? undefined : filtroCanal;
   const [desde, setDesde] = useState(() => new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10));
   const [hasta, setHasta] = useState(() => new Date().toISOString().slice(0, 10));
   const setRange = (days: number) => {
@@ -53,24 +64,25 @@ export default function AdminDashboard() {
   };
 
   const { data: stats, isLoading, error } = useQuery({
-    queryKey: ["admin-dashboard-stats"],
-    queryFn: api.admin.dashboard.stats,
+    queryKey: ["admin-dashboard-stats", canal],
+    queryFn: () => api.admin.dashboard.stats(canal),
+    placeholderData: (previo) => previo,
     enabled: isReady && isAuthenticated,
   });
 
   const { data: ingresosMensuales, isLoading: loadingIngresos } = useQuery({
-    queryKey: ["admin-ingresos-mensuales", meses],
-    queryFn: () => api.admin.dashboard.ingresosMensuales(meses),
+    queryKey: ["admin-ingresos-mensuales", meses, canal],
+    queryFn: () => api.admin.dashboard.ingresosMensuales(meses, canal),
     enabled: isReady && isAuthenticated,
   });
   const reporteQuery = useQuery({
-    queryKey: ["admin-reporte-ingresos", desde, hasta],
-    queryFn: () => api.reportes.ingresos(new Date(`${desde}T00:00:00`).toISOString(), new Date(`${hasta}T23:59:59`).toISOString()),
+    queryKey: ["admin-reporte-ingresos", desde, hasta, canal],
+    queryFn: () => api.reportes.ingresos(new Date(`${desde}T00:00:00`).toISOString(), new Date(`${hasta}T23:59:59`).toISOString(), canal),
     enabled: isReady && isAuthenticated && !!desde && !!hasta && desde <= hasta,
   });
   const rankingQuery = useQuery({
-    queryKey: ["admin-reporte-dashboard"],
-    queryFn: api.reportes.dashboard,
+    queryKey: ["admin-reporte-dashboard", canal],
+    queryFn: () => api.reportes.dashboard(canal),
     enabled: isReady && isAuthenticated,
   });
 
@@ -108,6 +120,49 @@ export default function AdminDashboard() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">
+          {filtroCanal === "TODOS" ? "Ventas online y del mostrador." : `Solo ventas ${filtroCanal === "ONLINE" ? "online" : "del mostrador"}.`}
+        </p>
+        <Select value={filtroCanal} onValueChange={(v) => setFiltroCanal(v as "TODOS" | CanalVenta)}>
+          <SelectTrigger className="h-9 w-48 rounded-full" aria-label="Canal de venta">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {CANAL_OPCIONES.map((op) => (
+              <SelectItem key={op.value} value={op.value}>{op.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+
+      {(stats.saboresBajoMinimo ?? []).length > 0 && (
+        <section role="alert" className="rounded-2xl border border-destructive/40 bg-card p-5 shadow-soft">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
+              <div>
+                <h2 className="font-display text-lg font-semibold">Sabores bajo el stock mínimo</h2>
+                <p className="text-sm text-muted-foreground">Conviene cargar producción pronto.</p>
+              </div>
+            </div>
+            <Link href="/admin/sabores" className="text-sm font-medium text-primary underline-offset-2 hover:underline">
+              Ir a sabores
+            </Link>
+          </div>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {stats.saboresBajoMinimo.map((s) => (
+              <li key={s.idSabor} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/50 px-3 py-2 text-sm">
+                <span className="font-medium">{s.nombre}{!s.disponible && <span className="ml-1.5 text-xs font-normal text-destructive">agotado</span>}</span>
+                <span className="text-muted-foreground">
+                  {formatBaldes(s.stockGramos, s.gramosPorBalde)} / mín. {formatBaldes(s.stockMinimoGramos, s.gramosPorBalde)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <StatsCard title="Productos" value={stats.totalProductos} icon={IceCreamCone} />
         <StatsCard title="Pedidos totales" value={stats.totalPedidos} icon={Package} />

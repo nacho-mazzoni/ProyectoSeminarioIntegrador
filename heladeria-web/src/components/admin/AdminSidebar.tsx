@@ -14,15 +14,19 @@ import {
   Users,
   LogOut,
   ArrowLeft,
+  Store,
+  Wallet,
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { cn } from "@/lib/utils";
+import { cn, staffHome } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const links = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/mostrador", label: "Mostrador", icon: Store },
+  { href: "/admin/caja", label: "Caja", icon: Wallet },
   { href: "/admin/productos", label: "Productos", icon: IceCream },
   { href: "/admin/pedidos", label: "Pedidos", icon: Package },
   { href: "/admin/sabores", label: "Sabores", icon: Droplets },
@@ -33,14 +37,14 @@ const links = [
   { href: "/admin/promociones", label: "Promociones", icon: BadgePercent },
 ];
 
-const CAJERO_LINKS = ["/admin/pedidos", "/admin/productos", "/admin/promociones"];
+/** Sidebar of a cashier: counter, cash register and orders. */
+const CAJERO_LINKS = ["/admin/mostrador", "/admin/caja", "/admin/pedidos"];
 
 export function AdminSidebar({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const router = useRouter();
 
-  // Cashiers manage orders, products and promotions only (spec).
   const visibleLinks = user?.rol === "CAJERO"
     ? links.filter((link) => CAJERO_LINKS.includes(link.href))
     : links;
@@ -48,7 +52,7 @@ export function AdminSidebar({ onClose }: { onClose?: () => void }) {
   return (
     <aside className="flex h-full flex-col bg-primary text-primary-foreground">
       <div className="flex items-center justify-between px-4 py-5">
-        <Link href={user?.rol === "CAJERO" ? "/admin/pedidos" : "/admin"} className="flex items-center gap-2">
+        <Link href={staffHome(user?.rol)} className="flex items-center gap-2">
           <span className="grid size-9 place-items-center rounded-xl bg-primary-foreground/15">
             <IceCream className="size-5" />
           </span>

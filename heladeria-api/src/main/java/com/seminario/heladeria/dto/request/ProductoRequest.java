@@ -25,6 +25,12 @@ public class ProductoRequest {
 
     private BigDecimal precioPorBocha;
 
+    @Positive(message = "Debe ser un valor positivo")
+    private Integer gramosPorUnidad;
+
+    @Positive(message = "Debe ser un valor positivo")
+    private Integer gramosPorBocha;
+
     @NotNull(message = "Seleccioná una categoría")
     private Long idCategoria;
 
@@ -47,6 +53,12 @@ public class ProductoRequest {
 
     public BigDecimal getPrecioPorBocha() { return precioPorBocha; }
     public void setPrecioPorBocha(BigDecimal precioPorBocha) { this.precioPorBocha = precioPorBocha; }
+
+    public Integer getGramosPorUnidad() { return gramosPorUnidad; }
+    public void setGramosPorUnidad(Integer gramosPorUnidad) { this.gramosPorUnidad = gramosPorUnidad; }
+
+    public Integer getGramosPorBocha() { return gramosPorBocha; }
+    public void setGramosPorBocha(Integer gramosPorBocha) { this.gramosPorBocha = gramosPorBocha; }
 
     public Long getIdCategoria() { return idCategoria; }
     public void setIdCategoria(Long idCategoria) { this.idCategoria = idCategoria; }

@@ -25,7 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn, isStaff } from "@/lib/utils";
+import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
 
 export default function CheckoutPage() {
@@ -40,7 +40,7 @@ export default function CheckoutPage() {
       if (!isAuthenticated) {
         navigate.push("/login");
       } else if (isStaff(user?.rol)) {
-        navigate.push(user?.rol === "CAJERO" ? "/admin/pedidos" : "/admin");
+        navigate.push(staffHome(user?.rol));
       }
     }
   }, [isReady, isAuthenticated, user, navigate]);

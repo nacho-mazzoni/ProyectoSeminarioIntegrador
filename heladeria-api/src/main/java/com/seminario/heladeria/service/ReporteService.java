@@ -4,6 +4,7 @@ import com.seminario.heladeria.dto.response.DashboardResponse;
 import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.dto.response.ReporteIngresosResponse;
 import com.seminario.heladeria.dto.response.ReportePedidosResponse;
+import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.repository.PedidoRepository;
 import org.springframework.data.domain.Page;
@@ -27,29 +28,33 @@ public class ReporteService {
         this.pedidoService = pedidoService;
     }
 
-    public DashboardResponse getDashboard() {
+    /** {@code canal} null means every channel (online + counter). */
+    public DashboardResponse getDashboard(CanalVenta canal) {
+        String filtroCanal = CanalVenta.nombreOrNull(canal);
         DashboardResponse r = new DashboardResponse();
-        r.setTotalPedidos(pedidoRepository.countPedidosEntregados());
-        BigDecimal ingresos = pedidoRepository.sumIngresosSinCancelados();
+        r.setTotalPedidos(pedidoRepository.countPedidosEntregados(filtroCanal));
+        BigDecimal ingresos = pedidoRepository.sumIngresosSinCancelados(filtroCanal);
         r.setIngresosTotales(ingresos != null ? ingresos : BigDecimal.ZERO);
-        r.setTopProductos(pedidoRepository.findTopProductos(PageRequest.of(0, 5)));
-        r.setTopSabores(pedidoRepository.findTopSabores(PageRequest.of(0, 5)));
+        r.setTopProductos(pedidoRepository.findTopProductos(canal, PageRequest.of(0, 5)));
+        r.setTopSabores(pedidoRepository.findTopSabores(canal, PageRequest.of(0, 5)));
         return r;
     }
 
-    public ReportePedidosResponse getPedidos(Instant desde, Instant hasta, int page, int size) {
-        Page<Pedido> pedidosPage = pedidoRepository.findEntregadosByEntregaBetween(desde, hasta, PageRequest.of(page, size));
+    public ReportePedidosResponse getPedidos(Instant desde, Instant hasta, CanalVenta canal, int page, int size) {
+        Page<Pedido> pedidosPage = pedidoRepository.findEntregadosByEntregaBetween(
+                desde, hasta, CanalVenta.nombreOrNull(canal), PageRequest.of(page, size));
         List<PedidoResponse> responses = pedidosPage.getContent().stream()
                 .map(pedidoService::buildResponse).toList();
         return new ReportePedidosResponse(responses, pedidosPage.getTotalPages(), pedidosPage.getTotalElements());
     }
 
-    public ReporteIngresosResponse getIngresos(Instant desde, Instant hasta) {
-        BigDecimal total = pedidoRepository.sumIngresosByFechaBetween(desde, hasta);
+    public ReporteIngresosResponse getIngresos(Instant desde, Instant hasta, CanalVenta canal) {
+        String filtroCanal = CanalVenta.nombreOrNull(canal);
+        BigDecimal total = pedidoRepository.sumIngresosByFechaBetween(desde, hasta, filtroCanal);
         if (total == null) total = BigDecimal.ZERO;
-        long cantidad = pedidoRepository.countByFechaBetween(desde, hasta);
+        long cantidad = pedidoRepository.countByFechaBetween(desde, hasta, filtroCanal);
         BigDecimal promedio = cantidad > 0 ? total.divide(BigDecimal.valueOf(cantidad), 2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
-        List<ReporteIngresosResponse.IngresoDiario> porDia = pedidoRepository.sumIngresosAgrupadoPorDia(desde, hasta);
+        List<ReporteIngresosResponse.IngresoDiario> porDia = pedidoRepository.sumIngresosAgrupadoPorDia(desde, hasta, filtroCanal);
         return new ReporteIngresosResponse(total, cantidad, promedio, porDia);
     }
 

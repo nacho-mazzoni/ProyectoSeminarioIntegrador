@@ -1,6 +1,7 @@
 package com.seminario.heladeria.service;
 
 import com.seminario.heladeria.dto.request.CambioEstadoRequest;
+import com.seminario.heladeria.dto.request.SaborRequest;
 import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.exception.BusinessRuleException;
@@ -130,5 +131,72 @@ class AdminServiceTest {
         assertThatThrownBy(() -> cambiar(1L, "PAGADO"))
                 .as("RECHAZADO es terminal")
                 .isInstanceOf(BusinessRuleException.class);
+    }
+
+    // --- Sabores (el stock no se edita acá) ---------------------------------------------------
+
+    private static SaborRequest saborRequest(String nombre, boolean disponible) {
+        SaborRequest r = new SaborRequest();
+        r.setNombre(nombre);
+        r.setGramosPorBalde(4000);
+        r.setStockMinimoGramos(8000);
+        r.setDisponible(disponible);
+        return r;
+    }
+
+    @Test
+    void crearSabor_naceSinStockYApagadoPorElSistema() {
+        var r = adminService.crearSabor(saborRequest("Menta", true));
+
+        assertThat(r.getStockGramos()).isZero();
+        assertThat(r.getGramosPorBalde()).isEqualTo(4000);
+        assertThat(r.getStockMinimoGramos()).isEqualTo(8000);
+        assertThat(r.getDisponible()).isFalse();
+        assertThat(r.getAgotadoAuto()).isTrue();
+    }
+
+    @Test
+    void actualizarSabor_noTocaElStock() {
+        var r = adminService.actualizarSabor(1L, saborRequest("Chocolate Amargo", true));
+
+        assertThat(r.getNombre()).isEqualTo("Chocolate Amargo");
+        assertThat(r.getGramosPorBalde()).isEqualTo(4000);
+        assertThat(r.getStockGramos()).isEqualTo(50_000);
+        assertThat(r.getStockBaldes()).isEqualByComparingTo("12.50");
+    }
+
+    @Test
+    void actualizarSabor_editarElNombreDeUnoAgotadoNoPierdeSuMarcaAutomatica() {
+        var r = adminService.actualizarSabor(4L, saborRequest("Dulce de Leche Granizado", false));
+
+        assertThat(r.getDisponible()).isFalse();
+        assertThat(r.getAgotadoAuto()).isTrue();
+    }
+
+    @Test
+    void actualizarSabor_noSePuedeHabilitarUnoSinStock() {
+        assertThatThrownBy(() -> adminService.actualizarSabor(4L, saborRequest("Dulce de Leche", true)))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("cargá producción");
+    }
+
+    @Test
+    void actualizarSabor_apagarloAManoLimpiaLaMarcaAutomatica() {
+        var r = adminService.actualizarSabor(1L, saborRequest("Chocolate", false));
+
+        assertThat(r.getDisponible()).isFalse();
+        assertThat(r.getAgotadoAuto()).isFalse();
+    }
+
+    @Test
+    void dashboardStats_alertaDeSaboresBajoMinimo() {
+        var stats = adminService.getDashboardStats(null);
+
+        // Seed: solo Frutilla (25000 g < mínimo 30000 g) está bajo su mínimo
+        assertThat(stats.getSaboresBajoMinimo()).hasSize(1);
+        var alerta = stats.getSaboresBajoMinimo().get(0);
+        assertThat(alerta.nombre()).isEqualTo("Frutilla");
+        assertThat(alerta.stockGramos()).isEqualTo(25_000);
+        assertThat(alerta.stockMinimoGramos()).isEqualTo(30_000);
     }
 }

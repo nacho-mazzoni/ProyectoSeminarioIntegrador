@@ -3,11 +3,13 @@
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, Loader2, Package } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
+import { CONSUMIDOR_FINAL, metodoPagoLabel } from "@/lib/mostrador-utils";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -81,10 +83,21 @@ export default function AdminOrderDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" className="rounded-full" onClick={() => router.back()}>
-        <ArrowLeft className="size-4" />
-        Volver
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="rounded-full" onClick={() => router.back()}>
+          <ArrowLeft className="size-4" />
+          Volver
+        </Button>
+        {order.canal === "MOSTRADOR" && (
+          <>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => window.print()}>
+              <Printer className="size-4" />
+              Imprimir ticket
+            </Button>
+            <TicketImprimible venta={order} />
+          </>
+        )}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
@@ -101,8 +114,18 @@ export default function AdminOrderDetailPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Cliente</dt>
-                <dd className="font-medium">{order.cliente}</dd>
+                <dd className="font-medium">{order.cliente ?? CONSUMIDOR_FINAL}</dd>
               </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Canal</dt>
+                <dd className="font-medium">{order.canal === "MOSTRADOR" ? "Mostrador" : "Online"}</dd>
+              </div>
+              {order.vendedor && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Atendió</dt>
+                  <dd className="font-medium">{order.vendedor}</dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Fecha</dt>
                 <dd className="font-medium">
@@ -130,8 +153,20 @@ export default function AdminOrderDetailPage() {
               {order.metodoPago && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Método de pago</dt>
-                  <dd className="font-medium">{order.metodoPago === "mercado_pago" ? "Mercado Pago" : "Efectivo"}</dd>
+                  <dd className="font-medium">{metodoPagoLabel(order.metodoPago)}</dd>
                 </div>
+              )}
+              {order.montoRecibido != null && order.metodoPago === "efectivo" && (
+                <>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Monto recibido</dt>
+                    <dd className="font-medium">{formatPrice(order.montoRecibido)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Vuelto</dt>
+                    <dd className="font-medium">{formatPrice(order.vuelto ?? 0)}</dd>
+                  </div>
+                </>
               )}
               {order.estadoPago && (
                 <div className="flex items-center justify-between">

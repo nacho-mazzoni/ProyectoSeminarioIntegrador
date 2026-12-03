@@ -4,7 +4,6 @@ import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
@@ -15,16 +14,10 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/auth-context";
+import { productoSchema, type ProductoFormData } from "@/lib/product-form";
+import { ProductoConsumoFields } from "@/components/admin/ProductoConsumoFields";
 
-const schema = z.object({
-  nombre: z.string().min(1, "El nombre es requerido"),
-  idCategoria: z.coerce.number().positive("Seleccioná una categoría"),
-  precioBase: z.coerce.number().positive("Debe ser un valor positivo"),
-  stockEnvases: z.coerce.number().int().nonnegative("No puede ser negativo"),
-  maxSabores: z.coerce.number().int().nonnegative("No puede ser negativo"),
-});
-
-type FormData = z.infer<typeof schema>;
+type FormData = ProductoFormData;
 
 export default function EditProductPage() {
   const { id } = useParams<{ id: string }>();
@@ -46,13 +39,17 @@ export default function EditProductPage() {
   });
 
   const form = useForm<FormData>({
-    resolver: zodResolver(schema),
+    resolver: zodResolver(productoSchema),
     values: product ? {
       nombre: product.nombre,
       idCategoria: product.categoria.idCategoria,
       precioBase: product.precioBase,
       stockEnvases: product.stockEnvases,
       maxSabores: product.maxSabores,
+      gramosPorUnidad: product.gramosPorUnidad ?? undefined,
+      maxBochas: product.maxBochas ?? undefined,
+      precioPorBocha: product.precioPorBocha ?? undefined,
+      gramosPorBocha: product.gramosPorBocha ?? undefined,
     } : undefined,
   });
 
@@ -152,6 +149,8 @@ export default function EditProductPage() {
             <p className="text-xs text-destructive">{form.formState.errors.maxSabores.message}</p>
           )}
         </div>
+
+        <ProductoConsumoFields form={form} />
 
         <div className="flex gap-3 pt-2">
           <Button type="button" variant="outline" className="rounded-full" onClick={() => router.back()}>

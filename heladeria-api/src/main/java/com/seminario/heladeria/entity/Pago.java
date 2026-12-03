@@ -28,6 +28,10 @@ public class Pago {
     @Column(name = "init_point", length = 500)
     private String initPoint;
 
+    /** Amount handed over at the counter (to compute change); null for online payments. */
+    @Column(name = "monto_recibido", precision = 10, scale = 2)
+    private BigDecimal montoRecibido;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_pedido", nullable = false, unique = true)
     private Pedido pedido;
@@ -68,6 +72,9 @@ public class Pago {
 
     public String getInitPoint() { return initPoint; }
     public void setInitPoint(String initPoint) { this.initPoint = initPoint; }
+
+    public BigDecimal getMontoRecibido() { return montoRecibido; }
+    public void setMontoRecibido(BigDecimal montoRecibido) { this.montoRecibido = montoRecibido; }
 
     public Pedido getPedido() { return pedido; }
     public void setPedido(Pedido pedido) { this.pedido = pedido; }
