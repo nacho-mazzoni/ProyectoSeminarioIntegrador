@@ -8,6 +8,7 @@ Sistema completo de e-commerce para **Rumba Habana**, una heladería artesanal p
 ProyectoSeminarioIntegrador/
 ├── DER SI.drawio.svg          # Diagrama Entidad-Relación (editar solo en draw.io)
 ├── docker-compose.yml         # Orquestación: postgres + api + web
+├── plan_backoffice_y_marca.md # Plan por fases del rediseño del backoffice y la marca (ejecutado)
 ├── heladeria-api/             # Backend Spring Boot 3 + JWT + PostgreSQL
 │   ├── Dockerfile
 │   ├── pom.xml
@@ -18,7 +19,9 @@ ProyectoSeminarioIntegrador/
 │   ├── Dockerfile
 │   ├── next.config.ts
 │   ├── package.json
-│   ├── public/assets/         # hero.jpg + productos/*.jpg
+│   ├── public/assets/         # hero.webp + productos/*.webp
+│   ├── public/brand/          # logos, isotipo y poses de Rumbín (generados desde ../Marca)
+│   ├── scripts/procesar-marca.mjs  # regenera public/brand, icon.png y brand-assets.generated.ts
 │   └── src/
 │       ├── app/               # 11 rutas (App Router)
 │       ├── components/        # ui/ (shadcn), layout/, productos/, cart/, etc.
@@ -57,26 +60,38 @@ npm run dev
 
 ---
 
-## Identidad visual — Rumba Habana
+## Identidad visual — Rumba Habana (Manual de Marca v1.0)
+
+El manual y las imágenes originales viven **fuera del repo**, en `../Marca/` (carpeta hermana de este proyecto).
+`npm run brand` (en `heladeria-web/`) los procesa: recorta las poses con fondo transparente, hace las expresiones
+circulares, escribe `public/brand/*.webp`, `src/app/icon.png`, `src/app/apple-icon.png` y
+`src/lib/brand-assets.generated.ts` (tamaños reales; **no editar a mano**). Necesita `sharp` (devDependency).
 
 | Rol | Color | HEX |
 |---|---|---|
-| Primary | Marrón Chocolate | #4A2E1F |
-| Secondary | Arena | #D8C3A5 |
-| Background | Beige Claro | #F2E8D6 |
-| Card/Surface | Crema | #FBF7F2 |
-| Texto secundario | Marrón Medio | #6F5443 |
-| Bordes | Arena Oscura | #C9B295 |
+| Chocolate (texto, logotipo, botones) | `--chocolate` | #573522 |
+| Crema (fondo principal) | `--crema` | #EBDCC2 |
+| Crema clara (tarjetas, derivado) | `--crema-claro` | #F6EFE0 |
+| Caramelo (acentos, bandas, trama Toldo) | `--caramelo` | #BD8B5A |
+| Dorado (ornamentos, "pendiente") | `--dorado` | #D4B77E |
+| Pistacho (frescura: "nuevo", "disponible", "cuadra") | `--pistacho` | #C8D48F |
+| Terracota (**solo** errores, cancelaciones, borrados y "no cuadra") | `--terracota` | #9C4429 |
 
-- **Títulos:** Playfair Display (serif)
-- **Texto:** Montserrat (sans-serif)
-- **Estilo:** cálido, premium, minimalista, artesanal
-
-Tipografía cargada desde Google Fonts en `layout.tsx`.
+- **Texto:** solo chocolate o crema (nunca caramelo/dorado/pistacho como color de párrafo). Todos los pares de texto
+  usados cumplen AA (≥ 4,5:1). El terracota se oscureció de #A3492F a #9C4429 para llegar a 4,5:1 sobre la crema.
+- **Tipografías:** Playfair Display (títulos de la tienda), **DM Sans** (texto y toda la UI del backoffice),
+  **Yellowtail** (`font-script`, solo logotipo y énfasis de ≥ 14 pt, nunca párrafos). Cargadas en `layout.tsx`.
+- **Rumbín** (la mascota): `components/brand/Rumbin.tsx` (poses y expresiones, no se recolorea ni se estira) y
+  `components/brand/Logo.tsx` (horizontal/vertical/isotipo/texto, `sobreOscuro`). Aparece en el hero, estados vacíos
+  de la tienda (`EmptyState rumbin="…"`), confirmación de pedido, 404 y login.
+- **Trama "Toldo"** (`.toldo`, rayas caramelo/crema): recurso de sección (banda sobre el footer).
+- **Estilo:** cálido, premium, minimalista, artesanal. Sin neones, sin degradés ni sombras sobre el logo.
 
 ---
 
-## Cambios realizados en la sesión actual (11 jul 2026)
+## Cambios de la primera sesión (11 jul 2026, histórico)
+
+> Referencia histórica: la paleta y las tipografías de esa sesión fueron reemplazadas por las del Manual de Marca (ver arriba).
 
 ### 1. Rebrand completo de "Heladería Rumba" → "Rumba Habana"
 - `globals.css`: paleta de colores completa, tipografía, sombras
@@ -113,15 +128,35 @@ Tipografía cargada desde Google Fonts en `layout.tsx`.
 
 ---
 
+## Backoffice "modo operativo"
+
+- `app/admin/layout.tsx` pone `data-surface="backoffice"` en `<body>`: radios compactos, DM Sans en todo, sin animaciones
+  de entrada y números tabulares (`[data-surface="backoffice"]` en `globals.css`). Hay que usarlo también en diálogos
+  y paneles, que se montan fuera del layout, por eso va en el `body`.
+- Admin: barra lateral colapsable (240/64 px, estado en `localStorage`), cabecera compacta y paleta de comandos
+  (`Ctrl/⌘ K`: navega y busca pedidos → `/admin/pedidos?q=`). Cajero: `CajeroBar` sin barra lateral.
+  Los enlaces por rol salen de `components/admin/nav.ts`.
+- Componentes comunes: `admin/DataTable` (búsqueda, orden, paginación, encabezado fijo), `admin/EditableMonto`
+  (precio editable en la fila: clic, Enter guarda, Esc cancela), `shared/StatusBadge` (tonos `ok/pendiente/curso/error/
+  neutro` con la paleta de marca; el color nunca va solo, siempre con texto).
+- Seguridad: las rutas se protegen en `SecurityConfig` (los `@PreAuthorize` de los controladores **no** están
+  activos porque no hay `@EnableMethodSecurity`: no confiar en ellos).
+
+---
+
 ## Venta en mostrador (fase 1)
 
 - `pedido.canal` = `ONLINE` | `MOSTRADOR`; `pedido.id_cliente` es NULL en ventas a consumidor final; `pedido.id_vendedor` = quién cobró (V7).
 - `pago.monto_recibido` guarda lo entregado en efectivo; el vuelto se calcula (`monto_recibido - monto`).
 - Medios de pago: `efectivo`, `mercado_pago` (solo online), `debito`, `credito`, `transferencia` (mostrador; débito/crédito se cobran en el posnet).
+- **Sin gustos en el mostrador:** el cajero solo indica el producto y, en cucuruchos/vasitos, la cantidad de **bochas**
+  (`detalle_pedido.cantidad_bochas`, V9; el precio sale de las bochas). Mandar `idsSabor` desde el mostrador se rechaza.
+  Los gustos se cargan **después** (ver "Gustos del mostrador").
 - `ArmadoPedido` concentra las reglas de armado (detalles, precios, sabores/bochas, stock) para ambos canales: no duplicarlas.
-- `POST /api/mostrador/ventas` (CAJERO, ADMINISTRADOR): la venta nace `ENTREGADO` con pago `aprobado`. `GET /api/mostrador/ventas/resumen?fecha=` alimenta `/admin/caja`.
+- `POST /api/mostrador/ventas` (CAJERO, ADMINISTRADOR): la venta nace `ENTREGADO` con pago `aprobado` y **exige un turno de caja abierto** (queda en `pedido.id_turno`). `GET /api/mostrador/ventas/resumen?fecha=&idTurno=` alimenta `/admin/caja`.
 - Reportes y dashboard aceptan `?canal=ONLINE|MOSTRADOR` (sin parámetro = todos).
 - El cajero entra a `/admin/mostrador` al iniciar sesión (`staffHome()` en `lib/utils.ts`).
+- POS (`/admin/mostrador`): sin scroll de página; categorías con `F1–F8`, `/` busca, `1–9` cantidad de la última línea, `+`/`−`, `Backspace` quita, `Ctrl+Z` deshace, `Enter` cobra, `Esc` cancela; en el cobro `F1–F4` eligen el medio. Si no hay turno abierto muestra la apertura de caja.
 - Fuera de esta fase: cobro con QR de Mercado Pago en el mostrador.
 
 ---
@@ -134,15 +169,55 @@ Tipografía cargada desde Google Fonts en `layout.tsx`.
 - Al llegar a 0 el sabor queda `disponible=false` con `agotado_auto=true` (misma sentencia SQL que el descuento). Producción o cancelación lo reactivan **solo si `agotado_auto`**; uno apagado a mano sigue apagado.
 - El stock de un sabor solo cambia por movimientos: `POST /api/admin/sabores/{id}/produccion` (baldes con decimales), `.../ajustes` (AJUSTE con signo / MERMA, motivo obligatorio) y `GET .../movimientos`. El PUT de sabores ya no recibe stock.
 - Pedidos anteriores a V8 (sin movimientos `VENTA`) solo reponen envases al cancelarse.
-- `stock_baldes` y `cap_balde` siguen en la tabla (obsoletas, la app no las usa): borrarlas en una migración posterior (V9) cuando todo esté probado.
+- `stock_baldes` y `cap_balde` se eliminaron en **V11**.
 - Datos de demo: `db/seed/V8_1__stock_sabores_demo.sql` (gramos de los potes, mínimos, cucurucho y vasito).
 - **Producción:** tras migrar, cargar `gramos_por_unidad` en los potes existentes (queda NULL y hasta entonces no descuentan sabores).
+
+---
+
+## Gustos del mostrador (fase 1B)
+
+- `detalle_pedido.gustos_estado`: `NO_APLICA` | `PENDIENTE` | `REGISTRADO` | `OMITIDO` (V10). Una línea del mostrador nace
+  `PENDIENTE` si el producto consume sabores; el stock de sabores **no se descuenta en la venta**.
+- `GET /api/mostrador/gustos-pendientes`, `POST /api/mostrador/detalles/{id}/gustos` (`[{idSabor, bochas}]`) y
+  `POST .../omitir-gustos` (motivo obligatorio, no mueve stock). Registrar es atómico e idempotente (UPDATE condicional
+  `cerrarGustos`) y descuenta con `StockService.descontarGustos` (movimiento `VENTA`, motivo "Gustos del mostrador").
+- Cancelar un pedido repone exactamente lo registrado y omite los pendientes (`StockService.reponerPedido`).
+- UI: botón **Gustos** del POS (`GustosSheet`) con contador; aviso discreto en el cobro y el cierre si hay pendientes viejos.
+- Los rankings de sabores solo cuentan gustos ya cargados (`detalle_pedido_sabor.bochas`).
+
+---
+
+## Turnos de caja y arqueo (fase 5B)
+
+- Tablas `turno_caja` y `retiro_caja` (V12). **Un solo turno abierto** (índice único parcial). Las ventas del mostrador se
+  guardan con `pedido.id_turno`; la venta toma el turno con un lock `FOR SHARE` y el cierre con `FOR UPDATE`, así una venta
+  no cae en un turno ya contado.
+- Esperado = `fondo_inicial + ventas en efectivo del turno − retiros`. Débito, crédito y transferencia se informan aparte.
+  Si `diferencia ≠ 0` las notas son obligatorias (también lo exige un CHECK de la base).
+- Endpoints (`/api/caja`): `GET turno-actual` (204 si está cerrada), `POST turnos {fondoInicial}`,
+  `POST turno-actual/retiros {monto, motivo}`, `POST turno-actual/cierre {efectivoContado, notas}`; solo ADMINISTRADOR:
+  `GET turnos?desde&hasta` y `GET turnos/{id}`.
+- **Los importes los tipea siempre la persona**: el campo de apertura/cierre arranca vacío; el último fondo es solo un
+  atajo "Usar $X" que hay que tocar (`localStorage`, nunca autocompleta; el servidor tampoco deduce nada).
+- UI en `/admin/caja`: efectivo esperado, totales por medio, retiros, cierre con contador (importe directo o por billete),
+  diferencia en pistacho (cuadra) / terracota (no cuadra), comprobante 80 mm (`ComprobanteCierre`) e historial del admin.
+
+---
+
+## Pedidos online
+
+- `/admin/pedidos`: vista **Cola** (columnas Por cobrar → Pagados → En preparación → Listos/en camino → Entregados hoy,
+  botón de avance en la tarjeta, refresco cada 30 s, sonido opcional de pedido nuevo) y vista **Lista** (todos los canales,
+  con búsqueda y `?q=`). El detalle se abre en un panel lateral (`PedidoPanel`) con avance, confirmar pago y cancelar con motivo.
+- Las transiciones válidas son las del servidor (`AdminService.validarTransicion`); `lib/pedidos-utils.ts` las replica.
 
 ---
 
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
+- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja**.
 - Datos de demo: `db/seed/V1_1__datos_demo.sql`, solo en perfiles `local` y `docker`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
 - Hibernate usa `ddl-auto: validate` (si entidad y tabla no coinciden, la API no arranca).
@@ -164,15 +239,10 @@ Tipografía cargada desde Google Fonts en `layout.tsx`.
 
 ---
 
-## Assets visuales pendientes
+## Assets visuales
 
-Ver prompts en el historial de la sesión. Hacen falta:
-- `public/logo.svg` — logo vectorial con texto "Rumba Habana"
-- `public/favicon.ico` — ícono de pestaña
-- `public/assets/hero.jpg` — imagen principal del home
-- `public/assets/products/*.jpg` — imágenes por producto
-- `public/assets/empty-cart.svg` — ilustración para estado vacío
-- Íconos de categorías (reemplazar emojis actuales)
+Resueltos con el Manual de Marca: logos, isotipo, favicon (`src/app/icon.png`), Rumbín y expresiones salen de
+`../Marca/` vía `npm run brand`. Siguen pendientes las fotos propias de producto (`public/assets/productos/*.webp`).
 
 ---
 
@@ -192,11 +262,11 @@ Ver prompts en el historial de la sesión. Hacen falta:
 | `/orders` | Historial de pedidos con cancelación y detalle |
 | `/admin` | Dashboard (filtro por canal: online / mostrador) |
 | `/admin/mostrador` | Venta en mostrador (POS): ticket, cobro, vuelto, ticket 80 mm |
-| `/admin/caja` | Ventas del mostrador del día por medio de pago |
+| `/admin/caja` | Turno de caja: apertura, efectivo esperado, retiros, cierre con arqueo e historial (admin) |
 | `/admin/productos` | CRUD de productos |
 | `/admin/productos/new` | Crear producto |
 | `/admin/productos/[id]/edit` | Editar producto |
-| `/admin/pedidos` | Gestión de pedidos |
+| `/admin/pedidos` | Cola de pedidos online (kanban) y lista con búsqueda |
 | `/admin/pedidos/[id]` | Detalle y cambio de estado |
 | `/admin/sabores` | CRUD de sabores |
 | `/admin/adicionales` | CRUD de adicionales |
@@ -211,7 +281,9 @@ Ver prompts en el historial de la sesión. Hacen falta:
 - **No editar** `DER SI.drawio.svg` con editor de texto
 - **Idioma:** español para textos de UI, inglés para código
 - **Estilo:** Tailwind CSS v4 con `@theme inline`, componentes shadcn/ui
-- **Colores:** usar siempre variables CSS (`var(--color-primary)`, `bg-card`, `text-muted-foreground`, etc.)
+- **Colores:** usar siempre variables CSS (`var(--color-primary)`, `bg-card`, `text-muted-foreground`, `bg-pistacho`, etc.)
 - **No forzar Docker** para frontend en desarrollo — `npm run dev` es más rápido
-- **Paleta Rumba Habana** debe mantenerse estrictamente (sin azules, verdes, rojos, neones)
-- **Tipografía:** Playfair Display para títulos, Montserrat para cuerpo
+- **Paleta Rumba Habana** (ver arriba) estrictamente: sin azules, sin neones; el verde y el rojo solo como pistacho y terracota
+- **Tipografía:** Playfair Display para títulos de la tienda; DM Sans para el cuerpo y todo el backoffice; Yellowtail solo para logotipo/énfasis
+- **Backoffice:** densidad y velocidad por sobre lo decorativo (tablas, atajos de teclado, un clic para lo habitual)
+- **Tienda:** voseo ("Armá tu pote"), frases cortas y el sabor como protagonista
