@@ -55,7 +55,7 @@ export function Navbar() {
                 <Link
                   key={link.href}
                   href={link.href}
-                  className={`rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary hover:text-foreground ${
+                  className={`rounded-full px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary/70 hover:text-foreground ${
                     isActive ? "bg-secondary text-foreground" : "text-muted-foreground"
                   }`}
                 >
@@ -76,7 +76,7 @@ export function Navbar() {
               >
                 <ShoppingBag className="size-5" />
                 {itemCount > 0 && (
-                  <span className="absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
+                  <span key={itemCount} className="animate-pop absolute -right-0.5 -top-0.5 grid min-w-5 place-items-center rounded-full bg-primary px-1 text-xs font-bold text-primary-foreground">
                     {itemCount}
                   </span>
                 )}

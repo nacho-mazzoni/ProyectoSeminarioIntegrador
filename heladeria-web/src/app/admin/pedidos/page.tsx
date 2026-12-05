@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Package, AlertCircle } from "lucide-react";
@@ -30,6 +31,7 @@ export default function AdminOrdersPage() {
   const [filtroEstado, setFiltroEstado] = useState("TODOS");
   const [filtroCanal, setFiltroCanal] = useState<"TODOS" | CanalVenta>("TODOS");
   const { isReady, isAuthenticated } = useAuth();
+  const router = useRouter();
 
   const { data: orders = [], isLoading, error } = useQuery({
     queryKey: ["admin-orders", filtroEstado, filtroCanal],
@@ -44,11 +46,11 @@ export default function AdminOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="font-display text-xl font-semibold">Pedidos</h2>
-        <p className="text-sm text-muted-foreground">Gestioná todos los pedidos del sistema.</p>
+        <h2 className="text-title">Pedidos</h2>
+        <p className="text-sm text-muted-foreground">Pedidos del día de hoy, online y de mostrador.</p>
       </div>
 
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
            <Select value={filtroEstado} onValueChange={setFiltroEstado}>
           <SelectTrigger className="w-48 h-10 rounded-full">
             <SelectValue placeholder="Todos los estados" />
@@ -72,7 +74,7 @@ export default function AdminOrdersPage() {
         </Select>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card shadow-soft">
+      <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-soft">
         {isLoading ? (
           <div className="p-6 space-y-4">
             {Array.from({ length: 5 }).map((_, i) => (
@@ -85,7 +87,7 @@ export default function AdminOrdersPage() {
           </div>
         ) : orders.length === 0 ? (
           <div className="py-12">
-             <EmptyState icon={Package} title="Sin pedidos" description={filtroEstado !== "TODOS" || filtroCanal !== "TODOS" ? "No hay pedidos con esos filtros." : "Todavía no hay pedidos."} />
+             <EmptyState icon={Package} title="Sin pedidos hoy" description={filtroEstado !== "TODOS" || filtroCanal !== "TODOS" ? "No hay pedidos de hoy con esos filtros." : "Esta vista muestra solo los pedidos de hoy; los anteriores no se listan."} />
           </div>
         ) : (
           <Table>
@@ -102,7 +104,12 @@ export default function AdminOrdersPage() {
             </TableHeader>
             <TableBody>
                 {orders.map((o) => (
-                <TableRow key={o.idPedido}>
+                <TableRow
+                  key={o.idPedido}
+                  className="cursor-pointer"
+                  onPointerEnter={() => router.prefetch(`/admin/pedidos/${o.idPedido}`)}
+                  onClick={() => router.push(`/admin/pedidos/${o.idPedido}`)}
+                >
                    <TableCell className="text-muted-foreground">#{o.idPedido}</TableCell>
                    <TableCell className="font-medium">{o.cliente ?? <span className="text-muted-foreground">{CONSUMIDOR_FINAL}</span>}</TableCell>
                    <TableCell className="text-sm text-muted-foreground">{o.numeroSeguimiento ?? `RH-${o.idPedido}`}</TableCell>
@@ -121,7 +128,7 @@ export default function AdminOrdersPage() {
                   </TableCell>
                   <TableCell><OrderStatusBadge status={getUltimoEstado(o.historial)} /></TableCell>
                   <TableCell className="text-right">
-                    <Button asChild variant="outline" size="sm" className="rounded-full">
+                    <Button asChild variant="outline" size="sm" className="rounded-full" onClick={(e) => e.stopPropagation()}>
                       <Link href={`/admin/pedidos/${o.idPedido}`}>Ver</Link>
                     </Button>
                   </TableCell>

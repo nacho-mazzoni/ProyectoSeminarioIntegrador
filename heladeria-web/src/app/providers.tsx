@@ -10,8 +10,14 @@ export function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 60 * 1000,
+        // Catalog data rarely changes; mutations call invalidateQueries when it does.
+        staleTime: 5 * 60 * 1000,
+        gcTime: 15 * 60 * 1000,
+        refetchOnWindowFocus: false,
         retry: 1,
+      },
+      mutations: {
+        retry: 0,
       },
     },
   }));

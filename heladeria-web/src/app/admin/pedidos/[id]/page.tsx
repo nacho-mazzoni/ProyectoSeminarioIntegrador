@@ -52,8 +52,9 @@ export default function AdminOrderDetailPage() {
   const mutation = useMutation({
     mutationFn: ({ estado, motivo }: { estado: string; motivo?: string }) => api.admin.pedidos.cambiarEstado(orderId, { estado, motivo }),
     onSuccess: (updated) => {
+      // The server already returned the updated order: show it now, no extra round trip.
+      qc.setQueryData(["admin-order", orderId], updated);
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
-      qc.invalidateQueries({ queryKey: ["admin-order", orderId] });
       qc.invalidateQueries({ queryKey: ["orders"] });
       qc.invalidateQueries({ queryKey: ["products"] });
       toast.success(`Estado actualizado a "${updated.historial[updated.historial.length - 1].estado}"`);

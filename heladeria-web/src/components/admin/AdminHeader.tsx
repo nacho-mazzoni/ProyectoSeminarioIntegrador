@@ -22,6 +22,7 @@ export function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
     "/admin/categorias": "Categorías",
     "/admin/zonas": "Zonas de envío",
     "/admin/usuarios": "Usuarios",
+    "/admin/promociones": "Promociones",
   };
 
   const title = Object.entries(titles).find(([path]) =>

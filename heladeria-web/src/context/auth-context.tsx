@@ -26,9 +26,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stored = localStorage.getItem(USER_KEY);
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    if (stored) { try { setUser(JSON.parse(stored)); } catch { /* ignore */ } }
     const token = localStorage.getItem(TOKEN_KEY);
+    if (stored) {
+      try {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setUser(JSON.parse(stored));
+        // The cached session is enough to start rendering and fetching right away;
+        // the token is verified in the background below (a 401 logs the user out).
+        if (token) setIsReady(true);
+      } catch { /* ignore */ }
+    }
     if (token) {
       api.auth.me()
         .then((u) => {

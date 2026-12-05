@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import Link from "next/link";
 import { Package, IceCreamCone, Users, DollarSign, AlertCircle, AlertTriangle } from "lucide-react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
+import { BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
 import { formatBaldes } from "@/lib/stock-utils";
@@ -23,14 +23,14 @@ const CANAL_OPCIONES: { value: "TODOS" | CanalVenta; label: string }[] = [
 ];
 
 const ESTADO_COLORS: Record<string, string> = {
-  PENDIENTE: "var(--color-secondary)",
-  EN_PREPARACION: "var(--color-muted-foreground)",
-  EN_CAMINO: "var(--color-muted-foreground)",
-  LISTO_PARA_RETIRO: "var(--color-muted-foreground)",
-  ENTREGADO: "var(--color-success)",
-  CANCELADO: "var(--color-destructive)",
-  PAGADO: "var(--color-success)",
-  RECHAZADO: "var(--color-destructive)",
+  PENDIENTE: "var(--secondary)",
+  EN_PREPARACION: "var(--muted-foreground)",
+  EN_CAMINO: "var(--muted-foreground)",
+  LISTO_PARA_RETIRO: "var(--muted-foreground)",
+  ENTREGADO: "var(--primary)",
+  CANCELADO: "var(--border)",
+  PAGADO: "var(--primary)",
+  RECHAZADO: "var(--border)",
 };
 
 const MESES_OPCIONES = [
@@ -190,20 +190,20 @@ export default function AdminDashboard() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={stats.pedidosPorEstado} margin={{ top: 10, right: 10, left: -10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                  <XAxis dataKey="estado" tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }} />
-                  <YAxis tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }} allowDecimals={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="estado" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
+                  <YAxis tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      background: "var(--color-card)",
-                      border: "1px solid var(--color-border)",
+                      background: "var(--card)",
+                      border: "1px solid var(--border)",
                       borderRadius: "0.75rem",
                       fontSize: "0.875rem",
                     }}
                   />
                   <Bar dataKey="cantidad" radius={[8, 8, 0, 0]}>
                     {stats.pedidosPorEstado.map((entry) => (
-                      <rect key={entry.estado} fill={ESTADO_COLORS[entry.estado] ?? "var(--color-secondary)"} />
+                      <Cell key={entry.estado} fill={ESTADO_COLORS[entry.estado] ?? "var(--secondary)"} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -284,23 +284,23 @@ export default function AdminDashboard() {
             <div className="h-72">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={chartData} margin={{ top: 10, right: 10, left: -10, bottom: 5 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                  <XAxis dataKey="mes" tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
+                  <XAxis dataKey="mes" tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} />
                   <YAxis
-                    tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }}
+                    tick={{ fontSize: 12, fill: "var(--muted-foreground)" }}
                     tickFormatter={(v: number) => `$${(v / 1000).toFixed(0)}k`}
                   />
                   <Tooltip
                     formatter={(value: number) => formatPrice(value)}
                     labelFormatter={(label) => `Mes: ${label}`}
                     contentStyle={{
-                      background: "var(--color-card)",
-                      border: "1px solid var(--color-border)",
+                      background: "var(--card)",
+                      border: "1px solid var(--border)",
                       borderRadius: "0.75rem",
                       fontSize: "0.875rem",
                     }}
                   />
-                  <Bar dataKey="total" fill="var(--color-primary)" radius={[8, 8, 0, 0]} />
+                  <Bar dataKey="total" fill="var(--primary)" radius={[8, 8, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -324,5 +324,5 @@ export default function AdminDashboard() {
 
 function Ranking({ title, items, loading, error, empty }: { title: string; items: { nombre: string; cantidadVendida: number }[]; loading: boolean; error: Error | null; empty: string }) {
   const chartData = items.slice(0, 8).map((item) => ({ ...item, label: item.nombre.length > 16 ? `${item.nombre.slice(0, 16)}…` : item.nombre }));
-  return <section className="rounded-2xl border border-border bg-card p-6 shadow-soft"><h2 className="mb-4 font-display text-lg font-semibold">{title}</h2>{loading ? <Skeleton className="h-48 w-full" /> : error ? <p className="text-sm text-destructive">No se pudo cargar: {error.message}</p> : items.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 16 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" /><XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "var(--color-muted-foreground)" }} /><YAxis type="category" dataKey="label" width={110} tick={{ fontSize: 11, fill: "var(--color-muted-foreground)" }} /><Tooltip contentStyle={{ background: "var(--color-card)", border: "1px solid var(--color-border)", borderRadius: "0.75rem" }} /><Bar dataKey="cantidadVendida" name="Vendidos" fill="var(--color-primary)" radius={[0, 8, 8, 0]} /></BarChart></ResponsiveContainer></div>}</section>;
+  return <section className="rounded-2xl border border-border bg-card p-6 shadow-soft"><h2 className="mb-4 font-display text-lg font-semibold">{title}</h2>{loading ? <Skeleton className="h-48 w-full" /> : error ? <p className="text-sm text-destructive">No se pudo cargar: {error.message}</p> : items.length === 0 ? <p className="text-sm text-muted-foreground">{empty}</p> : <div className="h-56"><ResponsiveContainer width="100%" height="100%"><BarChart data={chartData} layout="vertical" margin={{ left: 8, right: 16 }}><CartesianGrid strokeDasharray="3 3" stroke="var(--border)" /><XAxis type="number" allowDecimals={false} tick={{ fontSize: 12, fill: "var(--muted-foreground)" }} /><YAxis type="category" dataKey="label" width={110} tick={{ fontSize: 11, fill: "var(--muted-foreground)" }} /><Tooltip contentStyle={{ background: "var(--card)", border: "1px solid var(--border)", borderRadius: "0.75rem" }} /><Bar dataKey="cantidadVendida" name="Vendidos" fill="var(--primary)" radius={[0, 8, 8, 0]} /></BarChart></ResponsiveContainer></div>}</section>;
 }

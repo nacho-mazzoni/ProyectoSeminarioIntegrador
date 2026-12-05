@@ -37,7 +37,7 @@ export default function CajaPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-semibold">Caja del día</h2>
+          <h2 className="text-title">Caja del día</h2>
           <p className="text-sm text-muted-foreground">Ventas cobradas en el mostrador, por medio de pago.</p>
         </div>
         <label className="text-xs text-muted-foreground">

@@ -49,6 +49,30 @@
   --shadow-soft: 0 1px 2px #4a2e1f0a, 0 8px 24px -12px #4a2e1f1f;
   --shadow-card: 0 1px 3px #4a2e1f0d, 0 12px 32px -16px #4a2e1f29;
   --shadow-lift: 0 2px 6px #4a2e1f0f, 0 24px 48px -20px #4a2e1f38;
+
+  /* Motion: one easing curve and three durations for the whole app. */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --duration-fast: 150ms;
+  --duration-base: 280ms;
+  --duration-slow: 600ms;
+
+  --animate-fade-up: fade-up var(--duration-slow) var(--ease-out-expo) both;
+  --animate-fade-in: fade-in var(--duration-base) ease-out both;
+  --animate-pop: pop 320ms var(--ease-out-expo) both;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pop {
+    0% { transform: scale(0.6); }
+    60% { transform: scale(1.15); }
+    100% { transform: scale(1); }
+  }
 }
 
 :root {
@@ -129,6 +153,78 @@
 @media (min-width: 1024px) {
   .container-page {
     padding-inline: 2rem;
+  }
+}
+
+/* ------------------------------------------------------------------
+   Sistema de diseño Rumba Habana
+   Tipografía: Playfair Display (títulos) + Montserrat (texto).
+   Escala: display > headline > title > body. Ritmo vertical: .section.
+   ------------------------------------------------------------------ */
+@utility text-display {
+  font-family: var(--font-display);
+  font-size: clamp(2.5rem, 6.2vw, 4.75rem);
+  line-height: 1.02;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+@utility text-headline {
+  font-family: var(--font-display);
+  font-size: clamp(1.875rem, 4vw, 3rem);
+  line-height: 1.08;
+  letter-spacing: -0.02em;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+@utility text-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2vw, 1.5rem);
+  line-height: 1.2;
+  font-weight: 600;
+}
+
+@utility eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-muted-foreground);
+}
+
+@utility eyebrow-rule {
+  &::before {
+    content: "";
+    display: block;
+    width: 2rem;
+    height: 1px;
+    background: currentColor;
+    opacity: 0.6;
+  }
+}
+
+@utility section {
+  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+}
+
+/* Entrada escalonada: <div class="animate-fade-up" style="--delay: 120ms"> */
+@utility stagger {
+  animation-delay: var(--delay, 0ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

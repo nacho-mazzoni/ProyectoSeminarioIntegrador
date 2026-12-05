@@ -121,7 +121,7 @@ export default function AdminCategoriasPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-display text-xl font-semibold">Categorías</h2>
+          <h2 className="text-title">Categorías</h2>
           <p className="text-sm text-muted-foreground">Gestioná las categorías de productos.</p>
         </div>
         <Button onClick={openCreate} className="rounded-full">

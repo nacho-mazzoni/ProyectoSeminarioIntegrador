@@ -39,6 +39,9 @@ docker compose up -d --build
 # Frontend: http://localhost:3000
 # API:      http://localhost:8080
 ```
+Las imágenes son de **producción** (Next.js `standalone` y el `.jar` de Spring Boot), sin montar código desde Windows:
+cada cambio de código requiere `docker compose up -d --build <servicio>`. `NEXT_PUBLIC_API_URL` se fija en el build
+(`args` del servicio `frontend`). Para desarrollar con recarga en caliente usá la Opción 2.
 
 ### Opción 2: Desarrollo (más rápido)
 ```bash
@@ -98,6 +101,15 @@ Tipografía cargada desde Google Fonts en `layout.tsx`.
 ### 5. Infraestructura
 - Se creó `.env` con `NEXT_PUBLIC_API_URL`
 - Se detuvo el container Docker `web` para usar `npm run dev`
+
+---
+
+## Rendimiento y diseño (rediseño del frontend)
+
+- **Velocidad:** `services/api.ts` aplica timeout de 15 s a todo `fetch` (`http()`); `QueryClient` con `staleTime` de 5 min y sin refetch al enfocar la ventana (el mostrador sí refresca stock cada 30 s). Imágenes en WebP (`public/assets/**/*.webp`, ~100 KB c/u). `loading.tsx` en las rutas principales. Prefetch del detalle al pasar el mouse por `ProductCard`. Optimistic updates en disponibilidad de productos y activación de usuarios. `Button` acepta `loading` (spinner + deshabilitado).
+- **Auth:** si hay token y usuario en `localStorage`, `isReady` es `true` de inmediato y el token se verifica en segundo plano (evita la cascada `/auth/me` → consultas).
+- **Sistema de diseño** (`globals.css`): escala `text-display` > `text-headline` > `text-title`, `eyebrow` (+ `eyebrow-rule`), ritmo vertical `section`, animaciones `animate-fade-up` (+ `stagger` con `--delay`), `animate-fade-in`, `animate-pop`, y tokens de movimiento (`--ease-out-expo`, `--duration-*`). Todo respeta `prefers-reduced-motion`. Usar estas clases en vez de tamaños sueltos.
+- **Mostrador:** `/` enfoca el buscador, `Enter` dentro del buscador agrega el primer resultado, `Enter` cobra, `Esc` cancela la venta.
 
 ---
 

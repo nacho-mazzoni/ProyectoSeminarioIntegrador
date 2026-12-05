@@ -30,18 +30,18 @@ export default function HomePage() {
     <>
       <Hero />
 
-      <section className="py-14">
+      <section className="section">
         <PageContainer className="space-y-8">
           <SectionHeader eyebrow="Categorías" title="Encontrá tu antojo" />
            {categoriesError ? <EmptyState icon={AlertCircle} title="No pudimos cargar las categorías" description={categoriesError.message} /> : <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-             {categories.map((c) => (
-               <CategoryCard key={c.idCategoria} category={c} />
+             {categories.map((c, i) => (
+               <CategoryCard key={c.idCategoria} category={c} index={i} />
              ))}
            </div>}
         </PageContainer>
       </section>
 
-      <section className="py-14">
+      <section className="section">
         <PageContainer className="space-y-8">
           <SectionHeader
             eyebrow="Destacados"
@@ -60,16 +60,19 @@ export default function HomePage() {
         </PageContainer>
       </section>
 
-      <section className="py-14">
+      <section className="section">
         <PageContainer>
-          <div className="overflow-hidden rounded-4xl bg-primary px-8 py-14 text-center text-primary-foreground sm:px-16">
-            <h2 className="mx-auto max-w-2xl text-3xl font-semibold sm:text-4xl">
-               Helados artesanales, directo a tu puerta
+          <div className="relative overflow-hidden rounded-4xl bg-primary px-8 py-16 text-center text-primary-foreground sm:px-16">
+            <div aria-hidden="true" className="pointer-events-none absolute -left-24 -top-24 size-72 rounded-full bg-primary-foreground/5" />
+            <div aria-hidden="true" className="pointer-events-none absolute -bottom-32 -right-16 size-80 rounded-full bg-primary-foreground/5" />
+            <p className="eyebrow eyebrow-rule relative text-primary-foreground/70">Pedí online</p>
+            <h2 className="text-headline relative mx-auto mt-4 max-w-2xl">
+              Helados artesanales, directo a tu puerta
             </h2>
-            <p className="mx-auto mt-3 max-w-xl text-primary-foreground/85">
-               Elegí retiro en local o delivery y conocé el costo real antes de confirmar.
+            <p className="relative mx-auto mt-4 max-w-xl text-primary-foreground/80">
+              Elegí retiro en local o delivery y conocé el costo real antes de confirmar.
             </p>
-            <Button asChild size="lg" variant="secondary" className="mt-7 rounded-full">
+            <Button asChild size="lg" variant="secondary" className="relative mt-8 h-12 rounded-full px-8 text-base">
               <Link href="/catalog">Empezar tu pedido</Link>
             </Button>
           </div>

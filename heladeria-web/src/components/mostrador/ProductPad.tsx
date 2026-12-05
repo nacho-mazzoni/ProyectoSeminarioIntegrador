@@ -57,16 +57,16 @@ export function ProductPad({ grupos, enTicket, onSelect }: ProductPadProps) {
                   disabled={agotado}
                   onClick={() => onSelect(p)}
                   className={cn(
-                    "group flex min-h-28 flex-col justify-between rounded-2xl border border-border bg-card p-4 text-left shadow-soft transition-all",
+                    "group flex min-h-28 min-w-0 flex-col justify-between rounded-2xl border border-border bg-card p-4 text-left shadow-soft transition-all",
                     "hover:-translate-y-0.5 hover:border-primary hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-border",
                   )}
                 >
                   <span className="text-base font-semibold leading-snug text-foreground">{p.nombre}</span>
-                  <span className="mt-3 flex items-end justify-between gap-2">
-                    <span className="font-display text-xl font-semibold text-primary">{formatPrice(p.precioBase)}</span>
+                  <span className="mt-3 flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+                    <span className="font-display text-lg font-semibold text-primary sm:text-xl">{formatPrice(p.precioBase)}</span>
                     {conSabores && (
-                      <span className="flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
+                      <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                         <IceCreamCone className="size-3" aria-hidden="true" />
                         hasta {max}
                       </span>

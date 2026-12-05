@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { useAuth } from "@/context/auth-context";
+import type { ProductoResponse } from "@/lib/types";
 
 export default function AdminProductsPage() {
   const [term, setTerm] = useState("");
@@ -28,7 +29,22 @@ export default function AdminProductsPage() {
     enabled: isReady && isAuthenticated,
   });
   const refreshProducts = () => { qc.invalidateQueries({ queryKey: ["admin-products"] }); qc.invalidateQueries({ queryKey: ["products"] }); };
-  const availability = useMutation({ mutationFn: ({ id, activo }: { id: number; activo: boolean }) => api.admin.productos.cambiarDisponibilidad(id, activo), onSuccess: () => { refreshProducts(); toast.success("Disponibilidad actualizada"); }, onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo actualizar la disponibilidad") });
+  const availability = useMutation({
+    mutationFn: ({ id, activo }: { id: number; activo: boolean }) => api.admin.productos.cambiarDisponibilidad(id, activo),
+    // Optimistic: flip the switch on screen immediately, roll back if the server refuses.
+    onMutate: async ({ id, activo }) => {
+      await qc.cancelQueries({ queryKey: ["admin-products"] });
+      const previous = qc.getQueryData<ProductoResponse[]>(["admin-products"]);
+      qc.setQueryData<ProductoResponse[]>(["admin-products"], (list) => list?.map((p) => (p.idProducto === id ? { ...p, activo } : p)));
+      return { previous };
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.previous) qc.setQueryData(["admin-products"], ctx.previous);
+      toast.error(err instanceof Error ? err.message : "No se pudo actualizar la disponibilidad");
+    },
+    onSuccess: () => toast.success("Disponibilidad actualizada"),
+    onSettled: () => refreshProducts(),
+  });
   const remove = useMutation({ mutationFn: api.admin.productos.eliminar, onSuccess: () => { refreshProducts(); toast.success("Producto dado de baja"); }, onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo dar de baja el producto") });
 
   const filtered = products.filter((p) =>
@@ -39,7 +55,7 @@ export default function AdminProductsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-xl font-semibold">Productos</h2>
+          <h2 className="text-title">Productos</h2>
           <p className="text-sm text-muted-foreground">Gestioná el catálogo de productos.</p>
         </div>
         <Button asChild className="rounded-full">

@@ -117,7 +117,7 @@ export default function ProductDetailPage() {
   }
 
   return (
-    <PageContainer className="py-8">
+    <PageContainer className="py-8 md:py-12">
       <Button asChild variant="ghost" size="sm" className="mb-6 -ml-2 rounded-full">
         <Link href="/catalog">
           <ArrowLeft className="size-4" />
@@ -126,30 +126,38 @@ export default function ProductDetailPage() {
       </Button>
 
       <div className="grid gap-10 lg:grid-cols-2">
-        <div className="overflow-hidden rounded-4xl border border-border shadow-card">
+        <div className="animate-fade-in self-start overflow-hidden rounded-4xl border border-border shadow-card lg:sticky lg:top-24">
           <Image
             src={getProductImage(product.nombre)}
             alt={product.nombre}
             width={800}
             height={800}
-            className="aspect-square w-full object-cover"
+            priority
+            sizes="(min-width: 1024px) 50vw, 100vw"
+            className="aspect-[3/2] w-full object-cover"
           />
         </div>
 
         <div className="space-y-6">
           <div className="space-y-3">
-            <h1 className="text-3xl font-semibold sm:text-4xl">{product.nombre}</h1>
-            <p className="text-sm text-muted-foreground">{product.categoria.nombre}</p>
-            <p className="text-base text-muted-foreground">
-              Stock: {product.stockEnvases} envases
+            <p className="eyebrow eyebrow-rule">{product.categoria.nombre}</p>
+            <h1 className="text-headline">{product.nombre}</h1>
+            <p className="font-display text-2xl text-foreground">{formatPrice(product.precioBase)}</p>
+            <p className="text-sm text-muted-foreground">
+              {product.stockEnvases <= 0
+                ? "Sin stock por el momento"
+                : product.stockEnvases <= 5
+                  ? `Últimas ${product.stockEnvases} unidades`
+                  : "Disponible"}
               {product.maxSabores > 0 && ` · Hasta ${product.maxSabores} sabor${product.maxSabores > 1 ? "es" : ""}`}
             </p>
           </div>
 
           {maxSabores > 0 && disponiblesSabores.length > 0 && (
             <fieldset className="space-y-3">
-              <legend className="text-sm font-semibold text-foreground">
-                {maxSabores === 1 ? "Elegí tu sabor" : `Elegí tus sabores (hasta ${maxSabores})`}
+              <legend className="flex w-full items-baseline justify-between text-sm font-semibold text-foreground">
+                <span>{maxSabores === 1 ? "Elegí tu sabor" : `Elegí tus sabores (hasta ${maxSabores})`}</span>
+                <span className="text-xs font-medium text-muted-foreground">{sabores.length}/{maxSabores}</span>
               </legend>
               <div className="flex flex-wrap gap-2">
                 {disponiblesSabores.map((s) => {
@@ -207,12 +215,12 @@ export default function ProductDetailPage() {
           )}
 
           {isAuthenticated && !isStaff(user?.rol) ? (
-            <div className="flex flex-col gap-4 rounded-3xl border border-border bg-card p-5 shadow-soft sm:flex-row sm:items-center sm:justify-between">
+            <div className="sticky bottom-3 z-10 flex flex-col gap-4 rounded-3xl border border-border bg-card/95 p-5 shadow-lift backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:static lg:shadow-soft">
               <div className="flex items-center gap-4">
                 <QuantitySelector value={qty} max={product.stockEnvases} onChange={setQty} />
-                <span className="text-2xl font-semibold">{formatPrice(unitPrice * qty)}</span>
+                <span className="font-display text-2xl font-semibold">{formatPrice(unitPrice * qty)}</span>
               </div>
-              <Button size="lg" className="rounded-full sm:w-auto" onClick={handleAdd} disabled={product.stockEnvases <= 0}>
+              <Button size="lg" className="h-12 rounded-full px-8 sm:w-auto" onClick={handleAdd} disabled={product.stockEnvases <= 0}>
                 <ShoppingBag className="size-4" />
                 Agregar al carrito
               </Button>
@@ -246,7 +254,7 @@ function DetailSkeleton() {
   return (
     <PageContainer className="py-8">
       <div className="grid gap-10 lg:grid-cols-2">
-        <Skeleton className="aspect-square w-full rounded-4xl" />
+        <Skeleton className="aspect-[3/2] w-full rounded-4xl" />
         <div className="space-y-4">
           <Skeleton className="h-8 w-2/3" />
           <Skeleton className="h-4 w-full" />
