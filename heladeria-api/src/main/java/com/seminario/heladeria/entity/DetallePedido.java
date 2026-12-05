@@ -21,6 +21,21 @@ public class DetallePedido {
     @Column(name = "precio_unit_hist", nullable = false, precision = 10, scale = 2)
     private BigDecimal precioUnitHist;
 
+    /** Scoops sold in this line (cones and cups); null for the rest of the products. */
+    @Column(name = "cantidad_bochas")
+    private Integer cantidadBochas;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "gustos_estado", nullable = false, length = 12)
+    private GustosEstado gustosEstado = GustosEstado.NO_APLICA;
+
+    /** Why the flavours were skipped (OMITIDO). */
+    @Column(name = "gustos_nota")
+    private String gustosNota;
+
+    @Column(name = "gustos_fecha")
+    private Instant gustosFecha;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_pedido", nullable = false)
     private Pedido pedido;
@@ -53,6 +68,15 @@ public class DetallePedido {
 
     public BigDecimal getPrecioUnitHist() { return precioUnitHist; }
     public void setPrecioUnitHist(BigDecimal precioUnitHist) { this.precioUnitHist = precioUnitHist; }
+
+    public Integer getCantidadBochas() { return cantidadBochas; }
+    public void setCantidadBochas(Integer cantidadBochas) { this.cantidadBochas = cantidadBochas; }
+
+    public GustosEstado getGustosEstado() { return gustosEstado; }
+    public void setGustosEstado(GustosEstado gustosEstado) { this.gustosEstado = gustosEstado; }
+
+    public String getGustosNota() { return gustosNota; }
+    public Instant getGustosFecha() { return gustosFecha; }
 
     public Pedido getPedido() { return pedido; }
     public void setPedido(Pedido pedido) { this.pedido = pedido; }

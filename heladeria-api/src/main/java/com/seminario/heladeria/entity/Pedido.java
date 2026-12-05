@@ -39,6 +39,11 @@ public class Pedido {
     @JoinColumn(name = "id_vendedor")
     private Usuario vendedor;
 
+    /** Cash shift in which a counter sale was charged; null for online orders. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_turno")
+    private TurnoCaja turno;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_direccion")
     private Direccion direccion;
@@ -86,6 +91,9 @@ public class Pedido {
 
     public Cliente getCliente() { return cliente; }
     public void setCliente(Cliente cliente) { this.cliente = cliente; }
+
+    public TurnoCaja getTurno() { return turno; }
+    public void setTurno(TurnoCaja turno) { this.turno = turno; }
 
     public Usuario getVendedor() { return vendedor; }
     public void setVendedor(Usuario vendedor) { this.vendedor = vendedor; }

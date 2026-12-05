@@ -31,17 +31,20 @@ public class VentaMostradorService {
     private final ArmadoPedido armadoPedido;
     private final PagoService pagoService;
     private final PedidoService pedidoService;
+    private final TurnoCajaService turnoCajaService;
 
     public VentaMostradorService(PedidoRepository pedidoRepository,
                                  HistorialEstadoRepository historialEstadoRepository,
                                  ArmadoPedido armadoPedido,
                                  PagoService pagoService,
-                                 PedidoService pedidoService) {
+                                 PedidoService pedidoService,
+                                 TurnoCajaService turnoCajaService) {
         this.pedidoRepository = pedidoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
         this.armadoPedido = armadoPedido;
         this.pagoService = pagoService;
         this.pedidoService = pedidoService;
+        this.turnoCajaService = turnoCajaService;
     }
 
     /**
@@ -65,6 +68,9 @@ public class VentaMostradorService {
             throw new BusinessRuleException("La venta debe tener al menos un producto");
         }
 
+        // The sale belongs to the open cash shift (locked while it is written); no shift, no sale.
+        TurnoCaja turno = turnoCajaService.turnoAbiertoParaVenta();
+
         Instant ahora = Instant.now();
         Pedido pedido = new Pedido();
         pedido.setFecha(ahora);
@@ -72,6 +78,7 @@ public class VentaMostradorService {
         pedido.setCanal(CanalVenta.MOSTRADOR);
         pedido.setMetodoEntrega(PedidoService.ENTREGA_RETIRO);
         pedido.setVendedor(vendedor);
+        pedido.setTurno(turno);
         pedido.setTotal(BigDecimal.ZERO);
         pedido = pedidoRepository.save(pedido);
 
@@ -97,16 +104,21 @@ public class VentaMostradorService {
     /** Counter sales of the given day (server time zone), newest first, with totals per method. */
     @Transactional(readOnly = true)
     public ResumenCajaResponse resumenDelDia(LocalDate fecha) {
+        return resumenDelDia(fecha, null);
+    }
+
+    /** Same, optionally limited to one cash shift ({@code idTurno} wins over the date). */
+    @Transactional(readOnly = true)
+    public ResumenCajaResponse resumenDelDia(LocalDate fecha, Long idTurno) {
         LocalDate dia = fecha != null ? fecha : LocalDate.now();
         ZoneId zona = ZoneId.systemDefault();
         Instant desde = dia.atStartOfDay(zona).toInstant();
         Instant hasta = dia.plusDays(1).atStartOfDay(zona).toInstant();
 
-        List<PedidoResponse> ventas = pedidoRepository
-                .findByCanalAndFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(CanalVenta.MOSTRADOR, desde, hasta)
-                .stream()
-                .map(pedidoService::buildResponse)
-                .toList();
+        List<Pedido> pedidos = idTurno != null
+                ? pedidoRepository.findByTurnoIdTurnoOrderByFechaDesc(idTurno)
+                : pedidoRepository.findByCanalAndFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(CanalVenta.MOSTRADOR, desde, hasta);
+        List<PedidoResponse> ventas = pedidos.stream().map(pedidoService::buildResponse).toList();
 
         Map<String, long[]> cantidades = new LinkedHashMap<>();
         Map<String, BigDecimal> totales = new LinkedHashMap<>();

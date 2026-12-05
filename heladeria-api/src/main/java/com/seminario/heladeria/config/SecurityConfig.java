@@ -54,6 +54,13 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/promociones/**").permitAll()
                 .requestMatchers("/api/pagos/notificacion").permitAll()
                 .requestMatchers("/api/mostrador/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
+                // Shift history is for administrators; opening, withdrawals and closing are also for cashiers.
+                .requestMatchers("/api/caja/turnos", "/api/caja/turnos/*").access(
+                        (authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(
+                                "GET".equals(context.getRequest().getMethod())
+                                        ? authentication.get().getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMINISTRADOR"))
+                                        : authentication.get().getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMINISTRADOR") || a.getAuthority().equals("ROLE_CAJERO"))))
+                .requestMatchers("/api/caja/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 .requestMatchers("/api/admin/pedidos/**", "/api/admin/productos/**",
                         "/api/admin/promociones/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 .requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")

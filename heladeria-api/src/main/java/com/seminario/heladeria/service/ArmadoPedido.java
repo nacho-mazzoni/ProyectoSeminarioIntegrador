@@ -93,10 +93,20 @@ public class ArmadoPedido {
 
         List<Long> idsSabor = detReq.getIdsSabor() != null ? detReq.getIdsSabor() : List.of();
         List<Long> idsAdicional = detReq.getIdsAdicional() != null ? detReq.getIdsAdicional() : List.of();
-        validarSabores(producto, idsSabor);
+        boolean mostrador = pedido.getCanal() == CanalVenta.MOSTRADOR;
+        // Counter: flavours are registered after the sale, so the scoops come from the line itself.
+        int bochas = mostrador ? validarVentaMostrador(producto, idsSabor, detReq.getCantidadBochas())
+                : idsSabor.size();
+        if (!mostrador) {
+            validarSabores(producto, idsSabor);
+        }
 
         DetallePedido detalle = new DetallePedido();
         detalle.setCantidad(detReq.getCantidad());
+        detalle.setCantidadBochas(producto.getMaxBochas() != null ? bochas : null);
+        if (mostrador && StockService.consumeSabores(producto)) {
+            detalle.setGustosEstado(GustosEstado.PENDIENTE);
+        }
         detalle.setPedido(pedido);
         detalle.setProducto(producto);
 
@@ -134,11 +144,32 @@ public class ArmadoPedido {
         }
         detalle.setAdicionales(adicionales);
 
-        BigDecimal precioUnitario = calcularPrecioUnitario(producto, idsSabor.size(), precioAdicionales);
+        BigDecimal precioUnitario = calcularPrecioUnitario(producto, bochas, precioAdicionales);
         detalle.setPrecioUnitHist(precioUnitario);
         detallePedidoRepository.save(detalle);
 
         return precioUnitario.multiply(BigDecimal.valueOf(detReq.getCantidad()));
+    }
+
+    /**
+     * Counter sales never carry flavours (the customer has not chosen yet). Returns the scoops of
+     * the line: the requested amount for cones/cups, 0 for every other product.
+     */
+    private int validarVentaMostrador(Producto producto, List<Long> idsSabor, Integer cantidadBochas) {
+        if (!idsSabor.isEmpty()) {
+            throw new BusinessRuleException("En el mostrador los gustos se cargan después de la venta");
+        }
+        Integer maxBochas = producto.getMaxBochas();
+        if (maxBochas == null) {
+            return 0;
+        }
+        if (cantidadBochas == null || cantidadBochas < 1) {
+            throw new BusinessRuleException("Indicá cuántas bochas lleva " + producto.getNombre());
+        }
+        if (cantidadBochas > maxBochas) {
+            throw new BusinessRuleException("Máximo " + maxBochas + " bochas para " + producto.getNombre());
+        }
+        return cantidadBochas;
     }
 
     private void validarSabores(Producto producto, List<Long> idsSabor) {

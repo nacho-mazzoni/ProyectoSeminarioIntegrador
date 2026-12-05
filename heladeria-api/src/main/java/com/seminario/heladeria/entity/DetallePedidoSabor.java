@@ -20,6 +20,10 @@ public class DetallePedidoSabor {
     @JoinColumn(name = "id_sabor")
     private Sabor sabor;
 
+    /** Scoops of this flavour in the line (shares of the pot for weight-based products). */
+    @Column(nullable = false)
+    private Integer bochas = 1;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -38,6 +42,9 @@ public class DetallePedidoSabor {
 
     public Sabor getSabor() { return sabor; }
     public void setSabor(Sabor sabor) { this.sabor = sabor; }
+
+    public Integer getBochas() { return bochas; }
+    public void setBochas(Integer bochas) { this.bochas = bochas; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

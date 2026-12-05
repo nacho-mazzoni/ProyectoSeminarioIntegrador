@@ -49,6 +49,13 @@ public class PedidoRequest {
         private List<Long> idsSabor;
         private List<Long> idsAdicional;
 
+        /**
+         * Scoops of a cone/cup. Only used by counter sales, where the flavours are not known yet
+         * (they are registered after the sale); online orders derive it from the chosen flavours.
+         */
+        @Positive(message = "La cantidad de bochas debe ser positiva")
+        private Integer cantidadBochas;
+
         public Long getIdProducto() { return idProducto; }
         public void setIdProducto(Long idProducto) { this.idProducto = idProducto; }
 
@@ -57,6 +64,9 @@ public class PedidoRequest {
 
         public List<Long> getIdsSabor() { return idsSabor; }
         public void setIdsSabor(List<Long> idsSabor) { this.idsSabor = idsSabor; }
+
+        public Integer getCantidadBochas() { return cantidadBochas; }
+        public void setCantidadBochas(Integer cantidadBochas) { this.cantidadBochas = cantidadBochas; }
 
         public List<Long> getIdsAdicional() { return idsAdicional; }
         public void setIdsAdicional(List<Long> idsAdicional) { this.idsAdicional = idsAdicional; }

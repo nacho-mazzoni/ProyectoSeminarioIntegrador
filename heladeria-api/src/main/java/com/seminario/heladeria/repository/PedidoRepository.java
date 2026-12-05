@@ -24,6 +24,8 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findByFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(Instant desde, Instant hasta);
     List<Pedido> findByCanalAndFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(CanalVenta canal, Instant desde, Instant hasta);
 
+    List<Pedido> findByTurnoIdTurnoOrderByFechaDesc(Long idTurno);
+
     @Query(value = """
         SELECT p.* FROM pedido p
         JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
@@ -128,10 +130,10 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<DashboardResponse.TopProducto> findTopProductos(@Param("canal") CanalVenta canal, Pageable pageable);
 
     @Query("SELECT new com.seminario.heladeria.dto.response.DashboardResponse$TopSabor(" +
-           "s.nombre, COUNT(s.idSabor)) FROM DetallePedidoSabor dps JOIN dps.sabor s JOIN dps.detallePedido dp JOIN dp.pedido pe " +
+           "s.nombre, SUM(dps.bochas)) FROM DetallePedidoSabor dps JOIN dps.sabor s JOIN dps.detallePedido dp JOIN dp.pedido pe " +
            "WHERE EXISTS (SELECT h.idHist FROM HistorialEstado h WHERE h.pedido = pe AND h.estado = 'ENTREGADO' AND h.fechaHora = (SELECT MAX(h2.fechaHora) FROM HistorialEstado h2 WHERE h2.pedido = pe)) " +
            "AND (:canal IS NULL OR pe.canal = :canal) " +
-           "GROUP BY s.idSabor, s.nombre ORDER BY COUNT(s.idSabor) DESC")
+           "GROUP BY s.idSabor, s.nombre ORDER BY SUM(dps.bochas) DESC")
     List<DashboardResponse.TopSabor> findTopSabores(@Param("canal") CanalVenta canal, Pageable pageable);
 
     boolean existsByDireccionIdDireccion(Long idDireccion);

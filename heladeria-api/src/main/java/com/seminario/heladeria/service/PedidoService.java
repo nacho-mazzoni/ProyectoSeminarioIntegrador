@@ -211,6 +211,9 @@ public class PedidoService {
             dr.setCantidad(d.getCantidad());
             dr.setPrecioUnitHist(d.getPrecioUnitHist());
             dr.setProducto(d.getProducto().getNombre());
+            dr.setCantidadBochas(d.getCantidadBochas());
+            dr.setMaxSabores(d.getProducto().getMaxSabores());
+            dr.setGustosEstado(d.getGustosEstado().name());
             dr.setSabores(d.getSabores().stream()
                     .map(s -> s.getSabor().getNombre())
                     .toList());

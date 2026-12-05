@@ -97,6 +97,12 @@ public class PedidoResponse {
         private Integer cantidad;
         private BigDecimal precioUnitHist;
         private String producto;
+        /** Scoops of a cone/cup line; null for other products. */
+        private Integer cantidadBochas;
+        /** Flavours allowed per unit (pots); lets the ticket say "hasta N gustos". */
+        private Integer maxSabores;
+        /** NO_APLICA | PENDIENTE | REGISTRADO | OMITIDO: whether the flavours of a counter line are loaded. */
+        private String gustosEstado;
         private List<String> sabores;
         private List<String> adicionales;
 
@@ -104,6 +110,9 @@ public class PedidoResponse {
         public Integer getCantidad() { return cantidad; }
         public BigDecimal getPrecioUnitHist() { return precioUnitHist; }
         public String getProducto() { return producto; }
+        public Integer getCantidadBochas() { return cantidadBochas; }
+        public Integer getMaxSabores() { return maxSabores; }
+        public String getGustosEstado() { return gustosEstado; }
         public List<String> getSabores() { return sabores; }
         public List<String> getAdicionales() { return adicionales; }
 
@@ -111,6 +120,9 @@ public class PedidoResponse {
         public void setCantidad(Integer cantidad) { this.cantidad = cantidad; }
         public void setPrecioUnitHist(BigDecimal precioUnitHist) { this.precioUnitHist = precioUnitHist; }
         public void setProducto(String producto) { this.producto = producto; }
+        public void setCantidadBochas(Integer cantidadBochas) { this.cantidadBochas = cantidadBochas; }
+        public void setMaxSabores(Integer maxSabores) { this.maxSabores = maxSabores; }
+        public void setGustosEstado(String gustosEstado) { this.gustosEstado = gustosEstado; }
         public void setSabores(List<String> sabores) { this.sabores = sabores; }
         public void setAdicionales(List<String> adicionales) { this.adicionales = adicionales; }
     }

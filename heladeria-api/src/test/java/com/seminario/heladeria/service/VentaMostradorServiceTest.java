@@ -41,6 +41,7 @@ class VentaMostradorServiceTest {
     @Mock private DetallePedidoRepository detallePedidoRepository;
     @Mock private StockService stockService;
     @Mock private PedidoService pedidoService;
+    @Mock private TurnoCajaService turnoCajaService;
 
     private VentaMostradorService service;
     private Usuario cajero;
@@ -55,7 +56,8 @@ class VentaMostradorServiceTest {
         PagoService pagoService = new PagoService(pagoRepository, historialEstadoRepository, null, stockService,
                 "", "", 30);
         service = new VentaMostradorService(pedidoRepository, historialEstadoRepository, armadoPedido,
-                pagoService, pedidoService);
+                pagoService, pedidoService, turnoCajaService);
+        lenient().when(turnoCajaService.turnoAbiertoParaVenta()).thenReturn(new TurnoCaja());
 
         Rol rol = new Rol();
         rol.setNombreRol("Cajero");
@@ -86,10 +88,8 @@ class VentaMostradorServiceTest {
     void ventaEnEfectivo_quedaEntregadaConPagoAprobadoYVuelto() {
         stubPersistencia();
         when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
-        when(saborRepository.findById(1L)).thenReturn(Optional.of(chocolate));
-        when(saborRepository.findById(2L)).thenReturn(Optional.of(vainilla));
 
-        VentaMostradorRequest request = venta("efectivo", "5000", detalle(10L, 2, 1L, 2L));
+        VentaMostradorRequest request = venta("efectivo", "5000", detalleBochas(10L, 2, 2));
 
         Pedido pedido = service.registrarVenta(request, cajero);
 
@@ -100,6 +100,10 @@ class VentaMostradorServiceTest {
         assertThat(pedido.getVendedor()).isSameAs(cajero);
         assertThat(pedido.getMetodoEntrega()).isEqualTo("retiro");
         verify(stockService).descontar(any(), eq(request.getDetalles()));
+        ArgumentCaptor<DetallePedido> linea = ArgumentCaptor.forClass(DetallePedido.class);
+        verify(detallePedidoRepository).save(linea.capture());
+        assertThat(linea.getValue().getCantidadBochas()).isEqualTo(2);
+        assertThat(linea.getValue().getSabores()).isEmpty();
 
         ArgumentCaptor<HistorialEstado> historial = ArgumentCaptor.forClass(HistorialEstado.class);
         verify(historialEstadoRepository).save(historial.capture());
@@ -121,12 +125,34 @@ class VentaMostradorServiceTest {
     }
 
     @Test
+    void sinTurnoAbierto_laVentaSeRechazaYNoSeGuardaNada() {
+        when(turnoCajaService.turnoAbiertoParaVenta())
+                .thenThrow(new BusinessRuleException("Abrí la caja antes de registrar ventas"));
+
+        assertThatThrownBy(() -> service.registrarVenta(venta("debito", null, detalleBochas(10L, 1, 1)), cajero))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Abrí la caja");
+        verify(pedidoRepository, never()).save(any());
+    }
+
+    @Test
+    void laVentaQuedaAsociadaAlTurnoAbierto() {
+        stubPersistencia();
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
+        TurnoCaja turno = new TurnoCaja();
+        when(turnoCajaService.turnoAbiertoParaVenta()).thenReturn(turno);
+
+        Pedido pedido = service.registrarVenta(venta("debito", null, detalleBochas(10L, 1, 1)), cajero);
+
+        assertThat(pedido.getTurno()).isSameAs(turno);
+    }
+
+    @Test
     void ventaConDebito_registraElTotalComoRecibidoSinVuelto() {
         stubPersistencia();
         when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
-        when(saborRepository.findById(1L)).thenReturn(Optional.of(chocolate));
 
-        Pedido pedido = service.registrarVenta(venta(" DEBITO ", null, detalle(10L, 1, 1L)), cajero);
+        Pedido pedido = service.registrarVenta(venta(" DEBITO ", null, detalleBochas(10L, 1, 1)), cajero);
 
         Pago pago = pagoGuardado();
         assertThat(pago.getMetodoPago()).isEqualTo("debito");
@@ -138,9 +164,8 @@ class VentaMostradorServiceTest {
     void efectivoInsuficiente_falla() {
         stubPedidoGuardado();
         when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
-        when(saborRepository.findById(1L)).thenReturn(Optional.of(chocolate));
 
-        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "500", detalle(10L, 1, 1L)), cajero))
+        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "500", detalleBochas(10L, 1, 1)), cajero))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("no alcanza");
         verify(pagoRepository, never()).save(any());
@@ -167,21 +192,74 @@ class VentaMostradorServiceTest {
         stubPedidoGuardado();
         when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
 
-        // maxSabores = 3 but maxBochas = 2: three flavours are rejected
-        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "9000", detalle(10L, 1, 1L, 2L, 3L)), cajero))
+        // maxBochas = 2: three scoops are rejected
+        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "9000", detalleBochas(10L, 1, 3)), cajero))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Máximo 2 bochas");
         verify(stockService, never()).descontar(any(), any());
     }
 
     @Test
+    void conBochaUnicaNoSumaPrecioPorBocha() {
+        stubPersistencia();
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
+
+        Pedido pedido = service.registrarVenta(venta("efectivo", "1000", detalleBochas(10L, 1, 1)), cajero);
+
+        assertThat(pedido.getTotal()).isEqualByComparingTo("1000.00");
+    }
+
+    @Test
+    void sinCantidadDeBochas_seRechazaUnCucurucho() {
+        stubPedidoGuardado();
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
+
+        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "9000", detalle(10L, 1)), cajero))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("cuántas bochas");
+        verify(stockService, never()).descontar(any(), any());
+    }
+
+    @Test
+    void enElMostradorNoSeAdmitenGustos() {
+        stubPedidoGuardado();
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
+
+        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "9000", detalle(10L, 1, 1L)), cajero))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("gustos se cargan después");
+        verify(stockService, never()).descontar(any(), any());
+    }
+
+    @Test
+    void productoSinBochasSeVendeSinDatosExtra() {
+        stubPersistencia();
+        Producto pote = new Producto();
+        pote.setIdProducto(11L);
+        pote.setNombre("Pote 1 Kg");
+        pote.setPrecioBase(new BigDecimal("12000.00"));
+        pote.setMaxSabores(4);
+        pote.setStockEnvases(5);
+        Categoria potes = new Categoria();
+        potes.setRequiereSabores(true);
+        pote.setCategoria(potes);
+        when(productoRepository.findById(11L)).thenReturn(Optional.of(pote));
+
+        Pedido pedido = service.registrarVenta(venta("efectivo", "12000", detalle(11L, 1)), cajero);
+
+        assertThat(pedido.getTotal()).isEqualByComparingTo("12000.00");
+        ArgumentCaptor<DetallePedido> linea = ArgumentCaptor.forClass(DetallePedido.class);
+        verify(detallePedidoRepository).save(linea.capture());
+        assertThat(linea.getValue().getCantidadBochas()).isNull();
+    }
+
+    @Test
     void sinStock_seRelanzaParaRevertirLaVenta() {
         stubPedidoGuardado();
         when(productoRepository.findById(10L)).thenReturn(Optional.of(cucurucho));
-        when(saborRepository.findById(1L)).thenReturn(Optional.of(chocolate));
         doThrow(new BusinessRuleException("Stock insuficiente para: Cucurucho")).when(stockService).descontar(any(), any());
 
-        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "5000", detalle(10L, 1, 1L)), cajero))
+        assertThatThrownBy(() -> service.registrarVenta(venta("efectivo", "5000", detalleBochas(10L, 1, 1)), cajero))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("Stock insuficiente");
         verify(pagoRepository, never()).save(any());
@@ -238,6 +316,12 @@ class VentaMostradorServiceTest {
         r.setMontoRecibido(recibido == null ? null : new BigDecimal(recibido));
         r.setDetalles(List.of(detalles));
         return r;
+    }
+
+    private static PedidoRequest.DetalleRequest detalleBochas(Long idProducto, int cantidad, int bochas) {
+        PedidoRequest.DetalleRequest d = detalle(idProducto, cantidad);
+        d.setCantidadBochas(bochas);
+        return d;
     }
 
     private static PedidoRequest.DetalleRequest detalle(Long idProducto, int cantidad, Long... sabores) {

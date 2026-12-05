@@ -130,6 +130,62 @@ public class StockService {
         return consumo;
     }
 
+    /** Whether selling this product consumes flavour buckets (by scoop or by weight). */
+    static boolean consumeSabores(Producto producto) {
+        return producto.getGramosPorUnidad() != null || producto.getGramosPorBocha() != null;
+    }
+
+    /**
+     * Grams a line takes from each flavour when its flavours are registered after the sale.
+     * {@code partes} are the scoops per flavour (cones/cups) or the shares of the pot (weight-based:
+     * the grams of all the units are split in proportion, the remainder going 1 g at a time to the
+     * first flavours).
+     */
+    static Map<Long, Integer> gramosDeGustos(Producto producto, int cantidad, Map<Long, Integer> partes) {
+        Map<Long, Integer> gramos = new TreeMap<>();
+        if (producto.getGramosPorBocha() != null) {
+            partes.forEach((idSabor, p) -> gramos.put(idSabor, p * producto.getGramosPorBocha()));
+        } else if (producto.getGramosPorUnidad() != null) {
+            int total = producto.getGramosPorUnidad() * cantidad;
+            int suma = partes.values().stream().mapToInt(Integer::intValue).sum();
+            Map<Long, Integer> ordenado = new TreeMap<>(partes);
+            int asignado = 0;
+            for (Map.Entry<Long, Integer> e : ordenado.entrySet()) {
+                int g = (int) ((long) total * e.getValue() / suma);
+                gramos.put(e.getKey(), g);
+                asignado += g;
+            }
+            int resto = total - asignado;
+            for (Long idSabor : gramos.keySet()) {
+                if (resto == 0) break;
+                gramos.merge(idSabor, 1, Integer::sum);
+                resto--;
+            }
+        }
+        return gramos;
+    }
+
+    /**
+     * Counter sales: discounts the flavours once the cashier registers what was served. Works on
+     * flavours switched off by hand too (the ice cream is already in the cone). One VENTA movement per
+     * flavour, linked to the order, so cancelling it gives back exactly this.
+     */
+    @Transactional
+    public void descontarGustos(Pedido pedido, Producto producto, int cantidad,
+                                Map<Long, Integer> partes, Usuario usuario) {
+        Instant ahora = Instant.now();
+        gramosDeGustos(producto, cantidad, partes).forEach((idSabor, gramos) -> {
+            if (saborRepository.restarGramos(idSabor, gramos, ahora) == 0) {
+                String nombre = saborRepository.findById(idSabor)
+                        .map(Sabor::getNombre)
+                        .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado: " + idSabor));
+                throw new BusinessRuleException("Stock insuficiente para el sabor: " + nombre);
+            }
+            refrescar(Sabor.class, idSabor);
+            registrar(TipoMovimiento.VENTA, idSabor, null, -gramos, pedido, usuario, "Gustos del mostrador");
+        });
+    }
+
     /** Devuelve todo lo que tomó un pedido (cancelación, pago rechazado o vencido), sin usuario. */
     @Transactional
     public void reponerPedido(Long idPedido) {
@@ -150,6 +206,7 @@ public class StockService {
             return;
         }
         Pedido pedido = entityManager.getReference(Pedido.class, idPedido);
+        detallePedidoRepository.omitirPendientesDelPedido(idPedido, Instant.now());
         Map<Long, Integer> envasesPorProducto = new TreeMap<>();
         Map<Long, Integer> gramosPorSabor = new TreeMap<>();
 

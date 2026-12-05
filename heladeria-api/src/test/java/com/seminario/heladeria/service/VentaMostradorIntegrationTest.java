@@ -52,7 +52,7 @@ class VentaMostradorIntegrationTest {
     /** Product 3 "Palito de Crema": $800, 1 flavour, stock 20; flavour 1 Chocolate. */
     private static final String VENTA_JSON = """
             {"metodoPago":"efectivo","montoRecibido":2000,
-             "detalles":[{"idProducto":3,"cantidad":2,"idsSabor":[1]}]}
+             "detalles":[{"idProducto":3,"cantidad":2}]}
             """;
 
     @Autowired private MockMvc mockMvc;
@@ -61,9 +61,16 @@ class VentaMostradorIntegrationTest {
     @Autowired private ProductoRepository productoRepository;
     @Autowired private HistorialEstadoRepository historialEstadoRepository;
     @Autowired private ReporteService reporteService;
+    @Autowired private TurnoCajaService turnoCajaService;
     @Autowired private VentaMostradorService ventaMostradorService;
     @Autowired private EntityManager entityManager;
     @Autowired private JdbcTemplate jdbcTemplate;
+
+    /** Counter sales need an open cash shift. */
+    @org.junit.jupiter.api.BeforeEach
+    void abrirCaja() {
+        turnoCajaService.abrir(BigDecimal.ZERO, usuarioRepository.findById(1L).orElseThrow());
+    }
 
     private UsernamePasswordAuthenticationToken comoRol(String rol) {
         Usuario usuario = usuarioRepository.findById(1L).orElseThrow();
