@@ -1,21 +1,20 @@
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { StatusBadge, type TonoEstado } from "@/components/shared/StatusBadge";
 
-const config: Record<string, { label: string; className: string }> = {
-  PENDIENTE: { label: "Pendiente", className: "bg-secondary text-secondary-foreground" },
-  PAGADO: { label: "Pagado", className: "bg-success/15 text-success" },
-  RECHAZADO: { label: "Rechazado", className: "bg-destructive/15 text-destructive" },
-  EN_PREPARACION: { label: "En preparación", className: "bg-accent text-accent-foreground" },
-  LISTO_PARA_RETIRAR: { label: "Listo para retirar", className: "bg-accent text-accent-foreground" },
-  LISTO_PARA_ENVIO: { label: "Listo para envío", className: "bg-accent text-accent-foreground" },
-  EN_CAMINO: { label: "En camino", className: "bg-primary/15 text-primary" },
-  LISTO_PARA_RETIRO: { label: "Listo para retiro", className: "bg-primary/15 text-primary" },
-  ENTREGADO: { label: "Entregado", className: "bg-success/15 text-success" },
-  FINALIZADO: { label: "Finalizado", className: "bg-success/15 text-success" },
-  CANCELADO: { label: "Cancelado", className: "bg-destructive/15 text-destructive" },
+export const ESTADO_LABELS: Record<string, { label: string; tono: TonoEstado }> = {
+  PENDIENTE: { label: "Pendiente", tono: "pendiente" },
+  PAGADO: { label: "Pagado", tono: "ok" },
+  RECHAZADO: { label: "Rechazado", tono: "error" },
+  EN_PREPARACION: { label: "En preparación", tono: "curso" },
+  LISTO_PARA_RETIRAR: { label: "Listo para retirar", tono: "curso" },
+  LISTO_PARA_ENVIO: { label: "Listo para envío", tono: "curso" },
+  EN_CAMINO: { label: "En camino", tono: "curso" },
+  LISTO_PARA_RETIRO: { label: "Listo para retiro", tono: "curso" },
+  ENTREGADO: { label: "Entregado", tono: "ok" },
+  FINALIZADO: { label: "Finalizado", tono: "ok" },
+  CANCELADO: { label: "Cancelado", tono: "error" },
 };
 
 export function OrderStatusBadge({ status }: { status: string }) {
-  const resolved = config[status] ?? { label: status, className: "bg-secondary text-secondary-foreground" };
-  return <Badge className={cn("rounded-full border-0 font-semibold", resolved.className)}>{resolved.label}</Badge>;
+  const resolved = ESTADO_LABELS[status] ?? { label: status, tono: "neutro" as const };
+  return <StatusBadge tono={resolved.tono}>{resolved.label}</StatusBadge>;
 }

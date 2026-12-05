@@ -16,10 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
+import { DataTable, type Columna } from "@/components/admin/DataTable";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ProduccionDialog } from "@/components/admin/sabores/ProduccionDialog";
 import { AjusteDialog } from "@/components/admin/sabores/AjusteDialog";
@@ -142,7 +140,7 @@ function SaborFormDialog({
             </div>
           )}
           <DialogFooter>
-            <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
+            <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
               {sabor ? "Guardar cambios" : "Crear sabor"}
             </Button>
@@ -165,10 +163,10 @@ function NivelStock({ sabor, escala }: { sabor: SaborResponse; escala: number })
       aria-valuemax={escala}
       aria-valuenow={sabor.stockGramos}
       aria-valuetext={formatBaldes(sabor.stockGramos, sabor.gramosPorBalde)}
-      className="relative h-2.5 w-full min-w-28 rounded-full bg-secondary"
+      className="relative h-2 w-full min-w-28 rounded-sm bg-secondary"
     >
       <div
-        className={cn("h-full rounded-full transition-all", sabor.bajoMinimo ? "bg-destructive" : "bg-primary")}
+        className={cn("h-full rounded-sm transition-all", sabor.bajoMinimo ? "bg-destructive" : "bg-primary")}
         style={{ width: `${pct}%` }}
       />
       {minimoPct !== null && (
@@ -183,20 +181,8 @@ function NivelStock({ sabor, escala }: { sabor: SaborResponse; escala: number })
 }
 
 function EstadoSabor({ sabor }: { sabor: SaborResponse }) {
-  if (sabor.disponible) {
-    return (
-      <>
-        <span className="inline-block size-2.5 rounded-full bg-success" />
-        <span className="ml-1.5 text-sm">Disponible</span>
-      </>
-    );
-  }
-  return (
-    <>
-      <span className="inline-block size-2.5 rounded-full bg-destructive" />
-      <span className="ml-1.5 text-sm">{sabor.agotadoAuto ? "Agotado" : "No disponible"}</span>
-    </>
-  );
+  if (sabor.disponible) return <StatusBadge tono="ok">Disponible</StatusBadge>;
+  return <StatusBadge tono={sabor.agotadoAuto ? "error" : "neutro"}>{sabor.agotadoAuto ? "Agotado" : "No disponible"}</StatusBadge>;
 }
 
 export default function AdminSaboresPage() {
@@ -208,6 +194,7 @@ export default function AdminSaboresPage() {
   const [historial, setHistorial] = useState<SaborResponse | null>(null);
   // Cada apertura monta el formulario de cero (valores iniciales y errores limpios)
   const [aperturas, setAperturas] = useState(0);
+  const [soloBajo, setSoloBajo] = useState(false);
   const { isReady, isAuthenticated } = useAuth();
 
   const { data: sabores = [], isLoading } = useQuery({
@@ -239,20 +226,85 @@ export default function AdminSaboresPage() {
   const openCreate = () => abrir(() => { setEditing(undefined); setDialogOpen(true); });
   const openEdit = (s: SaborResponse) => abrir(() => { setEditing(s); setDialogOpen(true); });
 
+  const columnas: Columna<SaborResponse>[] = [
+    { id: "nombre", header: "Sabor", cell: (s) => <span className="font-medium">{s.nombre}</span>, orden: (s) => s.nombre.toLowerCase() },
+    {
+      id: "stock",
+      header: "Stock",
+      className: "min-w-56",
+      orden: (s) => s.stockGramos,
+      cell: (s) => (
+        <div className="space-y-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <span className="font-medium tabular-nums">{formatBaldes(s.stockGramos, s.gramosPorBalde)}</span>
+            <span className="text-xs text-muted-foreground tabular-nums">{formatGramos(s.stockGramos)}</span>
+          </div>
+          <NivelStock sabor={s} escala={escala} />
+          {s.bajoMinimo && (
+            <p className="flex items-center gap-1 text-xs font-medium text-destructive">
+              <AlertTriangle className="size-3" /> Bajo el mínimo ({formatBaldes(s.stockMinimoGramos, s.gramosPorBalde)})
+            </p>
+          )}
+        </div>
+      ),
+    },
+    { id: "estado", header: "Estado", cell: (s) => <EstadoSabor sabor={s} />, orden: (s) => Number(s.disponible) },
+    {
+      id: "acciones",
+      header: <span className="sr-only">Acciones</span>,
+      align: "right",
+      cell: (s) => (
+        <div className="flex flex-wrap items-center justify-end gap-1">
+          <Button variant="outline" size="sm" onClick={() => abrir(() => setProduccion(s))}>
+            <PackagePlus className="size-3.5" /> Producción
+          </Button>
+          <Button variant="outline" size="sm" onClick={() => abrir(() => setAjuste(s))}>
+            <Scale className="size-3.5" /> Ajuste
+          </Button>
+          <Button variant="ghost" size="icon" aria-label={`Historial de ${s.nombre}`} onClick={() => setHistorial(s)}>
+            <History className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" aria-label={`Editar ${s.nombre}`} onClick={() => openEdit(s)}>
+            <Pencil className="size-4" />
+          </Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" className="text-destructive" aria-label={`Eliminar ${s.nombre}`}>
+                <Trash2 className="size-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Eliminar sabor</AlertDialogTitle>
+                <AlertDialogDescription>
+                  ¿Eliminar &ldquo;{s.nombre}&rdquo;? Deja de estar disponible para la venta; su historial de movimientos se conserva.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => deleteMutation.mutate(s.idSabor)}>Eliminar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-title">Sabores</h2>
           <p className="text-sm text-muted-foreground">Stock en baldes, producción, ajustes y mermas.</p>
         </div>
-        <Button onClick={openCreate} className="rounded-full">
+        <Button onClick={openCreate}>
           <Plus className="size-4" /> Agregar sabor
         </Button>
       </div>
 
       {bajoMinimo.length > 0 && (
-        <div role="status" className="flex items-start gap-3 rounded-2xl border border-destructive/40 bg-card p-4 text-sm shadow-soft">
+        <div role="status" className="flex items-start gap-3 rounded-lg border border-destructive/40 bg-card p-3 text-sm">
           <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
           <p>
             <strong className="font-semibold">Stock bajo el mínimo:</strong>{" "}
@@ -261,83 +313,24 @@ export default function AdminSaboresPage() {
         </div>
       )}
 
-      <div className="rounded-2xl border border-border bg-card shadow-soft">
-        {isLoading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : sabores.length === 0 ? (
-          <div className="py-12"><EmptyState icon={Droplets} title="Sin sabores" description="Agregá tu primer sabor." /></div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Nombre</TableHead>
-                <TableHead className="min-w-52">Stock</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="text-right">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sabores.map((s) => (
-                <TableRow key={s.idSabor}>
-                  <TableCell className="font-medium">{s.nombre}</TableCell>
-                  <TableCell>
-                    <div className="space-y-1.5">
-                      <div className="flex items-baseline justify-between gap-3">
-                        <span className="font-medium">{formatBaldes(s.stockGramos, s.gramosPorBalde)}</span>
-                        <span className="text-xs text-muted-foreground">{formatGramos(s.stockGramos)}</span>
-                      </div>
-                      <NivelStock sabor={s} escala={escala} />
-                      {s.bajoMinimo && (
-                        <p className="flex items-center gap-1 text-xs text-destructive">
-                          <AlertTriangle className="size-3" /> Bajo el mínimo ({formatBaldes(s.stockMinimoGramos, s.gramosPorBalde)})
-                        </p>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap"><EstadoSabor sabor={s} /></TableCell>
-                  <TableCell>
-                    <div className="flex flex-wrap items-center justify-end gap-1">
-                      <Button variant="outline" size="sm" className="rounded-full" onClick={() => abrir(() => setProduccion(s))}>
-                        <PackagePlus className="size-3.5" /> Cargar producción
-                      </Button>
-                      <Button variant="outline" size="sm" className="rounded-full" onClick={() => abrir(() => setAjuste(s))}>
-                        <Scale className="size-3.5" /> Ajuste o merma
-                      </Button>
-                      <Button variant="ghost" size="icon" className="rounded-full" aria-label={`Historial de ${s.nombre}`} onClick={() => setHistorial(s)}>
-                        <History className="size-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="rounded-full" aria-label={`Editar ${s.nombre}`} onClick={() => openEdit(s)}>
-                        <Pencil className="size-4" />
-                      </Button>
-                      <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                          <Button variant="ghost" size="icon" className="rounded-full text-destructive" aria-label={`Eliminar ${s.nombre}`}>
-                            <Trash2 className="size-4" />
-                          </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                          <AlertDialogHeader>
-                            <AlertDialogTitle>Eliminar sabor</AlertDialogTitle>
-                            <AlertDialogDescription>
-                              ¿Eliminar &ldquo;{s.nombre}&rdquo;? Deja de estar disponible para la venta; su historial de movimientos se conserva.
-                            </AlertDialogDescription>
-                          </AlertDialogHeader>
-                          <AlertDialogFooter>
-                            <AlertDialogCancel className="rounded-full">Cancelar</AlertDialogCancel>
-                            <AlertDialogAction className="rounded-full bg-destructive" onClick={() => deleteMutation.mutate(s.idSabor)}>Eliminar</AlertDialogAction>
-                          </AlertDialogFooter>
-                        </AlertDialogContent>
-                      </AlertDialog>
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+      <DataTable
+        columnas={columnas}
+        datos={soloBajo ? bajoMinimo : sabores}
+        idFila={(s) => s.idSabor}
+        cargando={isLoading}
+        textoBusqueda={(s) => s.nombre}
+        placeholderBusqueda="Buscar sabor…"
+        ordenInicial={{ columna: "nombre", asc: true }}
+        porPagina={50}
+        barra={
+          <Button variant={soloBajo ? "default" : "outline"} aria-pressed={soloBajo} onClick={() => setSoloBajo((v) => !v)}>
+            <AlertTriangle />
+            Bajo mínimo
+            <span className="rounded bg-card/30 px-1.5 text-xs tabular-nums">{bajoMinimo.length}</span>
+          </Button>
+        }
+        vacio={<EmptyState icon={Droplets} title={soloBajo ? "Ningún sabor bajo el mínimo" : "Sin sabores"} description={soloBajo ? "Todo el stock está por encima del mínimo." : "Agregá tu primer sabor."} />}
+      />
 
       <SaborFormDialog
         key={`form-${aperturas}`}

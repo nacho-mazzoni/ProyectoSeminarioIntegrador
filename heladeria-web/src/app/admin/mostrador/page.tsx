@@ -2,29 +2,28 @@
 
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Printer, Search, Store, X } from "lucide-react";
+import { AlertCircle, CheckCircle2, History, IceCreamCone, Printer, Search, Store, Wallet, X } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
-import { buildCartItem, formatPrice } from "@/lib/cart-utils";
+import { formatPrice } from "@/lib/cart-utils";
 import {
   agruparPorCategoria,
+  buildItemMostrador,
   metodoPagoLabel,
-  necesitaElegirSabores,
+  necesitaElegirBochas,
   toVentaRequest,
   totalTicket,
   unidadesEnTicket,
 } from "@/lib/mostrador-utils";
-import type {
-  AdicionalResponse,
-  CartItem,
-  MetodoPagoMostrador,
-  PedidoResponse,
-  ProductoResponse,
-  SaborResponse,
-} from "@/lib/types";
+import type { AdicionalResponse, CartItem, MetodoPagoMostrador, PedidoResponse, ProductoResponse } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { AperturaCaja } from "@/components/caja/AperturaCaja";
 import { ProductPad } from "@/components/mostrador/ProductPad";
-import { SaboresDialog } from "@/components/mostrador/SaboresDialog";
+import { BochasDialog } from "@/components/mostrador/BochasDialog";
+import { GustosSheet } from "@/components/mostrador/GustosSheet";
+import { UltimasVentasSheet } from "@/components/mostrador/UltimasVentasSheet";
 import { TicketPanel } from "@/components/mostrador/TicketPanel";
 import { CobroDialog } from "@/components/mostrador/CobroDialog";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
@@ -32,16 +31,12 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const TICKET_KEY = "rumba-habana-mostrador";
+const AUTOIMPRIMIR_KEY = "rumba-habana-autoimprimir";
+const MEDIA_HORA = 30 * 60 * 1000;
+const MAX_DESHACER = 30;
 
 /** Keyboard shortcuts of the main screen are ignored while a dialog or a text field has them. */
 function atajoBloqueado(e: KeyboardEvent): boolean {
@@ -50,26 +45,69 @@ function atajoBloqueado(e: KeyboardEvent): boolean {
   return !!target?.closest("input, textarea, select, [contenteditable='true']");
 }
 
+/**
+ * Register (POS). Layout: category tabs + product tiles on the left, the ticket with a huge total on the
+ * right, no page scroll. Keys: "/" search, F1-F8 categories, 1-9 quantity of the last line, +/- adjust,
+ * Backspace removes it, Ctrl+Z undoes, Enter charges, Esc cancels. Flavours are NOT chosen here: the
+ * customer picks them after paying and the cashier loads them from "Gustos".
+ */
 export default function MostradorPage() {
   const { isReady, isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
 
-  const [items, setItems] = useState<CartItem[]>([]);
-  const [productoSabores, setProductoSabores] = useState<ProductoResponse | null>(null);
+  const [items, setItemsState] = useState<CartItem[]>([]);
+  const itemsRef = useRef<CartItem[]>([]);
+  const historial = useRef<CartItem[][]>([]);
+  const [puedeDeshacer, setPuedeDeshacer] = useState(false);
+
+  const [productoConfig, setProductoConfig] = useState<ProductoResponse | null>(null);
   const [cobroOpen, setCobroOpen] = useState(false);
-  const [ultimaVenta, setUltimaVenta] = useState<PedidoResponse | null>(null);
-  const [mostrarExito, setMostrarExito] = useState(false);
+  const [gustosOpen, setGustosOpen] = useState(false);
+  const [ventasOpen, setVentasOpen] = useState(false);
+  const [mostrarExito, setMostrarExito] = useState<PedidoResponse | null>(null);
+  const [autoImprimir, setAutoImprimir] = useState(false);
+  const autoImprimirRef = useRef(false);
   const [busqueda, setBusqueda] = useState("");
+  const [categoria, setCategoria] = useState<number | "todas">("todas");
   const buscadorRef = useRef<HTMLInputElement>(null);
   const busquedaDiferida = useDeferredValue(busqueda);
   const enviando = useRef(false);
 
-  // Keep the ticket across a page reload (per browser tab).
+  /** Every change of the ticket goes through here so it can be undone. */
+  const actualizar = useCallback((fn: (prev: CartItem[]) => CartItem[], conHistorial = true) => {
+    const prev = itemsRef.current;
+    const next = fn(prev);
+    if (next === prev) return;
+    if (conHistorial) {
+      historial.current.push(prev);
+      if (historial.current.length > MAX_DESHACER) historial.current.shift();
+    }
+    itemsRef.current = next;
+    setItemsState(next);
+    setPuedeDeshacer(historial.current.length > 0);
+  }, []);
+
+  const deshacer = useCallback(() => {
+    const anterior = historial.current.pop();
+    if (!anterior) return;
+    itemsRef.current = anterior;
+    setItemsState(anterior);
+    setPuedeDeshacer(historial.current.length > 0);
+  }, []);
+
+  // Keep the ticket across a page reload (per browser tab) and the print preference.
   useEffect(() => {
     try {
       const guardado = sessionStorage.getItem(TICKET_KEY);
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      if (guardado) setItems(JSON.parse(guardado));
+      if (guardado) {
+        const recuperado = JSON.parse(guardado) as CartItem[];
+        itemsRef.current = recuperado;
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setItemsState(recuperado);
+      }
+      const auto = localStorage.getItem(AUTOIMPRIMIR_KEY) === "1";
+      autoImprimirRef.current = auto;
+      setAutoImprimir(auto);
     } catch { /* ignore */ }
   }, []);
   useEffect(() => {
@@ -82,14 +120,35 @@ export default function MostradorPage() {
   // Stock changes with every sale (also online ones): keep it fresh on the counter.
   const frescos = { staleTime: 30_000, refetchOnWindowFocus: true } as const;
   const productosQuery = useQuery({ queryKey: ["mostrador-productos"], queryFn: () => api.productos.listar(), enabled, ...frescos });
-  const saboresQuery = useQuery({ queryKey: ["sabores"], queryFn: api.sabores.listar, enabled, ...frescos });
   const adicionalesQuery = useQuery({ queryKey: ["adicionales"], queryFn: api.adicionales.listar, enabled });
+  // Selling needs an open cash shift; the chip shows how much cash should be in the drawer.
+  const turnoQuery = useQuery({ queryKey: ["turno-actual"], queryFn: api.caja.turnoActual, enabled, refetchInterval: 60_000, staleTime: 10_000 });
+  const turno = turnoQuery.data ?? null;
+  // Flavours of counter sales are loaded after the sale: keep the pending count fresh.
+  const gustosQuery = useQuery({
+    queryKey: ["gustos-pendientes"],
+    queryFn: api.mostrador.gustosPendientes,
+    enabled,
+    refetchInterval: 30_000,
+    staleTime: 10_000,
+  });
+  const gustosPendientes = gustosQuery.data ?? [];
+  // Clock in state (updated every minute) so the render stays pure.
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
+  const gustosViejos = gustosPendientes.filter((g) => ahora - new Date(g.fecha).getTime() > MEDIA_HORA).length;
 
+  const todosLosGrupos = useMemo(() => agruparPorCategoria(productosQuery.data ?? []), [productosQuery.data]);
   const grupos = useMemo(() => {
     const termino = busquedaDiferida.trim().toLowerCase();
-    const productos = (productosQuery.data ?? []).filter((p) => !termino || p.nombre.toLowerCase().includes(termino));
-    return agruparPorCategoria(productos);
-  }, [productosQuery.data, busquedaDiferida]);
+    if (termino) {
+      return agruparPorCategoria((productosQuery.data ?? []).filter((p) => p.nombre.toLowerCase().includes(termino)));
+    }
+    return categoria === "todas" ? todosLosGrupos : todosLosGrupos.filter((g) => g.categoria.idCategoria === categoria);
+  }, [productosQuery.data, busquedaDiferida, categoria, todosLosGrupos]);
   const total = totalTicket(items);
 
   const disponible = useCallback(
@@ -101,62 +160,79 @@ export default function MostradorPage() {
   );
   const enTicket = useCallback((idProducto: number) => unidadesEnTicket(items, idProducto), [items]);
 
-  const agregar = (product: ProductoResponse, cantidad: number, sabores: SaborResponse[], adicionales: AdicionalResponse[]) => {
-    if (cantidad > disponible(product.idProducto)) {
-      toast.error(`No hay stock suficiente de ${product.nombre}`);
-      return;
-    }
-    const nuevo = buildCartItem(product, cantidad, sabores, adicionales);
-    setItems((prev) =>
-      prev.some((i) => i.id === nuevo.id)
-        ? prev.map((i) => (i.id === nuevo.id ? { ...i, quantity: i.quantity + cantidad } : i))
-        : [...prev, nuevo],
-    );
-  };
+  const agregar = useCallback(
+    (product: ProductoResponse, cantidad: number, bochas: number | undefined, adicionales: AdicionalResponse[]) => {
+      const usado = unidadesEnTicket(itemsRef.current, product.idProducto);
+      if (cantidad > product.stockEnvases - usado) {
+        toast.error(`No hay stock suficiente de ${product.nombre}`);
+        return;
+      }
+      const nuevo = buildItemMostrador(product, cantidad, bochas, adicionales);
+      // The line goes to the end: it becomes the one the number keys edit.
+      actualizar((prev) => {
+        const existente = prev.find((i) => i.id === nuevo.id);
+        return existente
+          ? [...prev.filter((i) => i.id !== nuevo.id), { ...existente, quantity: existente.quantity + cantidad }]
+          : [...prev, nuevo];
+      });
+    },
+    [actualizar],
+  );
 
-  const seleccionarProducto = (product: ProductoResponse) => {
-    if (necesitaElegirSabores(product)) setProductoSabores(product);
-    else agregar(product, 1, [], []);
-  };
+  const cambiarCantidad = useCallback(
+    (id: string, cantidad: number) => {
+      const item = itemsRef.current.find((i) => i.id === id);
+      if (!item) return;
+      if (cantidad <= 0) {
+        actualizar((prev) => prev.filter((i) => i.id !== id));
+        return;
+      }
+      const restante = item.product.stockEnvases - unidadesEnTicket(itemsRef.current, item.product.idProducto);
+      if (cantidad > item.quantity && cantidad - item.quantity > restante) {
+        toast.error(`No hay stock suficiente de ${item.product.nombre}`);
+        return;
+      }
+      actualizar((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: cantidad } : i)));
+    },
+    [actualizar],
+  );
 
-  const cambiarCantidad = (id: string, cantidad: number) => {
-    const item = items.find((i) => i.id === id);
-    if (!item) return;
-    if (cantidad <= 0) {
-      setItems((prev) => prev.filter((i) => i.id !== id));
-      return;
-    }
-    if (cantidad > item.quantity && disponible(item.product.idProducto) <= 0) {
-      toast.error(`No hay stock suficiente de ${item.product.nombre}`);
-      return;
-    }
-    setItems((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: cantidad } : i)));
-  };
+  const quitar = useCallback((id: string) => actualizar((prev) => prev.filter((i) => i.id !== id)), [actualizar]);
 
   const cancelarVenta = useCallback(() => {
-    if (items.length === 0) return;
-    const anterior = items;
-    setItems([]);
-    toast("Venta cancelada", { action: { label: "Deshacer", onClick: () => setItems(anterior) } });
-  }, [items]);
+    if (itemsRef.current.length === 0) return;
+    actualizar(() => []);
+    toast("Venta cancelada", { action: { label: "Deshacer", onClick: deshacer } });
+  }, [actualizar, deshacer]);
+
+  const agregarRapido = (product: ProductoResponse, bochas?: number) => agregar(product, 1, bochas, []);
 
   const venta = useMutation({
     mutationFn: ({ metodo, recibido }: { metodo: MetodoPagoMostrador; recibido?: number }) =>
-      api.mostrador.registrarVenta(toVentaRequest(items, metodo, recibido)),
+      api.mostrador.registrarVenta(toVentaRequest(itemsRef.current, metodo, recibido)),
     onSuccess: (res) => {
-      setItems([]);
+      historial.current = [];
+      itemsRef.current = [];
+      setItemsState([]);
+      setPuedeDeshacer(false);
       setCobroOpen(false);
-      setUltimaVenta(res);
-      setMostrarExito(true);
+      if (autoImprimirRef.current) imprimir(res);
       queryClient.invalidateQueries({ queryKey: ["mostrador-productos"] });
-      queryClient.invalidateQueries({ queryKey: ["sabores"] });
+      queryClient.invalidateQueries({ queryKey: ["gustos-pendientes"] });
       queryClient.invalidateQueries({ queryKey: ["caja-resumen"] });
+      queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
       queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+      if (res.metodoPago === "efectivo" && res.vuelto != null && res.vuelto > 0) {
+        setMostrarExito(res);
+      } else {
+        toast.success(`Venta registrada · ${formatPrice(res.total)} · ${metodoPagoLabel(res.metodoPago)}`);
+      }
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "No se pudo registrar la venta");
       // Stock may have changed under us: refresh what is shown.
       queryClient.invalidateQueries({ queryKey: ["mostrador-productos"] });
+      queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
     },
     onSettled: () => {
       enviando.current = false;
@@ -169,161 +245,264 @@ export default function MostradorPage() {
     venta.mutate({ metodo, recibido });
   };
 
-  // Main screen shortcuts: Enter charges, Esc cancels the sale.
+  // Printing: the receipt is mounted first (hidden on screen) and printed once it is in the DOM.
+  const [pedidoImprimir, setPedidoImprimir] = useState<{ venta: PedidoResponse; n: number } | null>(null);
+  useEffect(() => {
+    if (!pedidoImprimir) return;
+    const id = setTimeout(() => window.print(), 150);
+    return () => clearTimeout(id);
+  }, [pedidoImprimir]);
+  const imprimir = useCallback((v: PedidoResponse) => setPedidoImprimir((prev) => ({ venta: v, n: (prev?.n ?? 0) + 1 })), []);
+
+  const alternarAutoImprimir = () =>
+    setAutoImprimir((prev) => {
+      try { localStorage.setItem(AUTOIMPRIMIR_KEY, prev ? "0" : "1"); } catch { /* ignore */ }
+      autoImprimirRef.current = !prev;
+      return !prev;
+    });
+
+  // Main screen shortcuts.
+  const pestanias = useMemo<(number | "todas")[]>(
+    () => ["todas", ...todosLosGrupos.map((g) => g.categoria.idCategoria)],
+    [todosLosGrupos],
+  );
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        if (atajoBloqueado(e)) return;
+        e.preventDefault();
+        deshacer();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (/^F[1-8]$/.test(e.key) && !document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+        const destino = pestanias[Number(e.key.slice(1)) - 1];
+        if (destino !== undefined) {
+          e.preventDefault();
+          setCategoria(destino);
+          setBusqueda("");
+        }
+        return;
+      }
       if (atajoBloqueado(e)) return;
+      const ultimo = itemsRef.current[itemsRef.current.length - 1];
       if (e.key === "/") {
         e.preventDefault();
         buscadorRef.current?.focus();
       } else if (e.key === "Enter") {
         e.preventDefault();
-        if (items.length > 0) setCobroOpen(true);
-      } else if (e.key === "Escape" && items.length > 0) {
+        if (itemsRef.current.length > 0) setCobroOpen(true);
+      } else if (e.key === "Escape" && itemsRef.current.length > 0) {
         e.preventDefault();
         cancelarVenta();
+      } else if (ultimo && /^[1-9]$/.test(e.key)) {
+        e.preventDefault();
+        cambiarCantidad(ultimo.id, Number(e.key));
+      } else if (ultimo && (e.key === "+" || e.key === "=")) {
+        e.preventDefault();
+        cambiarCantidad(ultimo.id, ultimo.quantity + 1);
+      } else if (ultimo && (e.key === "-" || e.key === "_")) {
+        e.preventDefault();
+        cambiarCantidad(ultimo.id, ultimo.quantity - 1);
+      } else if (ultimo && (e.key === "Backspace" || e.key === "Delete")) {
+        e.preventDefault();
+        quitar(ultimo.id);
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [items, cancelarVenta]);
+  }, [pestanias, deshacer, cancelarVenta, cambiarCantidad, quitar]);
 
-  const cargando = productosQuery.isLoading || saboresQuery.isLoading;
+  // Closed cash register: nothing can be sold until a shift is opened (the server enforces it too).
+  if (turnoQuery.isSuccess && !turno) return <AperturaCaja />;
+
+  const cargando = productosQuery.isLoading;
+  const buscando = busqueda.trim() !== "";
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-title">Venta en mostrador</h2>
-            <p className="text-sm text-muted-foreground">
-              Tocá los productos para armar el ticket. <kbd className="rounded bg-secondary px-1.5 text-xs">/</kbd> busca,{" "}
-              <kbd className="rounded bg-secondary px-1.5 text-xs">Enter</kbd> cobra,{" "}
-              <kbd className="rounded bg-secondary px-1.5 text-xs">Esc</kbd> cancela.
-            </p>
-          </div>
-          {ultimaVenta && (
-            <Button type="button" variant="outline" className="rounded-full" onClick={() => window.print()}>
-              <Printer />
-              Reimprimir último ticket
-            </Button>
-          )}
-        </div>
-
-        <div className="relative max-w-md">
-          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={buscadorRef}
-            value={busqueda}
-            onChange={(e) => setBusqueda(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                setBusqueda("");
-                e.currentTarget.blur();
-              } else if (e.key === "Enter") {
-                // Quickest flow: "/" → type → Enter adds the first match.
-                const primero = grupos[0]?.productos[0];
-                if (primero && disponible(primero.idProducto) > 0) {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  seleccionarProducto(primero);
+    <div className="grid gap-3 lg:h-[calc(100dvh-5.5rem)] lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
+      <section className="flex min-h-0 flex-col gap-3" aria-label="Productos">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative min-w-52 max-w-sm flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={buscadorRef}
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
                   setBusqueda("");
+                  e.currentTarget.blur();
+                } else if (e.key === "Enter") {
+                  // Quickest flow: "/" → type → Enter adds the first match.
+                  const primero = grupos[0]?.productos[0];
+                  if (primero && disponible(primero.idProducto) > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (necesitaElegirBochas(primero)) setProductoConfig(primero);
+                    else agregar(primero, 1, undefined, []);
+                    setBusqueda("");
+                  }
                 }
-              }
-            }}
-            placeholder="Buscar producto…  ( / )"
-            aria-label="Buscar producto"
-            className="h-11 rounded-full pl-11 pr-10"
-          />
-          {busqueda && (
-            <button
-              type="button"
-              onClick={() => { setBusqueda(""); buscadorRef.current?.focus(); }}
-              aria-label="Limpiar búsqueda"
-              className="absolute right-3 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
-            >
-              <X className="size-4" />
-            </button>
-          )}
+              }}
+              placeholder="Buscar producto…  ( / )"
+              aria-label="Buscar producto"
+              className="h-10 pl-9 pr-9"
+            />
+            {busqueda && (
+              <button
+                type="button"
+                onClick={() => { setBusqueda(""); buscadorRef.current?.focus(); }}
+                aria-label="Limpiar búsqueda"
+                className="absolute right-2 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded text-muted-foreground hover:bg-secondary"
+              >
+                <X className="size-4" />
+              </button>
+            )}
+          </div>
+
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {turno && (
+              <Button asChild variant="outline" title="Ir a la caja: retiros y cierre">
+                <Link href="/admin/caja">
+                  <Wallet />
+                  <span className="max-xl:sr-only">En caja</span>
+                  <span className="font-semibold tabular-nums">{formatPrice(turno.efectivoEsperado)}</span>
+                </Link>
+              </Button>
+            )}
+            <Button type="button" variant="outline" onClick={() => setGustosOpen(true)}>
+              <IceCreamCone />
+              Gustos
+              {gustosPendientes.length > 0 && (
+                <span className="ml-0.5 grid min-w-5 place-items-center rounded bg-primary px-1.5 text-xs font-semibold text-primary-foreground tabular-nums">
+                  {gustosPendientes.length}
+                </span>
+              )}
+            </Button>
+            <Button type="button" variant="outline" onClick={() => setVentasOpen(true)}>
+              <History />
+              <span className="max-md:sr-only">Últimas ventas</span>
+            </Button>
+            <Button type="button" variant="outline" aria-pressed={autoImprimir} onClick={alternarAutoImprimir} title="Imprimir el ticket automáticamente al cobrar">
+              <Printer />
+              <span className="max-md:sr-only">Auto-imprimir</span>
+              <span className={cn("rounded px-1.5 text-xs font-semibold", autoImprimir ? "bg-pistacho text-chocolate" : "bg-secondary text-muted-foreground")}>
+                {autoImprimir ? "Sí" : "No"}
+              </span>
+            </Button>
+          </div>
         </div>
 
-        {cargando ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => (
-              <Skeleton key={i} className="h-28 rounded-2xl" />
-            ))}
-          </div>
-        ) : productosQuery.error ? (
-          <EmptyState icon={AlertCircle} title="No se pudieron cargar los productos" description={productosQuery.error.message} />
-        ) : grupos.length === 0 ? (
-          <EmptyState icon={Store} title={busqueda ? "Sin resultados" : "No hay productos disponibles"} description={busqueda ? "Probá con otro nombre." : "Revisá el stock y la disponibilidad de los productos."} />
-        ) : (
-          <ProductPad grupos={grupos} enTicket={enTicket} onSelect={seleccionarProducto} />
+        {!buscando && todosLosGrupos.length > 1 && (
+          <nav aria-label="Categorías" className="flex flex-wrap gap-1.5">
+            {pestanias.map((p, i) => {
+              const activa = categoria === p;
+              const nombre = p === "todas" ? "Todo" : todosLosGrupos.find((g) => g.categoria.idCategoria === p)?.categoria.nombre;
+              return (
+                <button
+                  key={String(p)}
+                  type="button"
+                  aria-pressed={activa}
+                  onClick={() => setCategoria(p)}
+                  className={cn(
+                    "flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activa ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary",
+                  )}
+                >
+                  {nombre}
+                  {i < 8 && <kbd className={cn("rounded px-1 text-[0.65rem] max-lg:hidden", activa ? "bg-primary-foreground/15" : "bg-secondary")}>F{i + 1}</kbd>}
+                </button>
+              );
+            })}
+          </nav>
         )}
-      </div>
 
-      <div className="lg:sticky lg:top-6 lg:h-[calc(100dvh-8.5rem)]">
-        <TicketPanel
-          items={items}
-          total={total}
-          disponible={disponible}
-          onCantidad={cambiarCantidad}
-          onQuitar={(id) => setItems((prev) => prev.filter((i) => i.id !== id))}
-          onCancelar={cancelarVenta}
-          onCobrar={() => setCobroOpen(true)}
-        />
-      </div>
+        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+          {cargando ? (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
+              {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
+            </div>
+          ) : productosQuery.error ? (
+            <EmptyState icon={AlertCircle} title="No se pudieron cargar los productos" description={productosQuery.error.message} />
+          ) : grupos.length === 0 ? (
+            <EmptyState icon={Store} title={busqueda ? "Sin resultados" : "No hay productos disponibles"} description={busqueda ? "Probá con otro nombre." : "Revisá el stock y la disponibilidad de los productos."} />
+          ) : (
+            <ProductPad
+              grupos={grupos}
+              enTicket={enTicket}
+              onAgregar={agregarRapido}
+              onConfigurar={setProductoConfig}
+              conTitulos={buscando || categoria === "todas"}
+            />
+          )}
+        </div>
+      </section>
 
-      <SaboresDialog
-        product={productoSabores}
-        sabores={saboresQuery.data ?? []}
+      <TicketPanel
+        className="min-h-96 lg:min-h-0"
+        items={items}
+        total={total}
+        disponible={disponible}
+        onCantidad={cambiarCantidad}
+        onQuitar={quitar}
+        onCancelar={cancelarVenta}
+        onCobrar={() => setCobroOpen(true)}
+        onDeshacer={deshacer}
+        puedeDeshacer={puedeDeshacer}
+      />
+
+      <BochasDialog
+        product={productoConfig}
         adicionales={adicionalesQuery.data ?? []}
-        maxCantidad={productoSabores ? disponible(productoSabores.idProducto) : 0}
-        onClose={() => setProductoSabores(null)}
-        onConfirm={(product, cantidad, sabores, adicionales) => {
-          agregar(product, cantidad, sabores, adicionales);
-          setProductoSabores(null);
+        maxCantidad={productoConfig ? disponible(productoConfig.idProducto) : 0}
+        onClose={() => setProductoConfig(null)}
+        onConfirm={(product, cantidad, bochas, adicionales) => {
+          agregar(product, cantidad, bochas, adicionales);
+          setProductoConfig(null);
         }}
       />
+
+      <GustosSheet open={gustosOpen} onOpenChange={setGustosOpen} pendientes={gustosPendientes} />
+      <UltimasVentasSheet open={ventasOpen} onOpenChange={setVentasOpen} onReimprimir={imprimir} />
 
       <CobroDialog
         open={cobroOpen}
         total={total}
         procesando={venta.isPending}
+        gustosViejos={gustosViejos}
         onClose={() => setCobroOpen(false)}
         onConfirm={confirmarCobro}
       />
 
-      <Dialog open={mostrarExito} onOpenChange={setMostrarExito}>
-        {ultimaVenta && (
+      <Dialog open={!!mostrarExito} onOpenChange={(abierto) => !abierto && setMostrarExito(null)}>
+        {mostrarExito && (
           <DialogContent
-            className="max-w-md rounded-3xl bg-card text-center"
+            className="max-w-md rounded-xl bg-card text-center"
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                setMostrarExito(false);
+                setMostrarExito(null);
               }
             }}
           >
             <DialogHeader className="items-center text-center sm:text-center">
-              <CheckCircle2 className="size-12 text-success" aria-hidden="true" />
-              <DialogTitle className="font-display text-2xl">Venta registrada</DialogTitle>
+              <CheckCircle2 className="size-10 text-success" aria-hidden="true" />
+              <DialogTitle>Venta registrada</DialogTitle>
               <DialogDescription>
-                {formatPrice(ultimaVenta.total)} · {metodoPagoLabel(ultimaVenta.metodoPago)}
+                {formatPrice(mostrarExito.total)} · {metodoPagoLabel(mostrarExito.metodoPago)}
               </DialogDescription>
             </DialogHeader>
-            {ultimaVenta.metodoPago === "efectivo" && ultimaVenta.vuelto != null && (
-              <div className="rounded-2xl bg-secondary/50 px-4 py-4">
-                <p className="text-sm font-semibold text-muted-foreground">Vuelto</p>
-                <p className="font-display text-4xl font-semibold">{formatPrice(ultimaVenta.vuelto)}</p>
-              </div>
-            )}
+            <div className="rounded-lg bg-secondary/60 px-4 py-4">
+              <p className="text-sm font-semibold text-muted-foreground">Vuelto</p>
+              <p className="text-6xl font-semibold tabular-nums">{formatPrice(mostrarExito.vuelto ?? 0)}</p>
+            </div>
             <DialogFooter className="gap-2 sm:justify-center">
-              <Button type="button" variant="outline" className="rounded-full" onClick={() => window.print()}>
+              <Button type="button" variant="outline" onClick={() => imprimir(mostrarExito)}>
                 <Printer />
                 Imprimir ticket
               </Button>
-              <Button type="button" className="rounded-full" onClick={() => setMostrarExito(false)}>
+              <Button type="button" onClick={() => setMostrarExito(null)}>
                 Nueva venta
                 <kbd className="ml-1 rounded bg-primary-foreground/15 px-1.5 text-xs">Enter</kbd>
               </Button>
@@ -332,7 +511,7 @@ export default function MostradorPage() {
         )}
       </Dialog>
 
-      {ultimaVenta && <TicketImprimible venta={ultimaVenta} />}
+      {pedidoImprimir && <TicketImprimible venta={pedidoImprimir.venta} />}
     </div>
   );
 }

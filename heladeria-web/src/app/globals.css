@@ -43,12 +43,24 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
-  --font-sans: var(--font-montserrat), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-playfair-display), ui-serif, Georgia, serif;
+  /* Paleta del Manual de Marca (v1.0). Los semánticos de abajo (--primary, --background...) salen de acá. */
+  --color-chocolate: var(--chocolate);
+  --color-crema: var(--crema);
+  --color-crema-claro: var(--crema-claro);
+  --color-caramelo: var(--caramelo);
+  --color-dorado: var(--dorado);
+  --color-pistacho: var(--pistacho);
+  --color-terracota: var(--terracota);
 
-  --shadow-soft: 0 1px 2px #4a2e1f0a, 0 8px 24px -12px #4a2e1f1f;
-  --shadow-card: 0 1px 3px #4a2e1f0d, 0 12px 32px -16px #4a2e1f29;
-  --shadow-lift: 0 2px 6px #4a2e1f0f, 0 24px 48px -20px #4a2e1f38;
+  /* Interfaz y precios: DM Sans. Títulos: Playfair Display. Script (Yellowtail): solo logotipo y
+     palabras sueltas de énfasis a 14 pt o más, nunca párrafos. */
+  --font-sans: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-playfair-display), ui-serif, Georgia, serif;
+  --font-script: var(--font-yellowtail), cursive;
+
+  --shadow-soft: 0 1px 2px #5735220a, 0 8px 24px -12px #5735221f;
+  --shadow-card: 0 1px 3px #5735220d, 0 12px 32px -16px #57352229;
+  --shadow-lift: 0 2px 6px #5735220f, 0 24px 48px -20px #57352238;
 
   /* Motion: one easing curve and three durations for the whole app. */
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
@@ -78,45 +90,58 @@
 :root {
   --radius: 0.9rem;
 
-  --background: #F2E8D6;
-  --foreground: #4A2E1F;
+  /* Colores del manual */
+  --chocolate: #573522; /* línea, texto, logotipo, botones */
+  --crema: #EBDCC2; /* fondo principal, aire */
+  --caramelo: #BD8B5A; /* acentos, bandas, detalles */
+  --dorado: #D4B77E; /* ornamentos, premium */
+  --pistacho: #C8D48F; /* frescura: "nuevo" / "disponible" */
+  /* Derivados (no están en el manual): tinte claro de la crema para tarjetas y rojo apagado de error. */
+  --crema-claro: #F6EFE0;
+  --terracota: #9C4429; /* solo errores, cancelaciones y borrados (excepción funcional). Ajustado desde #A3492F para llegar a 4,5:1 (AA) como texto sobre la crema. */
 
-  --card: #FBF7F2;
-  --card-foreground: #4A2E1F;
+  --background: var(--crema);
+  --foreground: var(--chocolate);
 
-  --popover: #FBF7F2;
-  --popover-foreground: #4A2E1F;
+  --card: var(--crema-claro);
+  --card-foreground: var(--chocolate);
 
-  --primary: #4A2E1F;
-  --primary-foreground: #FBF7F2;
+  --popover: var(--crema-claro);
+  --popover-foreground: var(--chocolate);
 
-  --secondary: #D8C3A5;
-  --secondary-foreground: #4A2E1F;
+  --primary: var(--chocolate);
+  --primary-foreground: var(--crema-claro);
 
-  --muted: #D8C3A5;
-  --muted-foreground: #6F5443;
+  /* Superficies secundarias: crema algo más oscura (no se usa el caramelo/dorado para párrafos). */
+  --secondary: #E0CDA9;
+  --secondary-foreground: var(--chocolate);
 
-  --accent: #D8C3A5;
-  --accent-foreground: #4A2E1F;
+  --muted: #E0CDA9;
+  --muted-foreground: #6B4A38; /* chocolate al 85 %: 5,6:1 sobre crema */
 
-  --destructive: #8B3A2A;
-  --destructive-foreground: #FBF7F2;
+  --accent: #E0CDA9;
+  --accent-foreground: var(--chocolate);
 
-  --success: #7A9E6D;
-  --success-foreground: #FBF7F2;
+  --destructive: var(--terracota);
+  --destructive-foreground: var(--crema-claro);
 
-  --border: #C9B295;
-  --input: #C9B295;
-  --ring: #4A2E1F;
+  /* Éxito / disponible. El pistacho puro (--pistacho) va de fondo de insignias; como texto o ícono se
+     usa su versión oscura para llegar al contraste AA sobre crema. */
+  --success: #556124;
+  --success-foreground: var(--crema-claro);
 
-  --sidebar: #FBF7F2;
-  --sidebar-foreground: #4A2E1F;
-  --sidebar-primary: #4A2E1F;
-  --sidebar-primary-foreground: #FBF7F2;
-  --sidebar-accent: #D8C3A5;
-  --sidebar-accent-foreground: #4A2E1F;
-  --sidebar-border: #C9B295;
-  --sidebar-ring: #4A2E1F;
+  --border: #CDB892;
+  --input: #CDB892;
+  --ring: var(--chocolate);
+
+  --sidebar: var(--crema-claro);
+  --sidebar-foreground: var(--chocolate);
+  --sidebar-primary: var(--chocolate);
+  --sidebar-primary-foreground: var(--crema-claro);
+  --sidebar-accent: #E0CDA9;
+  --sidebar-accent-foreground: var(--chocolate);
+  --sidebar-border: #CDB892;
+  --sidebar-ring: var(--chocolate);
 }
 
 @layer base {
@@ -139,8 +164,28 @@
   }
 
   ::selection {
-    background-color: #4A2E1F2e;
+    background-color: #5735222e;
   }
+}
+
+/* ------------------------------------------------------------------
+   Superficie "backoffice" (panel de administración y mostrador).
+   Misma marca, otra densidad: DM Sans también en los títulos, radios chicos, números tabulares y sin
+   animaciones de entrada. Se activa con data-surface="backoffice" en <body> (así también aplica a
+   diálogos y paneles, que se montan fuera del layout).
+   ------------------------------------------------------------------ */
+[data-surface="backoffice"] {
+  --radius: 0.5rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-surface="backoffice"] :is(h1, h2, h3, h4, .font-display, .text-display, .text-headline, .text-title) {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+}
+
+[data-surface="backoffice"] :is(.animate-fade-up, .animate-fade-in) {
+  animation: none;
 }
 
 @utility container-page {
@@ -158,7 +203,7 @@
 
 /* ------------------------------------------------------------------
    Sistema de diseño Rumba Habana
-   Tipografía: Playfair Display (títulos) + Montserrat (texto).
+   Tipografía: Playfair Display (títulos) + DM Sans (texto) + Yellowtail (solo logotipo y énfasis).
    Escala: display > headline > title > body. Ritmo vertical: .section.
    ------------------------------------------------------------------ */
 @utility text-display {
@@ -184,6 +229,11 @@
   font-size: clamp(1.25rem, 2vw, 1.5rem);
   line-height: 1.2;
   font-weight: 600;
+}
+
+/* Trama "Toldo" del manual: rayas caramelo/crema, solo como recurso de sección (cortes o bandas finas). */
+@utility toldo {
+  background-image: repeating-linear-gradient(90deg, var(--caramelo) 0 1.25rem, var(--crema) 1.25rem 2.5rem);
 }
 
 @utility eyebrow {

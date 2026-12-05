@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { IceCream } from "lucide-react";
+import { Logo } from "@/components/brand/Logo";
+import { Rumbin } from "@/components/brand/Rumbin";
 import type { ReactNode } from "react";
 import { PageContainer } from "@/components/shared/PageContainer";
 
@@ -19,13 +20,10 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
         <div className="mb-8 flex flex-col items-center text-center">
           <Link
             href="/"
-            className="mb-6 flex items-center gap-2"
-            aria-label="Rumba Habana home"
+            className="mb-6 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Rumba Habana, ir al inicio"
           >
-            <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-              <IceCream className="size-5" />
-            </span>
-            <span className="font-display text-2xl font-semibold">Rumba Habana</span>
+            <Logo variante="vertical" tamano="md" alt="" priority />
           </Link>
           <h1 className="text-2xl font-semibold sm:text-3xl">{title}</h1>
           <p className="mt-2 text-muted-foreground">{subtitle}</p>
@@ -36,6 +34,7 @@ export function AuthShell({ title, subtitle, children, footer }: AuthShellProps)
         </div>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">{footer}</p>
+        <div className="mt-6 flex justify-center"><Rumbin pose="caminando" alto={96} className="h-24 w-auto" /></div>
       </div>
     </PageContainer>
   );

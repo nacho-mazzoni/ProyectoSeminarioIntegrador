@@ -9,17 +9,14 @@ import { Loader2, Plus, Pencil, Trash2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/services/api";
-import { formatPrice } from "@/lib/cart-utils";
-import type { AdicionalResponse } from "@/lib/types";
+import type { AdicionalRequest, AdicionalResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { DataTable, type Columna } from "@/components/admin/DataTable";
+import { EditableMonto } from "@/components/admin/EditableMonto";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -92,7 +89,7 @@ function AdicionalFormDialog({
             <Label htmlFor="adic-disponible">Disponible</Label>
           </div>
           <DialogFooter>
-            <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
+            <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
               {adicional ? "Guardar cambios" : "Crear adicional"}
             </Button>
@@ -124,70 +121,71 @@ export default function AdminAdicionalesPage() {
   const openCreate = () => { setEditing(undefined); setDialogOpen(true); };
   const openEdit = (a: AdicionalResponse) => { setEditing(a); setDialogOpen(true); };
 
+  const guardar = useMutation({
+    mutationFn: ({ a, cambios }: { a: AdicionalResponse; cambios: Partial<AdicionalRequest> }) =>
+      api.admin.adicionales.actualizar(a.idAdicional, { nombre: a.nombre, precioExtra: a.precioExtra, disponible: a.disponible, ...cambios }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-adicionales"] }); qc.invalidateQueries({ queryKey: ["adicionales"] }); },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo guardar"),
+  });
+
+  const columnas: Columna<AdicionalResponse>[] = [
+    { id: "nombre", header: "Adicional", cell: (a) => <span className="font-medium">{a.nombre}</span>, orden: (a) => a.nombre.toLowerCase() },
+    {
+      id: "precio", header: "Precio extra", align: "right", orden: (a) => a.precioExtra,
+      cell: (a) => <EditableMonto valor={a.precioExtra} etiqueta={`precio de ${a.nombre}`} onGuardar={(nuevo) => guardar.mutateAsync({ a, cambios: { precioExtra: nuevo } }).then(() => toast.success("Precio actualizado"))} />,
+    },
+    {
+      id: "disponible", header: "Disponible", orden: (a) => Number(a.disponible),
+      cell: (a) => <Switch checked={a.disponible} aria-label={`${a.disponible ? "Pausar" : "Activar"} ${a.nombre}`} onCheckedChange={(v) => guardar.mutate({ a, cambios: { disponible: v } })} />,
+    },
+    {
+      id: "acciones", header: <span className="sr-only">Acciones</span>, align: "right",
+      cell: (a) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" aria-label={`Editar ${a.nombre}`} onClick={() => openEdit(a)}><Pencil className="size-4" /></Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" className="text-destructive" aria-label={`Eliminar ${a.nombre}`}><Trash2 className="size-4" /></Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Eliminar adicional</AlertDialogTitle>
+                <AlertDialogDescription>¿Eliminar &ldquo;{a.nombre}&rdquo;? Esta acción no se puede deshacer.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => deleteMutation.mutate(a.idAdicional)}>Eliminar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-title">Adicionales</h2>
           <p className="text-sm text-muted-foreground">Gestioná los adicionales para los productos.</p>
         </div>
-        <Button onClick={openCreate} className="rounded-full">
+        <Button onClick={openCreate}>
           <Plus className="size-4" /> Agregar adicional
         </Button>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card shadow-soft">
-        {isLoading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : adicionales.length === 0 ? (
-          <div className="py-12"><EmptyState icon={Sparkles} title="Sin adicionales" description="Agregá tu primer adicional." /></div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">ID</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead className="text-right">Precio extra</TableHead>
-                <TableHead>Disponible</TableHead>
-                <TableHead className="text-right w-28">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {adicionales.map((a) => (
-                <TableRow key={a.idAdicional}>
-                  <TableCell className="text-muted-foreground">{a.idAdicional}</TableCell>
-                  <TableCell className="font-medium">{a.nombre}</TableCell>
-                  <TableCell className="text-right">{formatPrice(a.precioExtra)}</TableCell>
-                  <TableCell>
-                    <span className={`inline-block size-2.5 rounded-full ${a.disponible ? "bg-success" : "bg-destructive"}`} />
-                    <span className="ml-1.5 text-sm">{a.disponible ? "Sí" : "No"}</span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => openEdit(a)}><Pencil className="size-4" /></Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full text-destructive"><Trash2 className="size-4" /></Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Eliminar adicional</AlertDialogTitle>
-                          <AlertDialogDescription>¿Eliminar &ldquo;{a.nombre}&rdquo;? Esta acción no se puede deshacer.</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel className="rounded-full">Cancelar</AlertDialogCancel>
-                          <AlertDialogAction className="rounded-full bg-destructive" onClick={() => deleteMutation.mutate(a.idAdicional)}>Eliminar</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+      <DataTable
+        columnas={columnas}
+        datos={adicionales}
+        idFila={(a) => a.idAdicional}
+        cargando={isLoading}
+        textoBusqueda={(a) => a.nombre}
+        placeholderBusqueda="Buscar adicional…"
+        ordenInicial={{ columna: "nombre", asc: true }}
+        porPagina={50}
+        vacio={<EmptyState icon={Sparkles} title="Sin adicionales" description="Agregá tu primer adicional." />}
+      />
 
       <AdicionalFormDialog open={dialogOpen} onOpenChange={setDialogOpen} adicional={editing} onSuccess={() => qc.invalidateQueries({ queryKey: ["admin-adicionales"] })} />
     </div>

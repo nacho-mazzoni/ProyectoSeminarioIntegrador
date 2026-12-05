@@ -17,7 +17,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
     return (
       <div className="p-6 space-y-4">
         <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-96 w-full rounded-3xl" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       </div>
     );
   }
@@ -29,7 +29,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
           <ShieldAlert className="mx-auto size-12 text-muted-foreground" />
           <h1 className="text-2xl font-semibold">Acceso denegado</h1>
           <p className="text-muted-foreground">Iniciá sesión para acceder al panel de administración.</p>
-          <Button asChild className="rounded-full">
+          <Button asChild className="">
             <Link href="/login">Iniciar sesión</Link>
           </Button>
         </div>
@@ -51,7 +51,7 @@ export function AdminGate({ children }: { children: ReactNode }) {
           <ShieldAlert className="mx-auto size-12 text-destructive" />
           <h1 className="text-2xl font-semibold">Sin permisos</h1>
            <p className="text-muted-foreground">No tenés permisos para acceder a esta sección.</p>
-          <Button asChild variant="outline" className="rounded-full">
+          <Button asChild variant="outline" className="">
             <Link href="/">Volver al inicio</Link>
           </Button>
         </div>

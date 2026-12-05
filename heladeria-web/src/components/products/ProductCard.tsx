@@ -31,7 +31,7 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
     e.preventDefault();
     e.stopPropagation();
     if (product.categoria.requiereSabores || product.maxSabores > 0 || product.maxBochas) {
-      toast.info("Seleccioná los sabores en la página del producto");
+      toast.info("Elegí tus sabores en la página del producto");
       return;
     }
     if (sinStock) { toast.error("Este producto no tiene stock disponible"); return; }
@@ -61,9 +61,13 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
             sinStock && "opacity-60 grayscale",
           )}
         />
-        {sinStock && (
-          <span className="absolute left-3 top-3 rounded-full bg-card/90 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground backdrop-blur">
+        {sinStock ? (
+          <span className="absolute left-3 top-3 rounded-full bg-card px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Agotado
+          </span>
+        ) : (
+          <span className="absolute left-3 top-3 rounded-full bg-pistacho px-3 py-1 text-xs font-semibold uppercase tracking-wider text-chocolate">
+            Disponible
           </span>
         )}
       </div>

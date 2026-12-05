@@ -54,7 +54,6 @@ export default function ProductDetailPage() {
 
   const maxSabores = product?.maxSabores ?? 0;
   const requiereSabores = product?.categoria.requiereSabores ?? false;
-  const maxBochas = product?.maxBochas ?? null;
 
   const unitPrice = useMemo(
     () => (product ? computeUnitPrice(product, adicionales, sabores.length) : 0),

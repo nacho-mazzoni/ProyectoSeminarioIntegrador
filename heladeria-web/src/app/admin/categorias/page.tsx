@@ -14,11 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { DataTable, type Columna } from "@/components/admin/DataTable";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -85,7 +83,7 @@ function CategoriaFormDialog({
             <Label htmlFor="cat-sabores">Requiere selección de sabores</Label>
           </div>
           <DialogFooter>
-            <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
+            <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
               {categoria ? "Guardar cambios" : "Crear categoría"}
             </Button>
@@ -117,68 +115,54 @@ export default function AdminCategoriasPage() {
   const openCreate = () => { setEditing(undefined); setDialogOpen(true); };
   const openEdit = (c: CategoriaResponse) => { setEditing(c); setDialogOpen(true); };
 
+  const columnas: Columna<CategoriaResponse>[] = [
+    { id: "nombre", header: "Categoría", cell: (c) => <span className="font-medium">{c.nombre}</span>, orden: (c) => c.nombre.toLowerCase() },
+    { id: "sabores", header: "Requiere gustos", cell: (c) => <StatusBadge tono={c.requiereSabores ? "curso" : "neutro"}>{c.requiereSabores ? "Sí" : "No"}</StatusBadge>, orden: (c) => Number(c.requiereSabores) },
+    {
+      id: "acciones", header: <span className="sr-only">Acciones</span>, align: "right",
+      cell: (c) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" aria-label={`Editar ${c.nombre}`} onClick={() => openEdit(c)}><Pencil className="size-4" /></Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" className="text-destructive" aria-label={`Eliminar ${c.nombre}`}><Trash2 className="size-4" /></Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Eliminar categoría</AlertDialogTitle>
+                <AlertDialogDescription>¿Eliminar &ldquo;{c.nombre}&rdquo;? Esta acción no se puede deshacer.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => deleteMutation.mutate(c.idCategoria)}>Eliminar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-title">Categorías</h2>
           <p className="text-sm text-muted-foreground">Gestioná las categorías de productos.</p>
         </div>
-        <Button onClick={openCreate} className="rounded-full">
+        <Button onClick={openCreate}>
           <Plus className="size-4" /> Agregar categoría
         </Button>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card shadow-soft">
-        {isLoading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : categorias.length === 0 ? (
-          <div className="py-12"><EmptyState icon={Tags} title="Sin categorías" description="Agregá tu primera categoría." /></div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">ID</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead>Requiere sabores</TableHead>
-                <TableHead className="text-right w-28">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {categorias.map((c) => (
-                <TableRow key={c.idCategoria}>
-                  <TableCell className="text-muted-foreground">{c.idCategoria}</TableCell>
-                  <TableCell className="font-medium">{c.nombre}</TableCell>
-                  <TableCell>
-                    <span className={`inline-block size-2.5 rounded-full ${c.requiereSabores ? "bg-success" : "bg-secondary"}`} />
-                    <span className="ml-1.5 text-sm">{c.requiereSabores ? "Sí" : "No"}</span>
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => openEdit(c)}><Pencil className="size-4" /></Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full text-destructive"><Trash2 className="size-4" /></Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Eliminar categoría</AlertDialogTitle>
-                          <AlertDialogDescription>¿Eliminar &ldquo;{c.nombre}&rdquo;? Esta acción no se puede deshacer.</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel className="rounded-full">Cancelar</AlertDialogCancel>
-                          <AlertDialogAction className="rounded-full bg-destructive" onClick={() => deleteMutation.mutate(c.idCategoria)}>Eliminar</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+      <DataTable
+        columnas={columnas}
+        datos={categorias}
+        idFila={(c) => c.idCategoria}
+        cargando={isLoading}
+        ordenInicial={{ columna: "nombre", asc: true }}
+        vacio={<EmptyState icon={Tags} title="Sin categorías" description="Agregá tu primera categoría." />}
+      />
 
       <CategoriaFormDialog open={dialogOpen} onOpenChange={setDialogOpen} categoria={editing} onSuccess={() => qc.invalidateQueries({ queryKey: ["admin-categorias"] })} />
     </div>

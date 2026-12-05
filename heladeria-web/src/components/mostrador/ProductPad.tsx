@@ -1,8 +1,8 @@
 "use client";
 
-import { IceCreamCone } from "lucide-react";
+import { IceCreamCone, Plus, SlidersHorizontal } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
-import { maxSaboresPermitidos, necesitaElegirSabores, type GrupoCategoria } from "@/lib/mostrador-utils";
+import { maxBochasPermitidas, necesitaElegirBochas, type GrupoCategoria } from "@/lib/mostrador-utils";
 import type { ProductoResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -10,72 +10,100 @@ interface ProductPadProps {
   grupos: GrupoCategoria[];
   /** Units of each product already in the ticket, to disable products without stock left. */
   enTicket: (idProducto: number) => number;
-  onSelect: (product: ProductoResponse) => void;
+  /** Adds the product in one tap (bochas only for cones and cups). */
+  onAgregar: (product: ProductoResponse, bochas?: number) => void;
+  /** Opens the full configuration (add-ons, quantity). */
+  onConfigurar?: (product: ProductoResponse) => void;
+  /** Show the title of every category (the "all" tab). */
+  conTitulos: boolean;
 }
 
-/** Big touch-friendly buttons, one section per category. */
-export function ProductPad({ grupos, enTicket, onSelect }: ProductPadProps) {
+/**
+ * Product tiles for the register. One tap adds the product; cones and cups carry quick scoop buttons
+ * (1 · 2 · 3) so the cashier never opens a dialog for the usual sale. Flavours are loaded after the sale.
+ */
+export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitulos }: ProductPadProps) {
   return (
-    <div className="space-y-6">
-      {grupos.length > 1 && (
-        <nav aria-label="Categorías" className="flex flex-wrap gap-2">
-          {grupos.map((g) => (
-            <a
-              key={g.categoria.idCategoria}
-              href={`#categoria-${g.categoria.idCategoria}`}
-              className="rounded-full border border-border bg-card px-4 py-1.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              {g.categoria.nombre}
-            </a>
-          ))}
-        </nav>
-      )}
-
+    <div className="space-y-5">
       {grupos.map((g) => (
-        <section
-          key={g.categoria.idCategoria}
-          id={`categoria-${g.categoria.idCategoria}`}
-          aria-labelledby={`titulo-categoria-${g.categoria.idCategoria}`}
-          className="scroll-mt-4"
-        >
-          <h2
-            id={`titulo-categoria-${g.categoria.idCategoria}`}
-            className="mb-3 font-display text-lg font-semibold"
-          >
-            {g.categoria.nombre}
-          </h2>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+        <section key={g.categoria.idCategoria} aria-labelledby={`titulo-categoria-${g.categoria.idCategoria}`}>
+          {conTitulos && (
+            <h2 id={`titulo-categoria-${g.categoria.idCategoria}`} className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+              {g.categoria.nombre}
+            </h2>
+          )}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
             {g.productos.map((p) => {
               const restante = p.stockEnvases - enTicket(p.idProducto);
               const agotado = restante <= 0;
-              const conSabores = necesitaElegirSabores(p);
-              const max = maxSaboresPermitidos(p);
+              const conBochas = necesitaElegirBochas(p);
+              const max = maxBochasPermitidas(p);
               return (
-                <button
+                <div
                   key={p.idProducto}
-                  type="button"
-                  disabled={agotado}
-                  onClick={() => onSelect(p)}
                   className={cn(
-                    "group flex min-h-28 min-w-0 flex-col justify-between rounded-2xl border border-border bg-card p-4 text-left shadow-soft transition-all",
-                    "hover:-translate-y-0.5 hover:border-primary hover:shadow-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                    "disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:border-border",
+                    "flex min-w-0 flex-col overflow-hidden rounded-lg border border-border bg-card transition-colors",
+                    agotado ? "opacity-50" : "hover:border-primary",
                   )}
                 >
-                  <span className="text-base font-semibold leading-snug text-foreground">{p.nombre}</span>
-                  <span className="mt-3 flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
-                    <span className="font-display text-lg font-semibold text-primary sm:text-xl">{formatPrice(p.precioBase)}</span>
-                    {conSabores && (
-                      <span className="flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
-                        <IceCreamCone className="size-3" aria-hidden="true" />
-                        hasta {max}
+                  <button
+                    type="button"
+                    disabled={agotado}
+                    onClick={() => onAgregar(p, conBochas ? 1 : undefined)}
+                    aria-label={`Agregar ${p.nombre}`}
+                    className="flex min-h-20 flex-1 flex-col justify-between gap-2 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-not-allowed"
+                  >
+                    <span className="text-sm font-semibold leading-snug">{p.nombre}</span>
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-xl font-semibold tabular-nums text-primary">{formatPrice(p.precioBase)}</span>
+                      <span className={cn("text-xs tabular-nums", restante <= 3 ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                        {agotado ? "Sin stock" : `Stock ${restante}`}
                       </span>
-                    )}
-                  </span>
-                  <span className={cn("mt-1 text-xs", restante <= 3 ? "font-semibold text-destructive" : "text-muted-foreground")}>
-                    {agotado ? "Sin stock" : `Stock: ${restante}`}
-                  </span>
-                </button>
+                    </span>
+                  </button>
+
+                  {conBochas && (
+                    <div className="flex items-center gap-1 border-t border-border bg-secondary/40 p-1.5" role="group" aria-label={`Bochas de ${p.nombre}`}>
+                      <IceCreamCone className="ml-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          disabled={agotado}
+                          onClick={() => onAgregar(p, n)}
+                          aria-label={`${n} ${n === 1 ? "bocha" : "bochas"}`}
+                          className="h-8 min-w-8 flex-1 rounded-md border border-border bg-card text-sm font-semibold transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                        >
+                          {n}
+                        </button>
+                      ))}
+                      {onConfigurar && (
+                        <button
+                          type="button"
+                          disabled={agotado}
+                          onClick={() => onConfigurar(p)}
+                          aria-label={`Extras y cantidad de ${p.nombre}`}
+                          title="Extras y cantidad"
+                          className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <SlidersHorizontal className="size-4" />
+                        </button>
+                      )}
+                    </div>
+                  )}
+                  {!conBochas && onConfigurar && !agotado && (
+                    <button
+                      type="button"
+                      onClick={() => onConfigurar(p)}
+                      aria-label={`Extras y cantidad de ${p.nombre}`}
+                      title="Extras y cantidad"
+                      className="flex items-center justify-center gap-1 border-t border-border bg-secondary/40 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                    >
+                      <Plus className="size-3.5" />
+                      Extras y cantidad
+                    </button>
+                  )}
+                </div>
               );
             })}
           </div>

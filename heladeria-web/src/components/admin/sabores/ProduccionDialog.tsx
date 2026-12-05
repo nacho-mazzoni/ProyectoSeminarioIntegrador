@@ -81,7 +81,7 @@ export function ProduccionDialog({
               <Input id="prod-motivo" {...form.register("motivo")} placeholder="Ej: tanda de la mañana" className="h-11" />
             </div>
             <DialogFooter>
-              <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
+              <Button type="submit" className="" disabled={mutation.isPending}>
                 {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
                 Cargar producción
               </Button>

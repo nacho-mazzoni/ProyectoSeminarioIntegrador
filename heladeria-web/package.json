@@ -7,6 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "brand": "node scripts/procesar-marca.mjs",
     "lint": "eslint .",
     "test": "vitest run"
   },
@@ -68,6 +69,7 @@
     "@types/react-dom": "^19.2.0",
     "eslint": "^9.32.0",
     "eslint-config-next": "^16.2.7",
+    "sharp": "^0.34.5",
     "typescript": "^5.8.3",
     "vitest": "^4.1.10"
   }

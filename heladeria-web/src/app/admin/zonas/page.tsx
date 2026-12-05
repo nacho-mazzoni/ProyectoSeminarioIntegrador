@@ -9,16 +9,13 @@ import { Loader2, Plus, Pencil, Trash2, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/auth-context";
 import { api } from "@/services/api";
-import { formatPrice } from "@/lib/cart-utils";
 import type { ZonaEnvioResponse } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { DataTable, type Columna } from "@/components/admin/DataTable";
+import { EditableMonto } from "@/components/admin/EditableMonto";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -78,7 +75,7 @@ function ZonaFormDialog({
             <Input id="zona-costo" type="number" step="0.01" min="0" {...form.register("costoEnvio")} className="h-11" />
           </div>
           <DialogFooter>
-            <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
+            <Button type="submit" disabled={mutation.isPending}>
               {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
               {zona ? "Guardar cambios" : "Crear zona"}
             </Button>
@@ -110,65 +107,67 @@ export default function AdminZonasPage() {
   const openCreate = () => { setEditing(undefined); setDialogOpen(true); };
   const openEdit = (z: ZonaEnvioResponse) => { setEditing(z); setDialogOpen(true); };
 
+  const costo = useMutation({
+    mutationFn: ({ z, nuevo }: { z: ZonaEnvioResponse; nuevo: number }) =>
+      api.admin.zonas.actualizar(z.idZona, { nombreZona: z.nombreZona, costoEnvio: nuevo }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["admin-zonas"] }); qc.invalidateQueries({ queryKey: ["zonas"] }); toast.success("Costo actualizado"); },
+    onError: (error) => toast.error(error instanceof Error ? error.message : "No se pudo guardar"),
+  });
+
+  const columnas: Columna<ZonaEnvioResponse>[] = [
+    { id: "nombre", header: "Zona", cell: (z) => <span className="font-medium">{z.nombreZona}</span>, orden: (z) => z.nombreZona.toLowerCase() },
+    {
+      id: "costo", header: "Costo de envío", align: "right", orden: (z) => z.costoEnvio,
+      cell: (z) => <EditableMonto valor={z.costoEnvio} etiqueta={`costo de ${z.nombreZona}`} onGuardar={(nuevo) => costo.mutateAsync({ z, nuevo })} />,
+    },
+    {
+      id: "acciones", header: <span className="sr-only">Acciones</span>, align: "right",
+      cell: (z) => (
+        <div className="flex items-center justify-end gap-1">
+          <Button variant="ghost" size="icon" aria-label={`Editar ${z.nombreZona}`} onClick={() => openEdit(z)}><Pencil className="size-4" /></Button>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="ghost" size="icon" className="text-destructive" aria-label={`Eliminar ${z.nombreZona}`}><Trash2 className="size-4" /></Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Eliminar zona</AlertDialogTitle>
+                <AlertDialogDescription>¿Eliminar &ldquo;{z.nombreZona}&rdquo;? Esta acción no se puede deshacer.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction className="bg-destructive text-destructive-foreground" onClick={() => deleteMutation.mutate(z.idZona)}>Eliminar</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </div>
+      ),
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-title">Zonas de envío</h2>
           <p className="text-sm text-muted-foreground">Gestioná las zonas de cobertura de delivery.</p>
         </div>
-        <Button onClick={openCreate} className="rounded-full">
+        <Button onClick={openCreate}>
           <Plus className="size-4" /> Agregar zona
         </Button>
       </div>
 
-      <div className="rounded-2xl border border-border bg-card shadow-soft">
-        {isLoading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}
-          </div>
-        ) : zonas.length === 0 ? (
-          <div className="py-12"><EmptyState icon={Truck} title="Sin zonas" description="Agregá tu primera zona de envío." /></div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">ID</TableHead>
-                <TableHead>Nombre</TableHead>
-                <TableHead className="text-right">Costo de envío</TableHead>
-                <TableHead className="text-right w-28">Acciones</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {zonas.map((z) => (
-                <TableRow key={z.idZona}>
-                  <TableCell className="text-muted-foreground">{z.idZona}</TableCell>
-                  <TableCell className="font-medium">{z.nombreZona}</TableCell>
-                  <TableCell className="text-right">{formatPrice(z.costoEnvio)}</TableCell>
-                  <TableCell className="text-right">
-                    <Button variant="ghost" size="icon" className="rounded-full" onClick={() => openEdit(z)}><Pencil className="size-4" /></Button>
-                    <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                        <Button variant="ghost" size="icon" className="rounded-full text-destructive"><Trash2 className="size-4" /></Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                        <AlertDialogHeader>
-                          <AlertDialogTitle>Eliminar zona</AlertDialogTitle>
-                          <AlertDialogDescription>¿Eliminar &ldquo;{z.nombreZona}&rdquo;? Esta acción no se puede deshacer.</AlertDialogDescription>
-                        </AlertDialogHeader>
-                        <AlertDialogFooter>
-                          <AlertDialogCancel className="rounded-full">Cancelar</AlertDialogCancel>
-                          <AlertDialogAction className="rounded-full bg-destructive" onClick={() => deleteMutation.mutate(z.idZona)}>Eliminar</AlertDialogAction>
-                        </AlertDialogFooter>
-                      </AlertDialogContent>
-                    </AlertDialog>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </div>
+      <DataTable
+        columnas={columnas}
+        datos={zonas}
+        idFila={(z) => z.idZona}
+        cargando={isLoading}
+        textoBusqueda={(z) => z.nombreZona}
+        placeholderBusqueda="Buscar zona…"
+        ordenInicial={{ columna: "nombre", asc: true }}
+        porPagina={50}
+        vacio={<EmptyState icon={Truck} title="Sin zonas" description="Agregá tu primera zona de envío." />}
+      />
 
       <ZonaFormDialog open={dialogOpen} onOpenChange={setDialogOpen} zona={editing} onSuccess={() => qc.invalidateQueries({ queryKey: ["admin-zonas"] })} />
     </div>

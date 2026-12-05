@@ -1,4 +1,6 @@
+import { computeUnitPrice } from "@/lib/cart-utils";
 import type {
+  AdicionalResponse,
   CartItem,
   CategoriaResponse,
   MetodoPagoMostrador,
@@ -27,20 +29,40 @@ export const METODOS_MOSTRADOR: MetodoPagoMostrador[] = ["efectivo", "debito", "
 export const CONSUMIDOR_FINAL = "Consumidor final";
 
 /**
- * Flavours a product accepts at most: the lower of "max sabores" and "max bochas"
- * (the API rejects anything above either limit).
+ * Counter sales never carry flavours (the customer picks them after paying). Only cones and
+ * cups need a choice at the register: how many scoops, which sets the price.
  */
-export function maxSaboresPermitidos(product: ProductoResponse): number {
-  const maxSabores = Math.max(0, product.maxSabores ?? 0);
-  return product.maxBochas != null ? Math.min(maxSabores, product.maxBochas) : maxSabores;
+export function necesitaElegirBochas(product: ProductoResponse): boolean {
+  return (product.maxBochas ?? 0) > 0;
 }
 
-/**
- * True when the product goes through the flavour dialog. Only categories that require
- * flavours accept them (the API rejects flavours anywhere else).
- */
-export function necesitaElegirSabores(product: ProductoResponse): boolean {
-  return product.categoria.requiereSabores;
+export function maxBochasPermitidas(product: ProductoResponse): number {
+  return Math.max(0, product.maxBochas ?? 0);
+}
+
+/** Scoops of the ticket line (1 for products without scoops). */
+export function etiquetaBochas(bochas: number | null | undefined): string | null {
+  if (!bochas) return null;
+  return `${bochas} ${bochas === 1 ? "bocha" : "bochas"}`;
+}
+
+/** Counter ticket line: no flavours, scoops only. Same price rule as the API. */
+export function buildItemMostrador(
+  product: ProductoResponse,
+  quantity: number,
+  bochas: number | undefined,
+  adicionales: AdicionalResponse[],
+): CartItem {
+  const adicKey = adicionales.map((a) => a.idAdicional).sort().join("-");
+  return {
+    id: `${product.idProducto}:b${bochas ?? 0}:${adicKey}`,
+    product,
+    quantity,
+    sabores: [],
+    adicionales,
+    bochas,
+    unitPrice: computeUnitPrice(product, adicionales, bochas),
+  };
 }
 
 /** Flavours offered for a product: its own list, or every flavour when it has none. */
@@ -117,7 +139,7 @@ export function toVentaRequest(
     detalles: items.map((i) => ({
       idProducto: i.product.idProducto,
       cantidad: i.quantity,
-      idsSabor: i.sabores.map((s) => s.idSabor),
+      ...(i.bochas ? { cantidadBochas: i.bochas } : {}),
       idsAdicional: i.adicionales.map((a) => a.idAdicional),
     })),
   };

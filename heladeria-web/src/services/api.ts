@@ -29,6 +29,9 @@ import type {
   CanalVenta,
   VentaMostradorRequest,
   ResumenCajaResponse,
+  GustoPendienteResponse,
+  RegistroGustosRequest,
+  TurnoCajaResponse,
 } from "@/lib/types";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
@@ -109,6 +112,20 @@ async function postAuth<T>(path: string, body: unknown): Promise<T> {
     headers: authHeaders(),
     body: JSON.stringify(body),
   });
+  if (!res.ok) await handleError(res);
+  return res.json();
+}
+
+/** POST whose answer has no body (204). */
+async function postAuthVoid(path: string, body: unknown): Promise<void> {
+  const res = await http(`${API}${path}`, { method: "POST", headers: authHeaders(), body: JSON.stringify(body) });
+  if (!res.ok) await handleError(res);
+}
+
+/** GET that answers 204 when there is nothing to return. */
+async function getAuthOrNull<T>(path: string): Promise<T | null> {
+  const res = await http(`${API}${path}`, { headers: authHeaders() });
+  if (res.status === 204) return null;
   if (!res.ok) await handleError(res);
   return res.json();
 }
@@ -284,9 +301,31 @@ export const api = {
     ingresos: (desde?: string, hasta?: string, canal?: CanalVenta) =>
       getAuth<ReporteIngresosResponse>(`/admin/reportes/ingresos${query({ desde, hasta, canal })}`),
   },
+  /** Turnos de caja: los importes siempre los tipea la persona. */
+  caja: {
+    /** Turno abierto, o null si la caja está cerrada. */
+    turnoActual: () => getAuthOrNull<TurnoCajaResponse>("/caja/turno-actual"),
+    abrir: (fondoInicial: number) => postAuth<TurnoCajaResponse>("/caja/turnos", { fondoInicial }),
+    retirar: (monto: number, motivo: string) =>
+      postAuth<TurnoCajaResponse>("/caja/turno-actual/retiros", { monto, motivo }),
+    cerrar: (efectivoContado: number, notas?: string) =>
+      postAuth<TurnoCajaResponse>("/caja/turno-actual/cierre", { efectivoContado, notas }),
+    /** Historial (solo administrador). */
+    historial: (desde?: string, hasta?: string) =>
+      getAuth<TurnoCajaResponse[]>(`/caja/turnos${query({ desde, hasta })}`),
+  },
   mostrador: {
     registrarVenta: (data: VentaMostradorRequest) => postAuth<PedidoResponse>("/mostrador/ventas", data),
     /** Counter sales of a day (yyyy-MM-dd, default today) with totals per payment method. */
-    resumen: (fecha?: string) => getAuth<ResumenCajaResponse>(`/mostrador/ventas/resumen${query({ fecha })}`),
+    resumen: (fecha?: string, idTurno?: number) =>
+      getAuth<ResumenCajaResponse>(`/mostrador/ventas/resumen${query({ fecha, idTurno })}`),
+    /** Lines sold at the counter whose flavours were not registered yet (oldest first). */
+    gustosPendientes: () => getAuth<GustoPendienteResponse[]>("/mostrador/gustos-pendientes"),
+    /** Registers the flavours served for a line and discounts them from the buckets. */
+    registrarGustos: (idDetalle: number, data: RegistroGustosRequest) =>
+      postAuth<PedidoResponse>(`/mostrador/detalles/${idDetalle}/gustos`, data),
+    /** Closes a line without registering flavours (reason required). */
+    omitirGustos: (idDetalle: number, motivo: string) =>
+      postAuthVoid(`/mostrador/detalles/${idDetalle}/omitir-gustos`, { motivo }),
   },
 };

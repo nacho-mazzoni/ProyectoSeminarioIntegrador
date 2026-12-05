@@ -9,6 +9,7 @@ import { AuthGate } from "@/components/auth/AuthGate";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { OrderCard } from "@/components/orders/OrderCard";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { Rumbin } from "@/components/brand/Rumbin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/auth-context";
@@ -53,11 +54,14 @@ export default function OrdersPage() {
       <PageContainer className="py-10">
         <h1 className="text-headline">Mis pedidos</h1>
         <p className="mt-2 text-muted-foreground">Seguí y revisá tus pedidos recientes.</p>
-        {lastOrder && <div className="mt-6 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
-          <p className="font-display text-lg font-semibold">{lastOrder.paymentPending ? "Pedido creado, pago pendiente" : "Pedido confirmado"}</p>
+        {lastOrder && <div className="mt-6 flex items-center gap-5 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
+          {!lastOrder.paymentPending && <Rumbin pose="festejando" alto={104} alt="Rumbín festeja tu pedido" className="hidden h-[104px] w-auto shrink-0 sm:block" />}
+          <div>
+          <p className="font-display text-lg font-semibold">{lastOrder.paymentPending ? "Pedido creado, pago pendiente" : "¡Listo, ya estamos con tu pedido!"}</p>
           <p className="mt-1 text-sm text-muted-foreground">Pedido #{lastOrder.order.idPedido} · Seguimiento: <strong className="text-foreground">{lastOrder.order.numeroSeguimiento ?? `RH-${lastOrder.order.idPedido}`}</strong> · {formatPrice(lastOrder.order.total)}</p>
           {lastOrder.paymentPending && <p className="mt-2 text-sm text-muted-foreground">Si Mercado Pago rechazó o canceló el pago, tu carrito sigue disponible para intentar nuevamente.</p>}
           <button type="button" className="mt-3 text-sm font-medium text-primary underline" onClick={() => { localStorage.removeItem("rumba-habana-last-order"); setLastOrder(null); }}>Cerrar confirmación</button>
+          </div>
         </div>}
 
         <div className="mt-8 grid gap-5 md:grid-cols-2">
@@ -71,8 +75,9 @@ export default function OrdersPage() {
             <div className="md:col-span-2">
               <EmptyState
                 icon={Package}
+                rumbin="pensando"
                 title="Todavía no hay pedidos"
-                description="Cuando hagas un pedido, aparecerá acá."
+                description="Cuando hagas tu primer pedido, lo vas a ver acá."
                 action={
                   <Button asChild className="rounded-full">
                     <Link href="/catalog">Empezar a pedir</Link>

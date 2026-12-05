@@ -99,11 +99,19 @@ export interface DireccionResponse {
   idZona: number
 }
 
+export type GustosEstado = "NO_APLICA" | "PENDIENTE" | "REGISTRADO" | "OMITIDO"
+
 export interface DetallePedidoResponse {
   idDetalle: number
   cantidad: number
   precioUnitHist: number
   producto: string
+  /** Bochas de un cucurucho/vasito (null en el resto de los productos). */
+  cantidadBochas?: number | null
+  /** Gustos máximos por unidad (potes): "hasta N gustos" en el ticket. */
+  maxSabores?: number | null
+  /** Mostrador: si los gustos de la línea ya se cargaron. */
+  gustosEstado?: GustosEstado
   sabores: string[]
   adicionales: string[]
 }
@@ -149,6 +157,8 @@ export interface CartItem {
   sabores: SaborResponse[]
   adicionales: AdicionalResponse[]
   unitPrice: number
+  /** Mostrador: bochas de un cucurucho/vasito (los gustos se cargan después de la venta). */
+  bochas?: number
 }
 
 // --- Tipos legacy (páginas admin y perfil) ---
@@ -225,6 +235,9 @@ export interface DetallePedido {
   cantidad: number
   precioUnitHist: number
   producto: string
+  cantidadBochas?: number | null
+  maxSabores?: number | null
+  gustosEstado?: GustosEstado
   sabores: string[]
   adicionales: string[]
 }
@@ -428,7 +441,64 @@ export interface VentaMostradorRequest {
     cantidad: number
     idsSabor?: number[]
     idsAdicional?: number[]
+    /** Mostrador: bochas de un cucurucho/vasito; la venta no lleva gustos. */
+    cantidadBochas?: number
   }[]
+}
+
+/** Línea de una venta de mostrador cuyos gustos falta cargar. */
+export interface GustoPendienteResponse {
+  idDetalle: number
+  idPedido: number
+  numeroSeguimiento: string
+  fecha: string
+  idProducto: number
+  producto: string
+  cantidad: number
+  /** BOCHA: bochas por gusto (cucurucho/vasito). PESO: partes del pote. */
+  tipoConsumo: "BOCHA" | "PESO"
+  /** Bochas a repartir en total (solo BOCHA). */
+  bochasTotales?: number | null
+  /** Máximo de gustos (solo PESO). */
+  maxGustos?: number | null
+  /** Vacío = cualquier sabor. */
+  idsSaborPermitidos: number[]
+}
+
+export interface RegistroGustosRequest {
+  gustos: { idSabor: number; bochas: number }[]
+}
+
+export interface RetiroCajaResponse {
+  idRetiro: number
+  monto: number
+  motivo: string
+  usuario: string
+  fecha: string
+}
+
+/** Turno de caja; mientras está abierto, efectivoEsperado es el cálculo en vivo. */
+export interface TurnoCajaResponse {
+  idTurno: number
+  abierto: boolean
+  abiertoPor: string
+  fechaApertura: string
+  fondoInicial: number
+  cerradoPor: string | null
+  fechaCierre: string | null
+  cantidadVentas: number
+  totalVentas: number
+  ventasEfectivo: number
+  ventasDebito: number
+  ventasCredito: number
+  ventasTransferencia: number
+  totalRetiros: number
+  retiros: RetiroCajaResponse[]
+  efectivoEsperado: number
+  efectivoContado: number | null
+  diferencia: number | null
+  notas: string | null
+  gustosPendientes: number
 }
 
 export interface ResumenCajaResponse {

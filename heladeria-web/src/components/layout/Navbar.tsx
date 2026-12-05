@@ -3,7 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { IceCream, Menu, ShoppingBag, Shield, User } from "lucide-react";
+import { Menu, ShoppingBag, Shield, User } from "lucide-react";
+import { Logo } from "@/components/brand/Logo";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
 import { isStaff, staffHome } from "@/lib/utils";
@@ -39,13 +40,11 @@ export function Navbar() {
         <div className="flex h-16 items-center justify-between gap-4 md:h-18">
           <Link
             href="/"
-            className="flex items-center gap-2 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label="Rumba Habana home"
+            className="flex items-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label="Rumba Habana, ir al inicio"
           >
-            <span className="grid size-9 place-items-center rounded-xl bg-primary text-primary-foreground">
-              <IceCream className="size-5" />
-            </span>
-            <span className="font-display text-xl font-semibold tracking-tight">Rumba Habana</span>
+            <Logo tamano="sm" sinDescriptor className="sm:hidden" alt="" priority />
+            <Logo tamano="md" className="hidden sm:inline-flex" alt="" priority />
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex" aria-label="Main">

@@ -1,16 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildCartItem } from "@/lib/cart-utils";
 import {
   agruparPorCategoria,
+  buildItemMostrador,
   calcularVuelto,
-  maxSaboresPermitidos,
+  etiquetaBochas,
+  maxBochasPermitidas,
   montosSugeridos,
-  necesitaElegirSabores,
+  necesitaElegirBochas,
   toVentaRequest,
   totalTicket,
   unidadesEnTicket,
 } from "@/lib/mostrador-utils";
-import type { ProductoResponse, SaborResponse } from "@/lib/types";
+import type { ProductoResponse } from "@/lib/types";
 
 const helados = { idCategoria: 1, nombre: "Helados", requiereSabores: true };
 const bebidas = { idCategoria: 2, nombre: "Bebidas", requiereSabores: false };
@@ -37,27 +38,17 @@ const agua: ProductoResponse = {
   categoria: bebidas,
 };
 
-const sabor = (idSabor: number, nombre: string): SaborResponse => ({
-  idSabor,
-  nombre,
-  stockGramos: 15000,
-  gramosPorBalde: 5000,
-  stockMinimoGramos: 0,
-  stockBaldes: 3,
-  bajoMinimo: false,
-  disponible: true,
-  agotadoAuto: false,
-});
-const chocolate = sabor(1, "Chocolate");
-const vainilla = sabor(2, "Vainilla");
 
 describe("mostrador", () => {
-  it("limits flavours to the lower of max sabores and max bochas", () => {
-    expect(maxSaboresPermitidos(cucurucho)).toBe(2);
-    expect(maxSaboresPermitidos({ ...cucurucho, maxBochas: undefined })).toBe(3);
-    expect(necesitaElegirSabores(cucurucho)).toBe(true);
-    expect(necesitaElegirSabores(agua)).toBe(false);
-    expect(necesitaElegirSabores({ ...agua, maxSabores: 2 })).toBe(false);
+  it("only cones and cups ask for scoops at the register (flavours come later)", () => {
+    expect(necesitaElegirBochas(cucurucho)).toBe(true);
+    expect(maxBochasPermitidas(cucurucho)).toBe(2);
+    expect(necesitaElegirBochas(agua)).toBe(false);
+    expect(maxBochasPermitidas(agua)).toBe(0);
+    expect(necesitaElegirBochas({ ...agua, maxSabores: 4 })).toBe(false);
+    expect(etiquetaBochas(1)).toBe("1 bocha");
+    expect(etiquetaBochas(3)).toBe("3 bochas");
+    expect(etiquetaBochas(undefined)).toBeNull();
   });
 
   it("groups active products by category", () => {
@@ -68,7 +59,7 @@ describe("mostrador", () => {
   });
 
   it("computes the ticket total with the same pricing as the cart", () => {
-    const items = [buildCartItem(cucurucho, 2, [chocolate, vainilla], []), buildCartItem(agua, 1, [], [])];
+    const items = [buildItemMostrador(cucurucho, 2, 2, []), buildItemMostrador(agua, 1, undefined, [])];
 
     // (1000 + 400 extra scoop) * 2 + 800
     expect(totalTicket(items)).toBe(3600);
@@ -88,13 +79,23 @@ describe("mostrador", () => {
     expect(montosSugeridos(0)).toEqual([]);
   });
 
+  it("never sends flavours from the counter and prices by scoops", () => {
+    const item = buildItemMostrador(cucurucho, 1, 2, []);
+
+    expect(item.sabores).toEqual([]);
+    expect(item.unitPrice).toBe(1400);
+    expect(toVentaRequest([item], "debito").detalles[0]).not.toHaveProperty("idsSabor");
+    expect(toVentaRequest([buildItemMostrador(agua, 1, undefined, [])], "debito").detalles[0])
+      .not.toHaveProperty("cantidadBochas");
+  });
+
   it("only sends the cash received for cash payments", () => {
-    const items = [buildCartItem(cucurucho, 1, [chocolate], [])];
+    const items = [buildItemMostrador(cucurucho, 1, 1, [])];
 
     expect(toVentaRequest(items, "efectivo", 2000)).toEqual({
       metodoPago: "efectivo",
       montoRecibido: 2000,
-      detalles: [{ idProducto: 1, cantidad: 1, idsSabor: [1], idsAdicional: [] }],
+      detalles: [{ idProducto: 1, cantidad: 1, cantidadBochas: 1, idsAdicional: [] }],
     });
     expect(toVentaRequest(items, "debito", 2000)).not.toHaveProperty("montoRecibido");
   });

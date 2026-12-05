@@ -70,7 +70,7 @@ export default function NewProductPage() {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       </div>
     );
   }
@@ -82,7 +82,7 @@ export default function NewProductPage() {
         <p className="text-sm text-muted-foreground">Agregá un producto al catálogo.</p>
       </div>
 
-      <form onSubmit={form.handleSubmit(onSubmit)} className="rounded-2xl border border-border bg-card p-6 shadow-soft space-y-5">
+      <form onSubmit={form.handleSubmit(onSubmit)} className="rounded-lg border border-border bg-card p-6 space-y-5">
         <div className="space-y-2">
           <Label htmlFor="nombre">Nombre</Label>
           <Input id="nombre" {...form.register("nombre")} placeholder="Ej: 1/4 KG" className="h-11" />
@@ -141,10 +141,10 @@ export default function NewProductPage() {
         <ProductoConsumoFields form={form} />
 
         <div className="flex gap-3 pt-2">
-          <Button type="button" variant="outline" className="rounded-full" onClick={() => router.back()}>
+          <Button type="button" variant="outline" className="" onClick={() => router.back()}>
             Cancelar
           </Button>
-          <Button type="submit" className="rounded-full" disabled={mutation.isPending}>
+          <Button type="submit" className="" disabled={mutation.isPending}>
             {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
             Guardar producto
           </Button>

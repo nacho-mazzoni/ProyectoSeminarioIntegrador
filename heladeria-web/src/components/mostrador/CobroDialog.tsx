@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRightLeft, Banknote, CreditCard, Loader2, WalletCards, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ArrowRightLeft, Banknote, CreditCard, Loader2, WalletCards, type LucideIcon } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
 import { calcularVuelto, METODO_PAGO_LABELS, METODOS_MOSTRADOR, montosSugeridos } from "@/lib/mostrador-utils";
 import type { MetodoPagoMostrador } from "@/lib/types";
@@ -35,20 +35,22 @@ interface CobroDialogProps {
   open: boolean;
   total: number;
   procesando: boolean;
+  /** Gustos de ventas anteriores que siguen sin cargarse hace rato: se avisa, no se bloquea. */
+  gustosViejos?: number;
   onClose: () => void;
   onConfirm: (metodo: MetodoPagoMostrador, montoRecibido?: number) => void;
 }
 
-/** Payment method, cash received and change. Enter confirms, Esc goes back to the sale. */
-export function CobroDialog({ open, total, procesando, onClose, onConfirm }: CobroDialogProps) {
+/** Payment method (F1-F4), cash received and change. Enter confirms, Esc goes back to the sale. */
+export function CobroDialog({ open, total, procesando, gustosViejos = 0, onClose, onConfirm }: CobroDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !procesando && onClose()}>
-      {open && <CobroDialogBody total={total} procesando={procesando} onConfirm={onConfirm} />}
+      {open && <CobroDialogBody total={total} procesando={procesando} gustosViejos={gustosViejos} onConfirm={onConfirm} />}
     </Dialog>
   );
 }
 
-function CobroDialogBody({ total, procesando, onConfirm }: Pick<CobroDialogProps, "total" | "procesando" | "onConfirm">) {
+function CobroDialogBody({ total, procesando, gustosViejos = 0, onConfirm }: Pick<CobroDialogProps, "total" | "procesando" | "gustosViejos" | "onConfirm">) {
   const [metodo, setMetodo] = useState<MetodoPagoMostrador>("efectivo");
   const [recibidoTexto, setRecibidoTexto] = useState("");
 
@@ -65,28 +67,32 @@ function CobroDialogBody({ total, procesando, onConfirm }: Pick<CobroDialogProps
 
   return (
     <DialogContent
-      className="max-w-xl rounded-3xl bg-card"
+      className="max-w-xl rounded-xl bg-card"
       onInteractOutside={(e) => procesando && e.preventDefault()}
       onKeyDown={(e) => {
-        // Enter always confirms, even with the focus on a payment method button.
         if (e.key === "Enter") {
+          // Enter always confirms, even with the focus on a payment method button.
           e.preventDefault();
           confirmar();
+        } else if (/^F[1-4]$/.test(e.key)) {
+          e.preventDefault();
+          setMetodo(METODOS_MOSTRADOR[Number(e.key.slice(1)) - 1]);
         }
       }}
     >
-      <form onSubmit={confirmar} className="space-y-5">
+      <form onSubmit={confirmar} className="space-y-4">
         <DialogHeader>
-          <DialogTitle className="font-display text-2xl">Cobrar</DialogTitle>
-          <DialogDescription>
-            Total a cobrar <span className="font-display text-2xl font-semibold text-foreground">{formatPrice(total)}</span>
-          </DialogDescription>
+          <DialogTitle>Cobrar</DialogTitle>
+          <DialogDescription className="sr-only">Elegí el medio de pago y confirmá el cobro.</DialogDescription>
+          <p className="text-5xl font-semibold tabular-nums text-foreground" aria-label={`Total a cobrar ${formatPrice(total)}`}>
+            {formatPrice(total)}
+          </p>
         </DialogHeader>
 
         <fieldset>
-          <legend className="mb-2 text-sm font-semibold">Medio de pago</legend>
+          <legend className="sr-only">Medio de pago</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {METODOS_MOSTRADOR.map((m) => {
+            {METODOS_MOSTRADOR.map((m, i) => {
               const Icono = ICONOS[m];
               const activo = metodo === m;
               return (
@@ -96,13 +102,14 @@ function CobroDialogBody({ total, procesando, onConfirm }: Pick<CobroDialogProps
                   aria-pressed={activo}
                   onClick={() => setMetodo(m)}
                   className={cn(
-                    "flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-3 text-sm font-semibold transition-colors",
+                    "flex h-20 flex-col items-center justify-center gap-1 rounded-lg border text-sm font-semibold transition-colors",
                     "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-secondary",
                   )}
                 >
                   <Icono className="size-5" aria-hidden="true" />
                   {METODO_PAGO_LABELS[m]}
+                  <kbd className={cn("rounded px-1 text-[0.65rem]", activo ? "bg-primary-foreground/15" : "bg-secondary")}>F{i + 1}</kbd>
                 </button>
               );
             })}
@@ -111,7 +118,7 @@ function CobroDialogBody({ total, procesando, onConfirm }: Pick<CobroDialogProps
 
         {esEfectivo ? (
           <div className="space-y-3">
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="monto-recibido">Monto recibido</Label>
               <Input
                 id="monto-recibido"
@@ -123,45 +130,46 @@ function CobroDialogBody({ total, procesando, onConfirm }: Pick<CobroDialogProps
                 value={recibidoTexto}
                 onChange={(e) => setRecibidoTexto(e.target.value)}
                 placeholder={total.toFixed(2)}
-                className="h-14 rounded-2xl text-2xl font-semibold"
+                className="h-14 text-2xl font-semibold"
               />
             </div>
             <div className="flex flex-wrap gap-2">
-              {montosSugeridos(total).map((monto, i) => (
-                <Button
-                  key={monto}
-                  type="button"
-                  variant="outline"
-                  className="rounded-full"
-                  onClick={() => setRecibidoTexto(String(monto))}
-                >
+              {montosSugeridos(total, 5).map((monto, i) => (
+                <Button key={monto} type="button" variant="outline" onClick={() => setRecibidoTexto(String(monto))}>
                   {i === 0 ? `Exacto ${formatPrice(monto)}` : formatPrice(monto)}
                 </Button>
               ))}
             </div>
             <div
               className={cn(
-                "flex items-baseline justify-between rounded-2xl px-4 py-3",
-                vuelto === null && recibidoTexto !== "" ? "bg-destructive/10" : "bg-secondary/50",
+                "flex items-baseline justify-between rounded-lg px-4 py-3",
+                vuelto === null && recibidoTexto !== "" ? "bg-terracota/10" : "bg-secondary/60",
               )}
               aria-live="polite"
             >
               <span className="text-sm font-semibold">Vuelto</span>
               {vuelto !== null ? (
-                <span className="font-display text-3xl font-semibold">{formatPrice(vuelto)}</span>
+                <span className="text-4xl font-semibold tabular-nums">{formatPrice(vuelto)}</span>
               ) : (
-                <span className="text-sm text-destructive">
+                <span className="text-sm font-medium text-destructive">
                   {recibidoTexto === "" ? "Ingresá el monto recibido" : "El monto no alcanza"}
                 </span>
               )}
             </div>
           </div>
         ) : (
-          <p className="rounded-2xl bg-secondary/50 px-4 py-3 text-sm">{AYUDA[metodo]}</p>
+          <p className="rounded-lg bg-secondary/60 px-4 py-3 text-sm">{AYUDA[metodo]}</p>
+        )}
+
+        {gustosViejos > 0 && (
+          <p className="flex items-center gap-2 rounded-lg bg-dorado/30 px-3 py-2 text-xs">
+            <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+            Hay {gustosViejos} {gustosViejos === 1 ? "venta" : "ventas"} con los gustos sin cargar hace más de media hora.
+          </p>
         )}
 
         <DialogFooter>
-          <Button type="submit" size="lg" className="h-12 w-full rounded-full text-base" disabled={!puedeConfirmar}>
+          <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!puedeConfirmar}>
             {procesando && <Loader2 className="animate-spin" />}
             Confirmar cobro
             <kbd className="ml-1 rounded bg-primary-foreground/15 px-1.5 text-xs">Enter</kbd>

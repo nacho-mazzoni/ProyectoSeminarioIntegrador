@@ -2,7 +2,7 @@
 
 import { createPortal } from "react-dom";
 import { formatPrice } from "@/lib/cart-utils";
-import { metodoPagoLabel } from "@/lib/mostrador-utils";
+import { etiquetaBochas, metodoPagoLabel } from "@/lib/mostrador-utils";
 import type { PedidoResponse } from "@/lib/types";
 
 /**
@@ -36,6 +36,10 @@ export function TicketImprimible({ venta }: { venta: PedidoResponse }) {
             <tr key={d.idDetalle}>
               <td>
                 {d.cantidad} x {d.producto}
+                {d.cantidadBochas ? <span className="ticket-80mm__detalle">{etiquetaBochas(d.cantidadBochas)}</span> : null}
+                {d.sabores.length === 0 && d.gustosEstado === "PENDIENTE" && d.maxSabores ? (
+                  <span className="ticket-80mm__detalle">hasta {d.maxSabores} {d.maxSabores === 1 ? "gusto" : "gustos"}</span>
+                ) : null}
                 {d.sabores.length > 0 && <span className="ticket-80mm__detalle">{d.sabores.join(", ")}</span>}
                 {d.adicionales.length > 0 && <span className="ticket-80mm__detalle">+ {d.adicionales.join(", ")}</span>}
               </td>

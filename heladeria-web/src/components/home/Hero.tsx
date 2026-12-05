@@ -3,24 +3,21 @@ import Image from "next/image";
 import { ArrowRight, Leaf, Snowflake, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageContainer } from "@/components/shared/PageContainer";
+import { Rumbin } from "@/components/brand/Rumbin";
 
+/** Home hero (manual de marca): promesa con la palabra clave en Yellowtail, Rumbín de cuerpo entero y el CTA principal. */
 export function Hero() {
   return (
     <section className="relative overflow-hidden">
-      {/* Soft sand halo behind the photo */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -right-40 top-0 size-[44rem] rounded-full bg-secondary/50 blur-3xl"
-      />
-
-      <PageContainer className="relative grid items-center gap-12 py-12 md:grid-cols-[1.05fr_0.95fr] md:py-24">
+      <PageContainer className="relative grid items-center gap-10 py-12 md:grid-cols-[1.05fr_0.95fr] md:py-20">
         <div className="max-w-xl space-y-7">
           <p className="eyebrow eyebrow-rule animate-fade-up">Heladería artesanal</p>
           <h1
             className="text-display animate-fade-up stagger text-foreground"
             style={{ "--delay": "80ms" } as React.CSSProperties}
           >
-            Helado de verdad, hecho cada día.
+            El helado más rico, con{" "}
+            <span className="font-script whitespace-nowrap text-[1.12em] font-normal text-foreground underline decoration-caramelo decoration-[0.08em] underline-offset-[0.12em]">ritmo de rumba</span>
           </h1>
           <p
             className="animate-fade-up stagger max-w-md text-lg leading-relaxed text-muted-foreground"
@@ -35,7 +32,7 @@ export function Hero() {
           >
             <Button asChild size="lg" className="h-12 rounded-full px-8 text-base">
               <Link href="/catalog">
-                Pedir ahora
+                Armá tu pote
                 <ArrowRight className="size-4" />
               </Link>
             </Button>
@@ -48,20 +45,19 @@ export function Hero() {
             style={{ "--delay": "320ms" } as React.CSSProperties}
           >
             <li className="inline-flex items-center gap-2">
-              <Truck className="size-4 text-primary" /> Envío a domicilio
+              <Truck className="size-4 text-primary" aria-hidden="true" /> Envío a domicilio
             </li>
             <li className="inline-flex items-center gap-2">
-              <Leaf className="size-4 text-primary" /> Ingredientes naturales
+              <Leaf className="size-4 text-primary" aria-hidden="true" /> Ingredientes naturales
             </li>
             <li className="inline-flex items-center gap-2">
-              <Snowflake className="size-4 text-primary" /> Elaboración diaria
+              <Snowflake className="size-4 text-primary" aria-hidden="true" /> Elaboración diaria
             </li>
           </ul>
         </div>
 
-        <div className="animate-fade-up stagger relative" style={{ "--delay": "120ms" } as React.CSSProperties}>
-          <div className="absolute -bottom-4 -left-4 size-full rounded-4xl border border-border" aria-hidden="true" />
-          <div className="relative overflow-hidden rounded-4xl border border-border shadow-lift">
+        <div className="animate-fade-up stagger relative pl-6" style={{ "--delay": "120ms" } as React.CSSProperties}>
+          <div className="relative overflow-hidden rounded-4xl border border-border">
             <Image
               src="/assets/hero.webp"
               alt="Helados artesanales de Rumba Habana"
@@ -69,8 +65,12 @@ export function Hero() {
               height={1200}
               priority
               sizes="(min-width: 768px) 45vw, 100vw"
-              className="aspect-[4/5] w-full object-cover md:aspect-[4/5]"
+              className="aspect-[4/5] w-full object-cover"
             />
+          </div>
+          {/* Rumbín saluda desde la esquina de la foto. */}
+          <div className="absolute -bottom-2 left-0">
+            <Rumbin pose="saludando" alto={190} alt="Rumbín, la mascota de Rumba Habana, te saluda" className="h-auto" />
           </div>
         </div>
       </PageContainer>

@@ -55,11 +55,12 @@ export default function CartPage() {
       <PageContainer className="py-16">
         <EmptyState
           icon={ShoppingBag}
-          title="Tu carrito está vacío"
-          description="Parece que no agregaste nada todavía. Vamos a solucionarlo."
+          rumbin="goloso"
+          title="¡Tu carrito está con hambre!"
+          description="Todavía no sumaste nada. ¿Te animás a una bocha?"
           action={
             <Button asChild size="lg" className="rounded-full">
-              <Link href="/catalog">Explorar el menú</Link>
+              <Link href="/catalog">Ver el menú</Link>
             </Button>
           }
         />

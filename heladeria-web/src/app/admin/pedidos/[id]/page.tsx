@@ -68,7 +68,7 @@ export default function AdminOrderDetailPage() {
     return (
       <div className="space-y-6">
         <Skeleton className="h-8 w-48" />
-        <Skeleton className="h-96 w-full rounded-2xl" />
+        <Skeleton className="h-96 w-full rounded-lg" />
       </div>
     );
   }
@@ -85,13 +85,13 @@ export default function AdminOrderDetailPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <Button variant="ghost" size="sm" className="rounded-full" onClick={() => router.back()}>
+        <Button variant="ghost" size="sm" className="" onClick={() => router.back()}>
           <ArrowLeft className="size-4" />
           Volver
         </Button>
         {order.canal === "MOSTRADOR" && (
           <>
-            <Button variant="outline" size="sm" className="rounded-full" onClick={() => window.print()}>
+            <Button variant="outline" size="sm" className="" onClick={() => window.print()}>
               <Printer className="size-4" />
               Imprimir ticket
             </Button>
@@ -102,8 +102,8 @@ export default function AdminOrderDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <h3 className="mb-4 font-display text-lg font-semibold">Detalle del pedido</h3>
+          <div className="rounded-lg border border-border bg-card p-6">
+            <h3 className="mb-4 text-lg font-semibold">Detalle del pedido</h3>
             <dl className="space-y-3 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Pedido #</dt>
@@ -183,8 +183,8 @@ export default function AdminOrderDetailPage() {
             </dl>
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <h3 className="mb-4 font-display text-lg font-semibold">Productos</h3>
+          <div className="rounded-lg border border-border bg-card p-6">
+            <h3 className="mb-4 text-lg font-semibold">Productos</h3>
             <div className="space-y-4">
               {order.detalles.map((d) => (
                 <div key={d.idDetalle} className="flex items-start justify-between gap-4">
@@ -208,8 +208,8 @@ export default function AdminOrderDetailPage() {
         </div>
 
         <div className="space-y-6 lg:sticky lg:top-24 lg:h-fit">
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <h3 className="mb-4 font-display text-lg font-semibold">Estado actual</h3>
+          <div className="rounded-lg border border-border bg-card p-6">
+            <h3 className="mb-4 text-lg font-semibold">Estado actual</h3>
             <div className="flex items-center gap-2">
               <Package className="size-5 text-muted-foreground" />
               <OrderStatusBadge status={ultimoEstado} />
@@ -224,7 +224,7 @@ export default function AdminOrderDetailPage() {
                 <h4 className="mb-3 text-sm font-semibold">Cambiar estado</h4>
                 <div className="flex gap-2">
                   <Select value={nuevoEstado} onValueChange={setNuevoEstado}>
-                    <SelectTrigger className="h-10 flex-1 rounded-full">
+                    <SelectTrigger className="h-10 flex-1 ">
                       <SelectValue placeholder="Seleccionar..." />
                     </SelectTrigger>
                     <SelectContent>
@@ -234,10 +234,10 @@ export default function AdminOrderDetailPage() {
                     </SelectContent>
                   </Select>
                   {nuevoEstado === "CANCELADO" && (
-                    <input value={motivo} onChange={(event) => setMotivo(event.target.value)} placeholder="Motivo" className="h-10 min-w-0 flex-1 rounded-full border border-input bg-background px-3 text-sm" required />
+                    <input value={motivo} onChange={(event) => setMotivo(event.target.value)} placeholder="Motivo" className="h-10 min-w-0 flex-1  border border-input bg-background px-3 text-sm" required />
                   )}
                   <Button
-                    className="rounded-full shrink-0"
+                    className="shrink-0"
                      onClick={() => {
                        if (!nuevoEstado) return;
                        if (!confirm(`¿Confirmás cambiar el estado a ${ESTADO_LABELS[nuevoEstado] ?? nuevoEstado}?`)) return;
@@ -257,8 +257,8 @@ export default function AdminOrderDetailPage() {
             )}
           </div>
 
-          <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">
-            <h3 className="mb-4 font-display text-lg font-semibold">Línea de tiempo</h3>
+          <div className="rounded-lg border border-border bg-card p-6">
+            <h3 className="mb-4 text-lg font-semibold">Línea de tiempo</h3>
             <div className="space-y-4">
               {[...order.historial].reverse().map((h, i) => (
                 <div key={h.idHist} className="relative flex gap-4">

@@ -1,19 +1,15 @@
 import Link from "next/link";
-import { IceCream } from "lucide-react";
+import { Logo } from "@/components/brand/Logo";
 import { PageContainer } from "@/components/shared/PageContainer";
 
 export function Footer() {
   return (
-    <footer className="mt-20 border-t border-border bg-primary text-primary-foreground">
+    <footer className="mt-20 bg-primary text-primary-foreground">
+      <div aria-hidden="true" className="toldo h-2.5" />
       <PageContainer className="py-14">
         <div className="grid gap-10 md:grid-cols-[1.4fr_1fr_1fr]">
           <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <span className="grid size-9 place-items-center rounded-xl bg-primary-foreground/10 text-primary-foreground">
-                <IceCream className="size-5" />
-              </span>
-              <span className="font-display text-xl font-semibold">Rumba Habana</span>
-            </div>
+            <Logo tamano="md" sobreOscuro />
             <p className="max-w-xs text-sm text-primary-foreground/70">
               Helados artesanales elaborados diariamente con ingredientes naturales. Pedí online y recibilo en tu casa.
             </p>

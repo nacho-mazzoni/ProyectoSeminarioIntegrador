@@ -91,10 +91,10 @@ export function HistorialDialog({
             <div className="flex items-center justify-between text-sm text-muted-foreground">
               <span>{data.total} movimientos · página {data.pagina + 1} de {Math.max(data.totalPaginas, 1)}</span>
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" className="rounded-full" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)}>
+                <Button variant="outline" size="sm" className="" disabled={pagina === 0} onClick={() => setPagina((p) => p - 1)}>
                   <ChevronLeft className="size-4" /> Anterior
                 </Button>
-                <Button variant="outline" size="sm" className="rounded-full" disabled={pagina + 1 >= data.totalPaginas} onClick={() => setPagina((p) => p + 1)}>
+                <Button variant="outline" size="sm" className="" disabled={pagina + 1 >= data.totalPaginas} onClick={() => setPagina((p) => p + 1)}>
                   Siguiente <ChevronRight className="size-4" />
                 </Button>
               </div>

@@ -1,143 +1,230 @@
 "use client";
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { Package, AlertCircle } from "lucide-react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AlertCircle, ArrowRight, Bell, BellOff, Package } from "lucide-react";
+import { toast } from "sonner";
 import { api } from "@/services/api";
-import { formatPrice } from "@/lib/cart-utils";
-import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Skeleton } from "@/components/ui/skeleton";
-import { EmptyState } from "@/components/shared/EmptyState";
 import { useAuth } from "@/context/auth-context";
+import { formatPrice } from "@/lib/cart-utils";
 import { CONSUMIDOR_FINAL } from "@/lib/mostrador-utils";
-import type { CanalVenta } from "@/lib/types";
+import { COLUMNAS_COLA, agruparCola, etiquetaEspera, minutosDesde, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import type { PedidoResponse } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { DataTable, type Columna } from "@/components/admin/DataTable";
+import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { PedidoPanel } from "@/components/pedidos/PedidoPanel";
+import { EmptyState } from "@/components/shared/EmptyState";
+import { StatusBadge } from "@/components/shared/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 
-const ESTADOS = ["PENDIENTE", "PAGADO", "RECHAZADO", "EN_PREPARACION", "EN_CAMINO", "LISTO_PARA_RETIRO", "ENTREGADO", "CANCELADO"];
-const ESTADO_LABELS: Record<string, string> = { PENDIENTE: "Pendiente", PAGADO: "Pagado", RECHAZADO: "Rechazado", EN_PREPARACION: "En preparación", EN_CAMINO: "En camino", LISTO_PARA_RETIRO: "Listo para retiro", ENTREGADO: "Entregado", CANCELADO: "Cancelado" };
+const SONIDO_KEY = "rumba-habana-sonido-pedidos";
 
-function getUltimoEstado(historial: { estado: string }[]): string {
-  return historial.length > 0 ? historial[historial.length - 1].estado : "";
+/** Short two-tone beep (no audio file needed). Browsers only allow it after the user interacted with the page. */
+function sonar() {
+  try {
+    const ctx = new AudioContext();
+    [660, 880].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.16);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(ctx.currentTime + i * 0.18);
+      osc.stop(ctx.currentTime + i * 0.18 + 0.17);
+    });
+    setTimeout(() => ctx.close(), 600);
+  } catch { /* no audio available */ }
 }
 
 export default function AdminOrdersPage() {
-  const [filtroEstado, setFiltroEstado] = useState("TODOS");
-  const [filtroCanal, setFiltroCanal] = useState<"TODOS" | CanalVenta>("TODOS");
-  const { isReady, isAuthenticated } = useAuth();
-  const router = useRouter();
+  return (
+    <Suspense fallback={<Skeleton className="h-64" />}>
+      <Pedidos />
+    </Suspense>
+  );
+}
 
-  const { data: orders = [], isLoading, error } = useQuery({
-    queryKey: ["admin-orders", filtroEstado, filtroCanal],
-    queryFn: () => api.admin.pedidos.listar(
-      filtroEstado === "TODOS" ? undefined : filtroEstado,
-      filtroCanal === "TODOS" ? undefined : filtroCanal,
-    ),
+function Pedidos() {
+  const { isReady, isAuthenticated } = useAuth();
+  const queryClient = useQueryClient();
+  const busquedaUrl = useSearchParams().get("q") ?? "";
+  const [vista, setVista] = useState<"cola" | "lista">(busquedaUrl ? "lista" : "cola");
+  const [seleccionadoId, setSeleccionadoId] = useState<number | null>(null);
+  const [sonido, setSonido] = useState(false);
+  const [ahora, setAhora] = useState(() => Date.now());
+
+  // Today's orders of both channels: the queue shows the online ones, the list all of them.
+  const { data: pedidos = [], isLoading, error } = useQuery({
+    queryKey: ["admin-orders", "hoy"],
+    queryFn: () => api.admin.pedidos.listar(),
     refetchInterval: 30_000,
     enabled: isReady && isAuthenticated,
   });
+  const online = useMemo(() => pedidos.filter((p) => p.canal !== "MOSTRADOR"), [pedidos]);
+  const cola = useMemo(() => agruparCola(online), [online]);
+  const seleccionado = pedidos.find((p) => p.idPedido === seleccionadoId) ?? null;
+
+  useEffect(() => {
+    const id = setInterval(() => setAhora(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    try { setSonido(localStorage.getItem(SONIDO_KEY) === "1"); } catch { /* ignore */ }
+  }, []);
+
+  // New online orders: a toast always, a beep only when the person turned the sound on.
+  const vistos = useRef<Set<number> | null>(null);
+  useEffect(() => {
+    if (isLoading) return;
+    const ids = new Set(online.map((p) => p.idPedido));
+    if (vistos.current) {
+      const nuevos = online.filter((p) => !vistos.current!.has(p.idPedido));
+      if (nuevos.length > 0) {
+        toast(`${nuevos.length === 1 ? "Nuevo pedido online" : `${nuevos.length} pedidos online nuevos`}`);
+        if (sonido) sonar();
+      }
+    }
+    vistos.current = ids;
+  }, [online, isLoading, sonido]);
+
+  const cambiar = useMutation({
+    mutationFn: ({ pedido, estado, motivo }: { pedido: PedidoResponse; estado: string; motivo?: string }) =>
+      api.admin.pedidos.cambiarEstado(pedido.idPedido, { estado, motivo }),
+    onSuccess: (actualizado) => {
+      queryClient.setQueryData<PedidoResponse[]>(["admin-orders", "hoy"], (prev) =>
+        prev?.map((p) => (p.idPedido === actualizado.idPedido ? actualizado : p)));
+      queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof Error ? err.message : "No se pudo cambiar el estado");
+      queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
+  });
+  const onCambiarEstado = (pedido: PedidoResponse, estado: string, motivo?: string) =>
+    cambiar.mutate({ pedido, estado, motivo }, { onSuccess: () => { if (estado === "CANCELADO") setSeleccionadoId(null); } });
+
+  const alternarSonido = () => {
+    setSonido((prev) => {
+      try { localStorage.setItem(SONIDO_KEY, prev ? "0" : "1"); } catch { /* ignore */ }
+      if (!prev) sonar(); // Confirms it works and unlocks the audio of the page.
+      return !prev;
+    });
+  };
+
+  const columnas: Columna<PedidoResponse>[] = [
+    { id: "hora", header: "Hora", cell: (p) => <span className="tabular-nums text-muted-foreground">{new Date(p.fecha).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}</span>, orden: (p) => p.fecha },
+    { id: "seguimiento", header: "Pedido", cell: (p) => <span className="font-medium">{p.numeroSeguimiento ?? `#${p.idPedido}`}</span>, orden: (p) => p.numeroSeguimiento ?? p.idPedido },
+    { id: "cliente", header: "Cliente", cell: (p) => p.cliente ?? <span className="text-muted-foreground">{CONSUMIDOR_FINAL}</span>, orden: (p) => p.cliente ?? "", ocultarDebajo: "md" },
+    { id: "canal", header: "Canal", cell: (p) => p.canal === "MOSTRADOR" ? <StatusBadge tono="neutro">Mostrador</StatusBadge> : <span className="text-sm capitalize">Online · {p.metodoEntrega}</span>, ocultarDebajo: "sm" },
+    { id: "total", header: "Total", cell: (p) => <span className="tabular-nums">{formatPrice(p.total)}</span>, orden: (p) => p.total, align: "right" },
+    { id: "estado", header: "Estado", cell: (p) => <OrderStatusBadge status={ultimoEstado(p)} />, orden: (p) => ultimoEstado(p) },
+  ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-title">Pedidos</h2>
-        <p className="text-sm text-muted-foreground">Pedidos del día de hoy, online y de mostrador.</p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-           <Select value={filtroEstado} onValueChange={setFiltroEstado}>
-          <SelectTrigger className="w-48 h-10 rounded-full">
-            <SelectValue placeholder="Todos los estados" />
-          </SelectTrigger>
-          <SelectContent>
-             <SelectItem value="TODOS">Todos los estados</SelectItem>
-             {ESTADOS.map((e) => (
-               <SelectItem key={e} value={e}>{ESTADO_LABELS[e]}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select value={filtroCanal} onValueChange={(v) => setFiltroCanal(v as "TODOS" | CanalVenta)}>
-          <SelectTrigger className="w-48 h-10 rounded-full">
-            <SelectValue placeholder="Todos los canales" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="TODOS">Todos los canales</SelectItem>
-            <SelectItem value="ONLINE">Online</SelectItem>
-            <SelectItem value="MOSTRADOR">Mostrador</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="overflow-x-auto rounded-2xl border border-border bg-card shadow-soft">
-        {isLoading ? (
-          <div className="p-6 space-y-4">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <Skeleton key={i} className="h-12 w-full" />
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-title">Pedidos</h2>
+          <p className="text-sm text-muted-foreground">Cola de pedidos online de hoy. Se actualiza sola cada 30 segundos.</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" aria-pressed={sonido} onClick={alternarSonido} title="Sonido al llegar un pedido online">
+            {sonido ? <Bell /> : <BellOff />}
+            Sonido {sonido ? "activado" : "apagado"}
+          </Button>
+          <div className="inline-flex rounded-md border border-border p-0.5" role="tablist" aria-label="Vista de pedidos">
+            {(["cola", "lista"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={vista === v}
+                onClick={() => setVista(v)}
+                className={cn("rounded px-3 py-1.5 text-sm font-medium", vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+              >
+                {v === "cola" ? "Cola" : "Lista"}
+              </button>
             ))}
           </div>
-        ) : error ? (
-          <div className="py-12">
-            <EmptyState icon={AlertCircle} title="Error al cargar" description={error.message} />
-          </div>
-        ) : orders.length === 0 ? (
-          <div className="py-12">
-             <EmptyState icon={Package} title="Sin pedidos hoy" description={filtroEstado !== "TODOS" || filtroCanal !== "TODOS" ? "No hay pedidos de hoy con esos filtros." : "Esta vista muestra solo los pedidos de hoy; los anteriores no se listan."} />
-          </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-16">ID</TableHead>
-                <TableHead>Cliente</TableHead>
-                 <TableHead>Seguimiento</TableHead><TableHead>Fecha</TableHead>
-                <TableHead>Total</TableHead>
-                <TableHead>Canal</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead className="text-right w-24">Acción</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-                {orders.map((o) => (
-                <TableRow
-                  key={o.idPedido}
-                  className="cursor-pointer"
-                  onPointerEnter={() => router.prefetch(`/admin/pedidos/${o.idPedido}`)}
-                  onClick={() => router.push(`/admin/pedidos/${o.idPedido}`)}
-                >
-                   <TableCell className="text-muted-foreground">#{o.idPedido}</TableCell>
-                   <TableCell className="font-medium">{o.cliente ?? <span className="text-muted-foreground">{CONSUMIDOR_FINAL}</span>}</TableCell>
-                   <TableCell className="text-sm text-muted-foreground">{o.numeroSeguimiento ?? `RH-${o.idPedido}`}</TableCell>
-                  <TableCell className="text-sm text-muted-foreground">
-                    {new Date(o.fecha).toLocaleDateString("es-AR", {
-                      day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
-                    })}
-                  </TableCell>
-                  <TableCell>{formatPrice(o.total)}</TableCell>
-                  <TableCell className="text-sm">
-                    {o.canal === "MOSTRADOR" ? (
-                      <Badge variant="secondary" className="rounded-full">Mostrador</Badge>
-                    ) : (
-                      <span className="capitalize">Online · {o.metodoEntrega}</span>
-                    )}
-                  </TableCell>
-                  <TableCell><OrderStatusBadge status={getUltimoEstado(o.historial)} /></TableCell>
-                  <TableCell className="text-right">
-                    <Button asChild variant="outline" size="sm" className="rounded-full" onClick={(e) => e.stopPropagation()}>
-                      <Link href={`/admin/pedidos/${o.idPedido}`}>Ver</Link>
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
+        </div>
       </div>
+
+      {error ? (
+        <EmptyState icon={AlertCircle} title="Error al cargar" description={error.message} />
+      ) : vista === "lista" ? (
+        <DataTable
+          columnas={columnas}
+          datos={pedidos}
+          idFila={(p) => p.idPedido}
+          cargando={isLoading}
+          onFila={(p) => setSeleccionadoId(p.idPedido)}
+          textoBusqueda={(p) => `${p.numeroSeguimiento ?? ""} ${p.idPedido} ${p.cliente ?? ""}`}
+          busquedaInicial={busquedaUrl}
+          placeholderBusqueda="Buscar por pedido o cliente…"
+          ordenInicial={{ columna: "hora", asc: false }}
+          vacio={<EmptyState icon={Package} title="Sin pedidos hoy" description="Esta vista muestra solo los pedidos de hoy." />}
+        />
+      ) : isLoading ? (
+        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-64" />)}</div>
+      ) : (
+        <div className="grid items-start gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {COLUMNAS_COLA.map((col) => {
+            const items = cola[col.id];
+            return (
+              <section key={col.id} aria-label={col.titulo} className="rounded-lg border border-border bg-secondary/40">
+                <h3 className="flex items-center justify-between px-3 py-2 text-sm font-semibold">
+                  {col.titulo}
+                  <span className="grid min-w-6 place-items-center rounded bg-card px-1.5 text-xs tabular-nums">{items.length}</span>
+                </h3>
+                <ul className="space-y-2 p-2 pt-0">
+                  {items.length === 0 && <li className="px-1 py-4 text-center text-xs text-muted-foreground">Sin pedidos</li>}
+                  {items.map((p) => {
+                    const accion = siguienteAccion(p);
+                    const espera = minutosDesde(p.fecha, ahora);
+                    const urgente = col.id !== "entregado" && espera >= 30;
+                    return (
+                      <li key={p.idPedido} className="rounded-md border border-border bg-card">
+                        <button type="button" onClick={() => setSeleccionadoId(p.idPedido)} className="block w-full space-y-1 p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold">{p.numeroSeguimiento ?? `#${p.idPedido}`}</span>
+                            <span className={cn("text-xs tabular-nums", urgente ? "font-semibold text-destructive" : "text-muted-foreground")}>
+                              {col.id === "entregado" ? new Date(p.fecha).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) : etiquetaEspera(espera)}
+                            </span>
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">{p.cliente ?? CONSUMIDOR_FINAL}</span>
+                          <span className="block truncate text-xs">{p.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</span>
+                          <span className="flex items-center justify-between text-xs">
+                            <span className="capitalize text-muted-foreground">{p.metodoEntrega}</span>
+                            <span className="text-sm font-semibold tabular-nums">{formatPrice(p.total)}</span>
+                          </span>
+                        </button>
+                        {accion && (
+                          <Button
+                            className="h-9 w-full rounded-t-none"
+                            disabled={cambiar.isPending}
+                            onClick={() => onCambiarEstado(p, accion.estado)}
+                          >
+                            {accion.etiqueta}
+                            <ArrowRight />
+                          </Button>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      )}
+
+      <PedidoPanel pedido={seleccionado} procesando={cambiar.isPending} onClose={() => setSeleccionadoId(null)} onCambiarEstado={onCambiarEstado} />
     </div>
   );
 }

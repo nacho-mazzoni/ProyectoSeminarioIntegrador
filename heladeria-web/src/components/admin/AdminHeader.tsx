@@ -1,55 +1,50 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Menu } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
+import { ADMIN_LINKS, esActivo } from "@/components/admin/nav";
 import { Button } from "@/components/ui/button";
 
-export function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
+interface AdminHeaderProps {
+  onMenuClick?: () => void;
+  onBuscar?: () => void;
+}
+
+/** Barra superior compacta: sección actual, búsqueda rápida (Ctrl K) y usuario. */
+export function AdminHeader({ onMenuClick, onBuscar }: AdminHeaderProps) {
   const pathname = usePathname();
   const { user } = useAuth();
-
-  const titles: Record<string, string> = {
-    "/admin": "Dashboard",
-    "/admin/mostrador": "Mostrador",
-    "/admin/caja": "Caja",
-    "/admin/productos": "Productos",
-    "/admin/pedidos": "Pedidos",
-    "/admin/sabores": "Sabores",
-    "/admin/adicionales": "Adicionales",
-    "/admin/categorias": "Categorías",
-    "/admin/zonas": "Zonas de envío",
-    "/admin/usuarios": "Usuarios",
-    "/admin/promociones": "Promociones",
-  };
-
-  const title = Object.entries(titles).find(([path]) =>
-    path === "/admin" ? pathname === "/admin" : pathname.startsWith(path),
-  )?.[1] ?? "Admin";
-
-  const emailFirst = (user?.email ?? "A")[0].toUpperCase();
+  const titulo = ADMIN_LINKS.find((l) => esActivo(l.href, pathname))?.label ?? "Panel";
 
   return (
-    <header className="flex h-16 items-center justify-between border-b border-border bg-card px-6">
-      <div className="flex items-center gap-3">
+    <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-border bg-card px-3 sm:px-4">
+      <div className="flex min-w-0 items-center gap-2">
         {onMenuClick && (
-          <Button variant="ghost" size="icon" className="rounded-full lg:hidden" onClick={onMenuClick}>
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={onMenuClick} aria-label="Abrir menú">
             <Menu className="size-5" />
           </Button>
         )}
-        <h1 className="font-display text-xl font-semibold">{title}</h1>
+        <h1 className="truncate text-base font-semibold">{titulo}</h1>
       </div>
-      <div className="flex items-center gap-3">
-        <Badge variant="secondary" className="rounded-full">{user?.rol === "CAJERO" ? "Cajero" : "Admin"}</Badge>
-        <div className="flex items-center gap-2">
-          <Avatar className="size-8">
-            <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">
-              {emailFirst}
-            </AvatarFallback>
-          </Avatar>
-          <span className="hidden text-sm font-medium sm:block">{user?.email}</span>
+      <div className="flex items-center gap-2">
+        {onBuscar && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 gap-2 px-2.5 text-muted-foreground"
+            onClick={onBuscar}
+            aria-label="Buscar o ir a… (Ctrl K)"
+          >
+            <Search className="size-3.5" />
+            <span className="hidden sm:inline">Buscar o ir a…</span>
+            <kbd className="hidden rounded bg-secondary px-1.5 text-[0.65rem] font-semibold sm:inline">Ctrl K</kbd>
+          </Button>
+        )}
+        <div className="flex items-center gap-2 text-sm">
+          <span className="hidden rounded bg-secondary px-1.5 py-0.5 text-xs font-semibold sm:inline">{user?.rol === "CAJERO" ? "Cajero" : "Admin"}</span>
+          <span className="hidden max-w-48 truncate text-muted-foreground md:block">{user?.email}</span>
         </div>
       </div>
     </header>

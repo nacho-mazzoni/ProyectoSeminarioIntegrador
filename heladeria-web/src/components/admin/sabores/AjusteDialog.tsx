@@ -158,7 +158,7 @@ export function AjusteDialog({
               )}
             </div>
             <DialogFooter>
-              <Button type="submit" className="rounded-full" disabled={mutation.isPending || resultado < 0}>
+              <Button type="submit" className="" disabled={mutation.isPending || resultado < 0}>
                 {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
                 {tipo === "MERMA" ? "Registrar merma" : "Registrar ajuste"}
               </Button>

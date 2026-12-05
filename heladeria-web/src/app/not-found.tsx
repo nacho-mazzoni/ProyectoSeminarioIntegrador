@@ -1,22 +1,21 @@
 import Link from "next/link";
+import { Rumbin } from "@/components/brand/Rumbin";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <div className="max-w-md text-center">
-        <h1 className="text-7xl font-bold text-foreground">404</h1>
-        <h2 className="mt-4 text-xl font-semibold text-foreground">Página no encontrada</h2>
-        <p className="mt-2 text-sm text-muted-foreground">
-          La página que buscas no existe o fue movida.
+    <div className="flex min-h-[70vh] items-center justify-center px-4 py-12">
+      <div className="flex max-w-md flex-col items-center text-center">
+        <Rumbin pose="sorpresa" alto={160} alt="Rumbín, sorprendido" className="h-40 w-auto" />
+        <h1 className="mt-6 text-headline text-foreground">Esta página se derritió</h1>
+        <p className="mt-3 text-muted-foreground">
+          No encontramos lo que buscás: puede que el link esté mal o que la página se haya movido.
         </p>
-        <div className="mt-6">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Volver al inicio
-          </Link>
-        </div>
+        <Link
+          href="/"
+          className="mt-7 inline-flex h-11 items-center justify-center rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          Volver al inicio
+        </Link>
       </div>
     </div>
   );
