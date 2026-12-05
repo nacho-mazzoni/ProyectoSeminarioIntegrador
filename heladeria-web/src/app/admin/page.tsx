@@ -27,10 +27,10 @@ const ESTADO_COLORS: Record<string, string> = {
   EN_PREPARACION: "var(--muted-foreground)",
   EN_CAMINO: "var(--muted-foreground)",
   LISTO_PARA_RETIRO: "var(--muted-foreground)",
-  ENTREGADO: "var(--success)",
-  CANCELADO: "var(--destructive)",
-  PAGADO: "var(--success)",
-  RECHAZADO: "var(--destructive)",
+  ENTREGADO: "var(--primary)",
+  CANCELADO: "var(--border)",
+  PAGADO: "var(--primary)",
+  RECHAZADO: "var(--border)",
 };
 
 const MESES_OPCIONES = [
