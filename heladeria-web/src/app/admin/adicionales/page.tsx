@@ -128,7 +128,7 @@ export default function AdminAdicionalesPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="font-display text-xl font-semibold">Adicionales</h2>
+          <h2 className="text-title">Adicionales</h2>
           <p className="text-sm text-muted-foreground">Gestioná los adicionales para los productos.</p>
         </div>
         <Button onClick={openCreate} className="rounded-full">

@@ -51,7 +51,7 @@ export default function OrdersPage() {
   return (
     <AuthGate customerOnly>
       <PageContainer className="py-10">
-        <h1 className="text-3xl font-semibold sm:text-4xl">Mis pedidos</h1>
+        <h1 className="text-headline">Mis pedidos</h1>
         <p className="mt-2 text-muted-foreground">Seguí y revisá tus pedidos recientes.</p>
         {lastOrder && <div className="mt-6 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
           <p className="font-display text-lg font-semibold">{lastOrder.paymentPending ? "Pedido creado, pago pendiente" : "Pedido confirmado"}</p>

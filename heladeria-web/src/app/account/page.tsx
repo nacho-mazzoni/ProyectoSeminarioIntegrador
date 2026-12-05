@@ -81,7 +81,7 @@ export default function AccountPage() {
   return (
     <AuthGate>
       <PageContainer className="py-10">
-        <h1 className="text-3xl font-semibold sm:text-4xl">Mi perfil</h1>
+        <h1 className="text-headline">Mi perfil</h1>
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_1.4fr]">
           <div className="space-y-6">
@@ -131,7 +131,7 @@ export default function AccountPage() {
                     <Label htmlFor="telefono">Teléfono</Label>
                     <Input id="telefono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Ej: 1155551234" />
                   </div>
-                  <Button type="submit" className="rounded-full" disabled={saving}>
+                  <Button type="submit" className="rounded-full" loading={saving}>
                     {saving && <Loader2 className="size-4 animate-spin" />}
                     Guardar cambios
                   </Button>
@@ -154,7 +154,7 @@ export default function AccountPage() {
                     <Label htmlFor="pass-nueva">Nueva contraseña</Label>
                    <Input id="pass-nueva" type="password" value={passNueva} onChange={(e) => setPassNueva(e.target.value)} required minLength={8} pattern="(?=.*[A-Za-z])(?=.*\d).{8,}" />
                   </div>
-                  <Button type="submit" className="rounded-full" disabled={changingPass}>
+                  <Button type="submit" className="rounded-full" loading={changingPass}>
                     {changingPass && <Loader2 className="size-4 animate-spin" />}
                     Actualizar contraseña
                   </Button>
@@ -168,7 +168,7 @@ export default function AccountPage() {
                 <CardDescription>Eliminá tu cuenta y todos tus datos de forma permanente.</CardDescription>
               </CardHeader>
               <CardContent>
-                <Button variant="destructive" className="rounded-full" onClick={handleEliminar} disabled={deleting}>
+                <Button variant="destructive" className="rounded-full" onClick={handleEliminar} loading={deleting}>
                   {deleting && <Loader2 className="size-4 animate-spin" />}
                   <Trash2 className="size-4" />
                   Eliminar mi cuenta

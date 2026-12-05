@@ -90,7 +90,7 @@ export default function EditProductPage() {
   return (
     <div className="mx-auto max-w-lg space-y-6">
       <div>
-        <h2 className="font-display text-xl font-semibold">Editar producto</h2>
+        <h2 className="text-title">Editar producto</h2>
         <p className="text-sm text-muted-foreground">Modificá los datos del producto.</p>
       </div>
 

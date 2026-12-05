@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AlertCircle, AlertTriangle, IceCreamCone, Search, X } from "lucide-react";
@@ -20,6 +20,8 @@ export function CatalogClient() {
   const { isAuthenticated } = useAuth();
   const categoriaParam = searchParams.get("categoria");
   const [term, setTerm] = useState("");
+  // Typing stays instant; the grid re-filters at low priority.
+  const deferredTerm = useDeferredValue(term);
 
   const { data: categories = [] } = useQuery({
     queryKey: ["categories"],
@@ -35,11 +37,11 @@ export function CatalogClient() {
     return products.filter((p) => {
       const matchesCat = !categoriaParam || p.categoria.idCategoria === Number(categoriaParam);
       const matchesTerm =
-        !term.trim() ||
-        p.nombre.toLowerCase().includes(term.toLowerCase());
+        !deferredTerm.trim() ||
+        p.nombre.toLowerCase().includes(deferredTerm.toLowerCase());
       return matchesCat && matchesTerm;
     });
-  }, [products, categoriaParam, term]);
+  }, [products, categoriaParam, deferredTerm]);
 
   const setCategory = (id?: string) => {
     const params = new URLSearchParams(searchParams.toString());
@@ -48,11 +50,12 @@ export function CatalogClient() {
     } else {
       params.delete("categoria");
     }
-    router.push(`/catalog?${params.toString()}`);
+    const qs = params.toString();
+    router.replace(qs ? `/catalog?${qs}` : "/catalog", { scroll: false });
   };
 
   return (
-    <PageContainer className="py-10">
+    <PageContainer className="py-10 md:py-14">
       {!isAuthenticated && (
         <div className="mb-6 flex items-center justify-center gap-2 rounded-2xl border border-border bg-secondary px-4 py-3 text-center text-sm font-medium text-foreground">
           <AlertTriangle className="size-4 shrink-0" />
@@ -63,8 +66,9 @@ export function CatalogClient() {
         </div>
       )}
 
-      <div className="max-w-2xl space-y-2">
-        <h1 className="text-3xl font-semibold sm:text-4xl">Nuestro menú</h1>
+      <div className="max-w-2xl space-y-3 animate-fade-up">
+        <p className="eyebrow eyebrow-rule">Menú</p>
+        <h1 className="text-headline">Nuestro menú</h1>
         <p className="text-muted-foreground">Cada sabor es elaborado fresco, en pequeños lotes.</p>
       </div>
 

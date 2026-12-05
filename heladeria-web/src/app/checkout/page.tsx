@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Loader2, MapPin, MapPinPlus, ShieldAlert, Wallet } from "lucide-react";
+import { Check, CreditCard, Loader2, MapPinPlus, ShieldAlert, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useCart } from "@/context/cart-context";
@@ -184,29 +184,22 @@ export default function CheckoutPage() {
   };
 
   return (
-    <PageContainer className="py-10">
-      <h1 className="text-3xl font-semibold sm:text-4xl">Finalizar pedido</h1>
+    <PageContainer className="py-10 md:py-14">
+      <div className="animate-fade-up space-y-3">
+        <p className="eyebrow eyebrow-rule">Checkout</p>
+        <h1 className="text-headline">Finalizar pedido</h1>
+      </div>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-8">
           <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <h2 className="font-display text-xl font-semibold">Promoción</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Aplicá un código porcentual vigente.</p>
-            <div className="mt-4 flex gap-2">
-              <Input value={codigoPromocion} onChange={(e) => setCodigoPromocion(e.target.value.toUpperCase())} placeholder="CÓDIGO" disabled={!!promocion} aria-invalid={!!promoError} />
-              <Button type="button" variant={promocion ? "outline" : "default"} onClick={() => promocion ? (setPromocion(null), setPromoError("")) : applyPromotion()}>
-                {promocion ? <><Check className="size-4" /> Quitar</> : "Aplicar"}
-              </Button>
-            </div>
-            {promocion && <p className="mt-2 text-sm text-success">Descuento aplicado: {formatPrice(discount)}</p>}
-            {promoError && <p className="mt-2 text-sm text-destructive">{promoError}</p>}
-          </section>
-
-          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <div className="mb-4 flex items-center gap-2">
-              <MapPin className="size-5 text-primary" />
-              <h2 className="font-display text-xl font-semibold">Método de entrega</h2>
-            </div>
+            <header className="mb-5 flex items-center gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-semibold text-primary-foreground">1</span>
+              <div>
+                <h2 className="text-title">Método de entrega</h2>
+                <p className="text-sm text-muted-foreground">¿Lo retirás o te lo llevamos?</p>
+              </div>
+            </header>
             <RadioGroup value={metodoEntrega} onValueChange={setMetodoEntrega} className="gap-3">
               {[
                 { id: "retiro", label: "Retiro en local" },
@@ -217,7 +210,7 @@ export default function CheckoutPage() {
                   htmlFor={`entrega-${m.id}`}
                   className={cn(
                     "flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-colors",
-                    metodoEntrega === m.id ? "border-primary bg-secondary" : "border-border hover:bg-secondary/60",
+                    metodoEntrega === m.id ? "border-primary bg-secondary ring-1 ring-primary" : "border-border hover:bg-secondary/60",
                   )}
                 >
                   <RadioGroupItem id={`entrega-${m.id}`} value={m.id} />
@@ -249,7 +242,7 @@ export default function CheckoutPage() {
                           htmlFor={`addr-${a.idDireccion}`}
                           className={cn(
                             "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors",
-                            selectedAddressId === a.idDireccion ? "border-primary bg-secondary" : "border-border hover:bg-secondary/60",
+                            selectedAddressId === a.idDireccion ? "border-primary bg-secondary ring-1 ring-primary" : "border-border hover:bg-secondary/60",
                           )}
                         >
                           <RadioGroupItem id={`addr-${a.idDireccion}`} value={String(a.idDireccion)} className="mt-1" />
@@ -343,11 +336,15 @@ export default function CheckoutPage() {
             )}
           </section>
 
+
           <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
-            <div className="mb-4 flex items-center gap-2">
-              <Wallet className="size-5 text-primary" />
-              <h2 className="font-display text-xl font-semibold">Método de pago</h2>
-            </div>
+            <header className="mb-5 flex items-center gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-semibold text-primary-foreground">2</span>
+              <div>
+                <h2 className="text-title">Método de pago</h2>
+                <p className="text-sm text-muted-foreground">Elegí cómo querés pagar.</p>
+              </div>
+            </header>
             <RadioGroup value={metodoPago} onValueChange={setMetodoPago} className="gap-3">
               {[
                 { id: "efectivo", label: "Efectivo contra entrega", icon: Wallet },
@@ -358,7 +355,7 @@ export default function CheckoutPage() {
                   htmlFor={`pay-${m.id}`}
                   className={cn(
                     "flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-colors",
-                    metodoPago === m.id ? "border-primary bg-secondary" : "border-border hover:bg-secondary/60",
+                    metodoPago === m.id ? "border-primary bg-secondary ring-1 ring-primary" : "border-border hover:bg-secondary/60",
                   )}
                 >
                   <RadioGroupItem id={`pay-${m.id}`} value={m.id} />
@@ -367,6 +364,24 @@ export default function CheckoutPage() {
                 </Label>
               ))}
             </RadioGroup>
+          </section>
+
+          <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+            <header className="mb-5 flex items-center gap-3">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-semibold text-primary-foreground">3</span>
+              <div>
+                <h2 className="text-title">Promoción</h2>
+                <p className="text-sm text-muted-foreground">Aplicá un código porcentual vigente (opcional).</p>
+              </div>
+            </header>
+            <div className="flex gap-2">
+              <Input value={codigoPromocion} onChange={(e) => setCodigoPromocion(e.target.value.toUpperCase())} placeholder="CÓDIGO" disabled={!!promocion} aria-invalid={!!promoError} />
+              <Button type="button" variant={promocion ? "outline" : "default"} onClick={() => promocion ? (setPromocion(null), setPromoError("")) : applyPromotion()}>
+                {promocion ? <><Check className="size-4" /> Quitar</> : "Aplicar"}
+              </Button>
+            </div>
+            {promocion && <p className="mt-2 text-sm text-success">Descuento aplicado: {formatPrice(discount)}</p>}
+            {promoError && <p className="mt-2 text-sm text-destructive">{promoError}</p>}
           </section>
         </div>
 

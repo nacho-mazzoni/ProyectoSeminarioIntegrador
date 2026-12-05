@@ -70,7 +70,7 @@ export default function CartPage() {
   return (
     <PageContainer className="py-10">
       <div className="flex items-center justify-between">
-        <h1 className="text-3xl font-semibold sm:text-4xl">Tu carrito</h1>
+        <h1 className="text-headline">Tu carrito</h1>
         <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={clear}>
           <Trash2 className="size-4" />
           Vaciar

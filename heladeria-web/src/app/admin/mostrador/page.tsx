@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, Printer, Store } from "lucide-react";
+import { AlertCircle, CheckCircle2, Printer, Search, Store, X } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
@@ -30,6 +30,7 @@ import { CobroDialog } from "@/components/mostrador/CobroDialog";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Dialog,
@@ -58,6 +59,9 @@ export default function MostradorPage() {
   const [cobroOpen, setCobroOpen] = useState(false);
   const [ultimaVenta, setUltimaVenta] = useState<PedidoResponse | null>(null);
   const [mostrarExito, setMostrarExito] = useState(false);
+  const [busqueda, setBusqueda] = useState("");
+  const buscadorRef = useRef<HTMLInputElement>(null);
+  const busquedaDiferida = useDeferredValue(busqueda);
   const enviando = useRef(false);
 
   // Keep the ticket across a page reload (per browser tab).
@@ -75,11 +79,17 @@ export default function MostradorPage() {
   }, [items]);
 
   const enabled = isReady && isAuthenticated;
-  const productosQuery = useQuery({ queryKey: ["mostrador-productos"], queryFn: () => api.productos.listar(), enabled });
-  const saboresQuery = useQuery({ queryKey: ["sabores"], queryFn: api.sabores.listar, enabled });
+  // Stock changes with every sale (also online ones): keep it fresh on the counter.
+  const frescos = { staleTime: 30_000, refetchOnWindowFocus: true } as const;
+  const productosQuery = useQuery({ queryKey: ["mostrador-productos"], queryFn: () => api.productos.listar(), enabled, ...frescos });
+  const saboresQuery = useQuery({ queryKey: ["sabores"], queryFn: api.sabores.listar, enabled, ...frescos });
   const adicionalesQuery = useQuery({ queryKey: ["adicionales"], queryFn: api.adicionales.listar, enabled });
 
-  const grupos = useMemo(() => agruparPorCategoria(productosQuery.data ?? []), [productosQuery.data]);
+  const grupos = useMemo(() => {
+    const termino = busquedaDiferida.trim().toLowerCase();
+    const productos = (productosQuery.data ?? []).filter((p) => !termino || p.nombre.toLowerCase().includes(termino));
+    return agruparPorCategoria(productos);
+  }, [productosQuery.data, busquedaDiferida]);
   const total = totalTicket(items);
 
   const disponible = useCallback(
@@ -163,7 +173,10 @@ export default function MostradorPage() {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (atajoBloqueado(e)) return;
-      if (e.key === "Enter") {
+      if (e.key === "/") {
+        e.preventDefault();
+        buscadorRef.current?.focus();
+      } else if (e.key === "Enter") {
         e.preventDefault();
         if (items.length > 0) setCobroOpen(true);
       } else if (e.key === "Escape" && items.length > 0) {
@@ -182,9 +195,10 @@ export default function MostradorPage() {
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-xl font-semibold">Venta en mostrador</h2>
+            <h2 className="text-title">Venta en mostrador</h2>
             <p className="text-sm text-muted-foreground">
-              Tocá los productos para armar el ticket. <kbd className="rounded bg-secondary px-1.5 text-xs">Enter</kbd> cobra,{" "}
+              Tocá los productos para armar el ticket. <kbd className="rounded bg-secondary px-1.5 text-xs">/</kbd> busca,{" "}
+              <kbd className="rounded bg-secondary px-1.5 text-xs">Enter</kbd> cobra,{" "}
               <kbd className="rounded bg-secondary px-1.5 text-xs">Esc</kbd> cancela.
             </p>
           </div>
@@ -193,6 +207,43 @@ export default function MostradorPage() {
               <Printer />
               Reimprimir último ticket
             </Button>
+          )}
+        </div>
+
+        <div className="relative max-w-md">
+          <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={buscadorRef}
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setBusqueda("");
+                e.currentTarget.blur();
+              } else if (e.key === "Enter") {
+                // Quickest flow: "/" → type → Enter adds the first match.
+                const primero = grupos[0]?.productos[0];
+                if (primero && disponible(primero.idProducto) > 0) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  seleccionarProducto(primero);
+                  setBusqueda("");
+                }
+              }
+            }}
+            placeholder="Buscar producto…  ( / )"
+            aria-label="Buscar producto"
+            className="h-11 rounded-full pl-11 pr-10"
+          />
+          {busqueda && (
+            <button
+              type="button"
+              onClick={() => { setBusqueda(""); buscadorRef.current?.focus(); }}
+              aria-label="Limpiar búsqueda"
+              className="absolute right-3 top-1/2 grid size-6 -translate-y-1/2 place-items-center rounded-full text-muted-foreground hover:bg-secondary"
+            >
+              <X className="size-4" />
+            </button>
           )}
         </div>
 
@@ -205,7 +256,7 @@ export default function MostradorPage() {
         ) : productosQuery.error ? (
           <EmptyState icon={AlertCircle} title="No se pudieron cargar los productos" description={productosQuery.error.message} />
         ) : grupos.length === 0 ? (
-          <EmptyState icon={Store} title="No hay productos disponibles" description="Revisá el stock y la disponibilidad de los productos." />
+          <EmptyState icon={Store} title={busqueda ? "Sin resultados" : "No hay productos disponibles"} description={busqueda ? "Probá con otro nombre." : "Revisá el stock y la disponibilidad de los productos."} />
         ) : (
           <ProductPad grupos={grupos} enTicket={enTicket} onSelect={seleccionarProducto} />
         )}

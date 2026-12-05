@@ -51,6 +51,24 @@ export class ApiError extends Error {
   }
 }
 
+const REQUEST_TIMEOUT_MS = 15_000;
+
+/** fetch with a timeout so a stalled backend never leaves a button spinning forever. */
+async function http(input: string, init: RequestInit = {}): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (e) {
+    if (e instanceof DOMException && e.name === "AbortError") {
+      throw new ApiError("El servidor tardó demasiado en responder. Probá de nuevo.");
+    }
+    throw new ApiError("No se pudo conectar con el servidor. Revisá tu conexión.");
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handleError(res: Response): Promise<never> {
   if (res.status === 401) {
     localStorage.removeItem("token");
@@ -62,7 +80,7 @@ async function handleError(res: Response): Promise<never> {
 }
 
 async function getPublic<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await http(`${API}${path}`, {
     headers: { "Content-Type": "application/json" },
   });
   if (!res.ok) await handleError(res);
@@ -80,13 +98,13 @@ function query(params: Record<string, string | number | undefined | null>): stri
 }
 
 async function getAuth<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`, { headers: authHeaders() });
+  const res = await http(`${API}${path}`, { headers: authHeaders() });
   if (!res.ok) await handleError(res);
   return res.json();
 }
 
 async function postAuth<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await http(`${API}${path}`, {
     method: "POST",
     headers: authHeaders(),
     body: JSON.stringify(body),
@@ -96,7 +114,7 @@ async function postAuth<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function putAuth<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API}${path}`, {
+  const res = await http(`${API}${path}`, {
     method: "PUT",
     headers: authHeaders(),
     body: JSON.stringify(body),
@@ -106,12 +124,12 @@ async function putAuth<T>(path: string, body: unknown): Promise<T> {
 }
 
 async function delAuth(path: string): Promise<void> {
-  const res = await fetch(`${API}${path}`, { method: "DELETE", headers: authHeaders() });
+  const res = await http(`${API}${path}`, { method: "DELETE", headers: authHeaders() });
   if (!res.ok) await handleError(res);
 }
 
 async function patchAuth<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${API}${path}`, { method: "PATCH", headers: authHeaders(), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const res = await http(`${API}${path}`, { method: "PATCH", headers: authHeaders(), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   if (!res.ok) await handleError(res);
   return res.status === 204 ? (undefined as T) : res.json();
 }

@@ -26,12 +26,10 @@ export function SectionHeader({
         className,
       )}
     >
-      <div className={cn("max-w-2xl space-y-2", align === "center" && "mx-auto")}>
-        {eyebrow && (
-          <p className="text-sm font-semibold uppercase tracking-widest text-primary">{eyebrow}</p>
-        )}
-        <h2 className="text-3xl font-semibold text-foreground sm:text-4xl">{title}</h2>
-        {description && <p className="text-base text-muted-foreground">{description}</p>}
+      <div className={cn("max-w-2xl space-y-3", align === "center" && "mx-auto")}>
+        {eyebrow && <p className="eyebrow eyebrow-rule">{eyebrow}</p>}
+        <h2 className="text-headline text-foreground">{title}</h2>
+        {description && <p className="text-base leading-relaxed text-muted-foreground">{description}</p>}
       </div>
       {action && <div className="shrink-0">{action}</div>}
     </div>
