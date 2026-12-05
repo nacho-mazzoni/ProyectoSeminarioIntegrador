@@ -7,6 +7,7 @@ import { Package, AlertCircle } from "lucide-react";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
@@ -15,18 +16,11 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { useAuth } from "@/context/auth-context";
+import { CONSUMIDOR_FINAL } from "@/lib/mostrador-utils";
+import type { CanalVenta } from "@/lib/types";
 
-const ESTADOS = [
-  "",
-  "PENDIENTE",
-  "EN_PREPARACION",
-  "LISTO_PARA_RETIRAR",
-  "LISTO_PARA_ENVIO",
-  "EN_CAMINO",
-  "ENTREGADO",
-  "FINALIZADO",
-  "CANCELADO",
-];
+const ESTADOS = ["PENDIENTE", "PAGADO", "RECHAZADO", "EN_PREPARACION", "EN_CAMINO", "LISTO_PARA_RETIRO", "ENTREGADO", "CANCELADO"];
+const ESTADO_LABELS: Record<string, string> = { PENDIENTE: "Pendiente", PAGADO: "Pagado", RECHAZADO: "Rechazado", EN_PREPARACION: "En preparación", EN_CAMINO: "En camino", LISTO_PARA_RETIRO: "Listo para retiro", ENTREGADO: "Entregado", CANCELADO: "Cancelado" };
 
 function getUltimoEstado(historial: { estado: string }[]): string {
   return historial.length > 0 ? historial[historial.length - 1].estado : "";
@@ -34,11 +28,15 @@ function getUltimoEstado(historial: { estado: string }[]): string {
 
 export default function AdminOrdersPage() {
   const [filtroEstado, setFiltroEstado] = useState("TODOS");
+  const [filtroCanal, setFiltroCanal] = useState<"TODOS" | CanalVenta>("TODOS");
   const { isReady, isAuthenticated } = useAuth();
 
   const { data: orders = [], isLoading, error } = useQuery({
-    queryKey: ["admin-orders", filtroEstado],
-    queryFn: () => api.admin.pedidos.listar(filtroEstado === "TODOS" ? undefined : filtroEstado),
+    queryKey: ["admin-orders", filtroEstado, filtroCanal],
+    queryFn: () => api.admin.pedidos.listar(
+      filtroEstado === "TODOS" ? undefined : filtroEstado,
+      filtroCanal === "TODOS" ? undefined : filtroCanal,
+    ),
     refetchInterval: 30_000,
     enabled: isReady && isAuthenticated,
   });
@@ -56,10 +54,20 @@ export default function AdminOrdersPage() {
             <SelectValue placeholder="Todos los estados" />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value=" ">Todos los estados</SelectItem>
-            {ESTADOS.filter(Boolean).map((e) => (
-              <SelectItem key={e} value={e}>{e.replaceAll("_", " ")}</SelectItem>
+             <SelectItem value="TODOS">Todos los estados</SelectItem>
+             {ESTADOS.map((e) => (
+               <SelectItem key={e} value={e}>{ESTADO_LABELS[e]}</SelectItem>
             ))}
+          </SelectContent>
+        </Select>
+        <Select value={filtroCanal} onValueChange={(v) => setFiltroCanal(v as "TODOS" | CanalVenta)}>
+          <SelectTrigger className="w-48 h-10 rounded-full">
+            <SelectValue placeholder="Todos los canales" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="TODOS">Todos los canales</SelectItem>
+            <SelectItem value="ONLINE">Online</SelectItem>
+            <SelectItem value="MOSTRADOR">Mostrador</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -77,7 +85,7 @@ export default function AdminOrdersPage() {
           </div>
         ) : orders.length === 0 ? (
           <div className="py-12">
-             <EmptyState icon={Package} title="Sin pedidos" description={filtroEstado !== "TODOS" ? "No hay pedidos con ese estado." : "Todavía no hay pedidos."} />
+             <EmptyState icon={Package} title="Sin pedidos" description={filtroEstado !== "TODOS" || filtroCanal !== "TODOS" ? "No hay pedidos con esos filtros." : "Todavía no hay pedidos."} />
           </div>
         ) : (
           <Table>
@@ -87,7 +95,7 @@ export default function AdminOrdersPage() {
                 <TableHead>Cliente</TableHead>
                  <TableHead>Seguimiento</TableHead><TableHead>Fecha</TableHead>
                 <TableHead>Total</TableHead>
-                <TableHead>Entrega</TableHead>
+                <TableHead>Canal</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead className="text-right w-24">Acción</TableHead>
               </TableRow>
@@ -96,7 +104,7 @@ export default function AdminOrdersPage() {
                 {orders.map((o) => (
                 <TableRow key={o.idPedido}>
                    <TableCell className="text-muted-foreground">#{o.idPedido}</TableCell>
-                   <TableCell className="font-medium">{o.cliente}</TableCell>
+                   <TableCell className="font-medium">{o.cliente ?? <span className="text-muted-foreground">{CONSUMIDOR_FINAL}</span>}</TableCell>
                    <TableCell className="text-sm text-muted-foreground">{o.numeroSeguimiento ?? `RH-${o.idPedido}`}</TableCell>
                   <TableCell className="text-sm text-muted-foreground">
                     {new Date(o.fecha).toLocaleDateString("es-AR", {
@@ -104,7 +112,13 @@ export default function AdminOrdersPage() {
                     })}
                   </TableCell>
                   <TableCell>{formatPrice(o.total)}</TableCell>
-                  <TableCell className="text-sm capitalize">{o.metodoEntrega}</TableCell>
+                  <TableCell className="text-sm">
+                    {o.canal === "MOSTRADOR" ? (
+                      <Badge variant="secondary" className="rounded-full">Mostrador</Badge>
+                    ) : (
+                      <span className="capitalize">Online · {o.metodoEntrega}</span>
+                    )}
+                  </TableCell>
                   <TableCell><OrderStatusBadge status={getUltimoEstado(o.historial)} /></TableCell>
                   <TableCell className="text-right">
                     <Button asChild variant="outline" size="sm" className="rounded-full">

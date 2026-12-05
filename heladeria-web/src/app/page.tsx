@@ -64,7 +64,7 @@ export default function HomePage() {
         <PageContainer>
           <div className="overflow-hidden rounded-4xl bg-primary px-8 py-14 text-center text-primary-foreground sm:px-16">
             <h2 className="mx-auto max-w-2xl text-3xl font-semibold sm:text-4xl">
-              Envío gratis en pedidos sobre $50000
+               Helados artesanales, directo a tu puerta
             </h2>
             <p className="mx-auto mt-3 max-w-xl text-primary-foreground/85">
                Elegí retiro en local o delivery y conocé el costo real antes de confirmar.

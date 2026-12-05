@@ -14,15 +14,19 @@ import {
   Users,
   LogOut,
   ArrowLeft,
+  Store,
+  Wallet,
   X,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { cn } from "@/lib/utils";
+import { cn, staffHome } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const links = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/mostrador", label: "Mostrador", icon: Store },
+  { href: "/admin/caja", label: "Caja", icon: Wallet },
   { href: "/admin/productos", label: "Productos", icon: IceCream },
   { href: "/admin/pedidos", label: "Pedidos", icon: Package },
   { href: "/admin/sabores", label: "Sabores", icon: Droplets },
@@ -33,15 +37,22 @@ const links = [
   { href: "/admin/promociones", label: "Promociones", icon: BadgePercent },
 ];
 
+/** Sidebar of a cashier: counter, cash register and orders. */
+const CAJERO_LINKS = ["/admin/mostrador", "/admin/caja", "/admin/pedidos"];
+
 export function AdminSidebar({ onClose }: { onClose?: () => void }) {
   const pathname = usePathname();
-  const { logout, user } = useAuth();
+  const { user, logout } = useAuth();
   const router = useRouter();
+
+  const visibleLinks = user?.rol === "CAJERO"
+    ? links.filter((link) => CAJERO_LINKS.includes(link.href))
+    : links;
 
   return (
     <aside className="flex h-full flex-col bg-primary text-primary-foreground">
       <div className="flex items-center justify-between px-4 py-5">
-          <Link href={user?.rol === "CAJERO" ? "/admin/pedidos" : "/admin"} className="flex items-center gap-2">
+        <Link href={staffHome(user?.rol)} className="flex items-center gap-2">
           <span className="grid size-9 place-items-center rounded-xl bg-primary-foreground/15">
             <IceCream className="size-5" />
           </span>
@@ -56,7 +67,7 @@ export function AdminSidebar({ onClose }: { onClose?: () => void }) {
 
       <ScrollArea className="flex-1 px-3 py-2">
         <nav className="flex flex-col gap-1">
-          {links.filter((link) => user?.rol === "ADMINISTRADOR" || ["/admin/productos", "/admin/pedidos", "/admin/promociones"].includes(link.href)).map((link) => {
+          {visibleLinks.map((link) => {
             const isActive = link.href === "/admin" ? pathname === "/admin" : pathname.startsWith(link.href);
             return (
               <Link

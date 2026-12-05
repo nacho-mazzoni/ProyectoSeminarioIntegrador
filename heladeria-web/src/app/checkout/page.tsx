@@ -25,7 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
 
 export default function CheckoutPage() {
@@ -33,13 +33,14 @@ export default function CheckoutPage() {
   const navigate = useRouter();
   const { items, clear } = useCart();
   const { user, isAuthenticated, isReady } = useAuth();
+  const esStaff = isStaff(user?.rol);
 
   useEffect(() => {
     if (isReady) {
       if (!isAuthenticated) {
         navigate.push("/login");
-      } else if (user?.rol === "ADMINISTRADOR") {
-        navigate.push("/admin");
+      } else if (isStaff(user?.rol)) {
+        navigate.push(staffHome(user?.rol));
       }
     }
   }, [isReady, isAuthenticated, user, navigate]);
@@ -60,13 +61,13 @@ export default function CheckoutPage() {
   const { data: addresses = [], isLoading } = useQuery({
     queryKey: ["addresses"],
     queryFn: api.direcciones.listar,
-    enabled: isReady && isAuthenticated && !isStaff,
+    enabled: isReady && isAuthenticated && !esStaff,
   });
 
   const { data: zonas = [] } = useQuery({
     queryKey: ["zonas"],
     queryFn: api.zonas.listar,
-    enabled: isReady && isAuthenticated && !isStaff,
+    enabled: isReady && isAuthenticated && !esStaff,
   });
 
   const createAddress = useMutation({
@@ -88,7 +89,6 @@ export default function CheckoutPage() {
   const selectedAddress = addresses.find((a) => a.idDireccion === addressId) ?? addresses[0];
   const selectedAddressId = selectedAddress?.idDireccion;
   const selectedZone = zonas.find((z) => z.idZona === (selectedAddress?.idZona ?? 0));
-  const deliveryFee = metodoEntrega === "delivery" ? (selectedZone?.costoEnvio ?? 0) : 0;
   const subtotal = items.reduce((sum, item) => sum + item.unitPrice * item.quantity, 0);
   const discount = promocion ? (subtotal * promocion.porcDesc) / 100 : 0;
 
@@ -107,7 +107,7 @@ export default function CheckoutPage() {
     }
   };
 
-  if (isStaff) {
+  if (esStaff) {
     return (
       <PageContainer className="py-16">
         <div className="mx-auto max-w-md space-y-4 text-center">
@@ -371,7 +371,7 @@ export default function CheckoutPage() {
         </div>
 
         <div className="lg:sticky lg:top-24 lg:h-fit">
-          <OrderSummary shippingCost={shippingCost} shippingLabel={shippingLabel}>
+          <OrderSummary shippingCost={shippingCost} shippingLabel={shippingLabel} discount={discount}>
             <Button
               size="lg"
               className="w-full rounded-full"

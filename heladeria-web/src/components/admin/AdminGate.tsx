@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import type { ReactNode } from "react";
 import { useAuth } from "@/context/auth-context";
-import { usePathname } from "next/navigation";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -38,7 +38,9 @@ export function AdminGate({ children }: { children: ReactNode }) {
   }
 
   const isStaff = user?.rol === "ADMINISTRADOR" || user?.rol === "CAJERO";
-  const cashierAllowed = ["/admin/pedidos", "/admin/productos", "/admin/promociones"];
+  // Sidebar shows mostrador, caja and pedidos; productos and promociones stay reachable
+  // because the API still lets cashiers manage them.
+  const cashierAllowed = ["/admin/mostrador", "/admin/caja", "/admin/pedidos", "/admin/productos", "/admin/promociones"];
   const canAccess = user?.rol === "ADMINISTRADOR"
     || (user?.rol === "CAJERO" && cashierAllowed.some((route) => pathname === route || pathname.startsWith(`${route}/`)));
 

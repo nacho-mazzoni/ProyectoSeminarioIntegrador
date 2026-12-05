@@ -27,6 +27,20 @@ public class Producto {
     @Column(name = "max_sabores", nullable = false)
     private Integer maxSabores = 0;
 
+    @Column(name = "max_bochas")
+    private Integer maxBochas;
+
+    @Column(name = "precio_por_bocha", precision = 10, scale = 2)
+    private BigDecimal precioPorBocha;
+
+    /** Potes: gramos de helado por unidad, repartidos entre los sabores elegidos. NULL = no consume sabores por peso. */
+    @Column(name = "gramos_por_unidad")
+    private Integer gramosPorUnidad;
+
+    /** Cucuruchos y vasitos: gramos que descuenta cada bocha de su sabor. */
+    @Column(name = "gramos_por_bocha")
+    private Integer gramosPorBocha;
+
     @Column(nullable = false)
     private Boolean activo = true;
 
@@ -77,6 +91,18 @@ public class Producto {
     public void setMaxSabores(Integer maxSabores) { this.maxSabores = maxSabores; }
     public Boolean getActivo() { return activo; }
     public void setActivo(Boolean activo) { this.activo = activo; }
+
+    public Integer getMaxBochas() { return maxBochas; }
+    public void setMaxBochas(Integer maxBochas) { this.maxBochas = maxBochas; }
+
+    public BigDecimal getPrecioPorBocha() { return precioPorBocha; }
+    public void setPrecioPorBocha(BigDecimal precioPorBocha) { this.precioPorBocha = precioPorBocha; }
+
+    public Integer getGramosPorUnidad() { return gramosPorUnidad; }
+    public void setGramosPorUnidad(Integer gramosPorUnidad) { this.gramosPorUnidad = gramosPorUnidad; }
+
+    public Integer getGramosPorBocha() { return gramosPorBocha; }
+    public void setGramosPorBocha(Integer gramosPorBocha) { this.gramosPorBocha = gramosPorBocha; }
 
     public Categoria getCategoria() { return categoria; }
     public void setCategoria(Categoria categoria) { this.categoria = categoria; }

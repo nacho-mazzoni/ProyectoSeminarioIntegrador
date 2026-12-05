@@ -76,6 +76,29 @@ public class ProductoService {
         return ProductoResponse.from(producto);
     }
 
+    /**
+     * Cuanto helado consume el producto por venta: por peso (potes) o por bocha (cucuruchos, vasitos).
+     * Palitos y postres no cargan ninguno y solo usan stock_envases.
+     */
+    private void aplicarConsumoDeSabores(Producto producto, ProductoRequest request) {
+        Integer porUnidad = request.getGramosPorUnidad();
+        Integer porBocha = request.getGramosPorBocha();
+        if (porUnidad != null && porBocha != null) {
+            throw new BusinessRuleException("Cargá los gramos por unidad (pote) o por bocha, no ambos");
+        }
+        if (porUnidad != null && producto.getMaxSabores() == 0) {
+            throw new BusinessRuleException("Un producto sin sabores no puede tener gramos por unidad");
+        }
+        if (porBocha != null && producto.getMaxBochas() == null) {
+            throw new BusinessRuleException("Los gramos por bocha requieren definir el máximo de bochas");
+        }
+        if (porBocha == null && producto.getMaxBochas() != null) {
+            throw new BusinessRuleException("Indicá cuántos gramos descuenta cada bocha");
+        }
+        producto.setGramosPorUnidad(porUnidad);
+        producto.setGramosPorBocha(porBocha);
+    }
+
     @Transactional
     public ProductoResponse crearProducto(ProductoRequest request) {
         Categoria categoria = categoriaRepository.findById(request.getIdCategoria())
@@ -86,7 +109,17 @@ public class ProductoService {
         producto.setStockEnvases(request.getStockEnvases());
         producto.setPrecioBase(request.getPrecioBase());
         producto.setMaxSabores(request.getMaxSabores());
+        producto.setMaxBochas(request.getMaxBochas());
+        producto.setPrecioPorBocha(request.getPrecioPorBocha());
+        aplicarConsumoDeSabores(producto, request);
         producto.setCategoria(categoria);
+
+        if (producto.getMaxSabores() > 0 && !categoria.getRequiereSabores()) {
+            throw new BusinessRuleException("La categoría no admite sabores");
+        }
+        if (producto.getMaxSabores() == 0 && categoria.getRequiereSabores()) {
+            throw new BusinessRuleException("La categoría requiere un máximo de sabores mayor que cero");
+        }
 
         if (request.getIdsSabor() != null && !request.getIdsSabor().isEmpty()) {
             List<Sabor> sabores = saborRepository.findAllById(request.getIdsSabor());
@@ -107,7 +140,17 @@ public class ProductoService {
         producto.setStockEnvases(request.getStockEnvases());
         producto.setPrecioBase(request.getPrecioBase());
         producto.setMaxSabores(request.getMaxSabores());
+        producto.setMaxBochas(request.getMaxBochas());
+        producto.setPrecioPorBocha(request.getPrecioPorBocha());
+        aplicarConsumoDeSabores(producto, request);
         producto.setCategoria(categoria);
+
+        if (producto.getMaxSabores() > 0 && !categoria.getRequiereSabores()) {
+            throw new BusinessRuleException("La categoría no admite sabores");
+        }
+        if (producto.getMaxSabores() == 0 && categoria.getRequiereSabores()) {
+            throw new BusinessRuleException("La categoría requiere un máximo de sabores mayor que cero");
+        }
 
         if (request.getIdsSabor() != null) {
             List<Sabor> sabores = saborRepository.findAllById(request.getIdsSabor());
@@ -174,35 +217,6 @@ public class ProductoService {
         return saborRepository.findAll().stream()
                 .map(SaborResponse::from)
                 .toList();
-    }
-
-    @Transactional
-    public SaborResponse crearSabor(SaborRequest request) {
-        Sabor sabor = new Sabor();
-        sabor.setNombre(request.getNombre());
-        sabor.setStockBaldes(request.getStockBaldes());
-        sabor.setDisponible(request.getDisponible());
-        sabor.setCapBalde(request.getCapBalde());
-        return SaborResponse.from(saborRepository.save(sabor));
-    }
-
-    @Transactional
-    public SaborResponse actualizarSabor(Long id, SaborRequest request) {
-        Sabor sabor = saborRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado"));
-        sabor.setNombre(request.getNombre());
-        sabor.setStockBaldes(request.getStockBaldes());
-        sabor.setDisponible(request.getDisponible());
-        sabor.setCapBalde(request.getCapBalde());
-        return SaborResponse.from(saborRepository.save(sabor));
-    }
-
-    @Transactional
-    public void eliminarSabor(Long id) {
-        Sabor sabor = saborRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado"));
-        sabor.setDisponible(false);
-        saborRepository.save(sabor);
     }
 
     @Transactional(readOnly = true)

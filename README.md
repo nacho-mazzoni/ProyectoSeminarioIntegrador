@@ -157,8 +157,9 @@ Todos los secretos se administran desde `.env` (archivo local, ignorado por Git)
 | `JWT_EXPIRATION`        | No                | Expiración del token en milisegundos (por defecto `86400000` = 1 día).   |
 | `MP_ACCESS_TOKEN`       | No*               | Access Token de Mercado Pago (solo para pagos con Mercado Pago).         |
 | `MP_NOTIFICATION_URL`   | No                | URL de notificaciones de pago de Mercado Pago.                           |
-| `MP_WEBHOOK_SECRET`     | Si con MP         | Secreto para validar la firma HMAC de las notificaciones.                |
-| `MP_WEBHOOK_SIGNATURE_ENABLED` | No           | Variable legacy; la firma se exige automáticamente cuando hay token MP. |
+| `MP_WEBHOOK_SECRET`     | Recomendada con MP | Secreto para validar la firma HMAC (`x-signature`) de las notificaciones. Sin él no se valida la firma, pero cada pago igual se verifica contra la API de Mercado Pago. |
+| `MP_PREFERENCE_TTL_MINUTES` | No            | Minutos para pagar con Mercado Pago antes de que el pedido se cancele y se reponga el stock (por defecto `30`). |
+| `APP_CORS_ALLOWED_ORIGINS` | No             | Orígenes del frontend permitidos, separados por coma (por defecto `http://localhost:3000`). |
 | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | No | Solo para el perfil `prod` (producción).                   |
 
 \* Sin `MP_ACCESS_TOKEN` el sistema funciona con pagos en **efectivo**; la creación de
@@ -180,25 +181,30 @@ productos y promociones. No tiene acceso a usuarios, roles, reportes ni al check
 
 ---
 
-## Inicialización de la base de datos
+## Base de datos y migraciones (Flyway)
 
-En una instalación limpia, PostgreSQL se inicializa automáticamente con los scripts de
-`infra/postgres/init/`, montados en `/docker-entrypoint-initdb.d`:
+El esquema lo maneja **Flyway** desde el backend: al arrancar, la API aplica las migraciones
+pendientes. Ya no hace falta correr scripts a mano.
 
-- `01_schema.sql` — esquema completo (tablas, secuencias, funciones y constraints).
-- `02_seed.sql` — datos de demostración (productos, sabores, zonas, usuarios, pedidos…).
+| Carpeta | Contenido | Perfiles |
+|---|---|---|
+| `heladeria-api/src/main/resources/db/migration/` | Esquema (`V1__esquema_inicial.sql`) y cambios posteriores (`V2__...`, `V3__...`) | todos |
+| `heladeria-api/src/main/resources/db/seed/` | Datos de demo (`V1_1__datos_demo.sql`) | `local`, `docker` |
 
-Las bases existentes deben aplicar también las migraciones versionadas en
-`infra/postgres/migrations/` en orden (`V1`, `V2` y `V3`).
+Reglas:
 
-> **Importante:** los scripts de init solo se ejecutan **cuando el volumen se crea por
-> primera vez**. Si ya existe un volumen `postgres_data` con datos, no se vuelven a correr.
+- **Nunca editar una migración ya aplicada.** Todo cambio de esquema es un archivo nuevo
+  `V<n>__descripcion.sql` con el siguiente número libre.
+- Hibernate corre con `ddl-auto: validate`: si una entidad no coincide con la base, la API no arranca.
+- Una base que ya existía antes de Flyway se registra automáticamente como versión 1.1
+  (`baseline-on-migrate`) sin tocar sus datos.
+- Base de tests: crear la base vacía `heladeria_test`; Flyway arma el esquema al correr los tests.
 
-Para reiniciar la base desde cero (borra **todos** los datos del volumen):
+Para reiniciar la base de Docker desde cero (borra **todos** los datos del volumen):
 
 ```bash
 docker compose down -v          # elimina contenedores y volúmenes
-docker compose up -d --build    # recrea el volumen y re-ejecuta los scripts de init
+docker compose up -d --build    # la API recrea el esquema y los datos de demo
 ```
 
 ---

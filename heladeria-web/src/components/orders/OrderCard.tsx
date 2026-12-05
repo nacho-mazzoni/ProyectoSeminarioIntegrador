@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import { api } from "@/services/api";
 import type { PedidoResponse } from "@/lib/types";
 import { formatPrice } from "@/lib/cart-utils";
+import { metodoPagoLabel } from "@/lib/mostrador-utils";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
@@ -19,6 +20,11 @@ export function OrderCard({ order }: { order: PedidoResponse }) {
   const [cancelled, setCancelled] = useState(false);
   const ultimoEstado = order.historial?.[order.historial.length - 1];
   const esCancelable = ultimoEstado?.estado === "PENDIENTE" || ultimoEstado?.estado === "EN_PREPARACION";
+  const estadoPago = order.estadoPago?.toLowerCase();
+  const estadoPagoLabel = estadoPago === "aprobado" ? "Pagado"
+    : estadoPago === "rechazado" ? "Rechazado"
+      : estadoPago === "en_proceso" ? "En proceso"
+        : estadoPago === "pendiente" ? "Pendiente" : order.estadoPago;
 
   const handleCancel = async () => {
     if (!confirm("¿Estás seguro de cancelar este pedido?")) return;
@@ -70,7 +76,7 @@ export function OrderCard({ order }: { order: PedidoResponse }) {
         <div className="flex items-center gap-2">
           {order.metodoPago && (
             <span className="text-xs text-muted-foreground">
-              {order.metodoPago === "mercado_pago" ? "Mercado Pago" : "Efectivo"}
+              {metodoPagoLabel(order.metodoPago)}
               {estadoPagoLabel && ` · ${estadoPagoLabel}`}
             </span>
           )}

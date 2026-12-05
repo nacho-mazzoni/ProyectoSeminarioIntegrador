@@ -50,7 +50,7 @@ public class PedidoController {
             @AuthenticationPrincipal Usuario usuario,
             @PathVariable Long id) {
         Pedido pedido = pedidoService.findById(id);
-        if (!pedido.getCliente().getUsuario().getIdUsuario().equals(usuario.getIdUsuario())) {
+        if (!pedido.perteneceA(usuario.getIdUsuario())) {
             return ResponseEntity.status(403).build();
         }
         return ResponseEntity.ok(pedidoService.buildResponse(pedido));
@@ -81,7 +81,7 @@ public class PedidoController {
             @AuthenticationPrincipal Usuario usuario,
             @PathVariable Long id) {
         Pedido pedido = pedidoService.findById(id);
-        if (!pedido.getCliente().getUsuario().getIdUsuario().equals(usuario.getIdUsuario())) {
+        if (!pedido.perteneceA(usuario.getIdUsuario())) {
             return ResponseEntity.status(403).build();
         }
         pedido = pedidoService.cancelar(pedido);

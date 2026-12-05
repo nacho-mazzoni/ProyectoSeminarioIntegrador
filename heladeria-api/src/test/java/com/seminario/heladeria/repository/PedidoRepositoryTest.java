@@ -53,7 +53,7 @@ class PedidoRepositoryTest {
     @Test
     void sumIngresosMesActual_shouldOnlyCountEntregadoOrders() {
         // Seed: pedido 1 PENDIENTE (5000), pedido 2 ENTREGADO (2400)
-        BigDecimal ingresos = pedidoRepository.sumIngresosMesActual();
+        BigDecimal ingresos = pedidoRepository.sumIngresosMesActual(null);
 
         assertThat(ingresos).isEqualByComparingTo(new BigDecimal("2400.00"));
     }
@@ -63,7 +63,7 @@ class PedidoRepositoryTest {
         // This month's ENTREGADO orders are counted; if none, returns 0
         // The seed has pedido 2 ENTREGADO 3 days ago (current month), so it returns 2400.
         // We verify it doesn't count PENDIENTE (pedido 1 = 5000).
-        BigDecimal ingresos = pedidoRepository.sumIngresosMesActual();
+        BigDecimal ingresos = pedidoRepository.sumIngresosMesActual(null);
 
         assertThat(ingresos).isNotEqualByComparingTo(new BigDecimal("5000.00"));
         assertThat(ingresos).isNotEqualByComparingTo(new BigDecimal("7400.00"));
@@ -76,7 +76,7 @@ class PedidoRepositoryTest {
         Instant desde = from.atStartOfDay(ZoneId.systemDefault()).toInstant();
         Instant hasta = to.atStartOfDay(ZoneId.systemDefault()).toInstant();
 
-        List<Object[]> result = pedidoRepository.sumIngresosPorMes(desde, hasta);
+        List<Object[]> result = pedidoRepository.sumIngresosPorMes(desde, hasta, null);
 
         assertThat(result).isNotEmpty();
         // Current month should have pedido 2 ENTREGADO (2400)

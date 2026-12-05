@@ -41,6 +41,9 @@ class PedidoServiceTest {
     @Autowired
     private HistorialEstadoRepository historialEstadoRepository;
 
+    @Autowired
+    private com.seminario.heladeria.repository.CategoriaRepository categoriaRepository;
+
     private Cliente cliente;
     private PedidoRequest.DetalleRequest detalleRequest;
 
@@ -139,6 +142,7 @@ class PedidoServiceTest {
         PedidoRequest.DetalleRequest det = new PedidoRequest.DetalleRequest();
         det.setIdProducto(2L);
         det.setCantidad(100);
+        det.setIdsSabor(List.of(1L));
 
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
@@ -218,7 +222,7 @@ class PedidoServiceTest {
     }
 
     @Test
-    void crear_shouldPersistTrackingAndConsumeFlavorStockPerUnit() {
+    void crear_shouldPersistTrackingAndConsumeFlavorStockByWeight() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
         request.setMetodoPago("efectivo");
@@ -227,12 +231,18 @@ class PedidoServiceTest {
         Pedido pedido = pedidoService.crear(cliente, request);
 
         assertThat(pedido.getNumeroSeguimiento()).startsWith("RH-");
-        assertThat(saborRepository.findById(1L).orElseThrow().getStockBaldes()).isEqualTo(8);
-        assertThat(saborRepository.findById(2L).orElseThrow().getStockBaldes()).isEqualTo(6);
+        // 2 potes de 500 g repartidos entre 2 sabores = 500 g de cada uno
+        assertThat(saborRepository.findById(1L).orElseThrow().getStockGramos()).isEqualTo(49_500);
+        assertThat(saborRepository.findById(2L).orElseThrow().getStockGramos()).isEqualTo(39_500);
     }
 
     @Test
     void crear_shouldRejectFlavorsForCategoryThatDoesNotRequireThem() {
+        // In test-seed every category requires flavours; make Palitos (id 2) flavourless here.
+        var palitos = categoriaRepository.findById(2L).orElseThrow();
+        palitos.setRequiereSabores(false);
+        categoriaRepository.saveAndFlush(palitos);
+
         PedidoRequest.DetalleRequest detalle = new PedidoRequest.DetalleRequest();
         detalle.setIdProducto(3L);
         detalle.setCantidad(1);
@@ -268,8 +278,8 @@ class PedidoServiceTest {
 
         pedidoService.cancelar(pedido);
 
-        assertThat(saborRepository.findById(1L).orElseThrow().getStockBaldes()).isEqualTo(10);
-        assertThat(saborRepository.findById(2L).orElseThrow().getStockBaldes()).isEqualTo(8);
+        assertThat(saborRepository.findById(1L).orElseThrow().getStockGramos()).isEqualTo(50_000);
+        assertThat(saborRepository.findById(2L).orElseThrow().getStockGramos()).isEqualTo(40_000);
     }
 
     @Test

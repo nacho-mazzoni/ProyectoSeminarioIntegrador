@@ -6,6 +6,13 @@ export interface UsuarioResponse {
   telefono?: string
 }
 
+export interface CrearUsuarioRequest {
+  email: string
+  password: string
+  telefono?: string
+  idRol: number
+}
+
 export interface AuthResponse {
   token: string
   usuario: UsuarioResponse
@@ -23,6 +30,12 @@ export interface ProductoResponse {
   stockEnvases: number
   precioBase: number
   maxSabores: number
+  maxBochas?: number
+  precioPorBocha?: number
+  /** Potes: gramos de helado por unidad, repartidos entre los sabores elegidos. */
+  gramosPorUnidad?: number
+  /** Cucuruchos y vasitos: gramos que descuenta cada bocha. */
+  gramosPorBocha?: number
   activo: boolean
   categoria: CategoriaResponse
   sabores?: SaborResponse[]
@@ -31,9 +44,36 @@ export interface ProductoResponse {
 export interface SaborResponse {
   idSabor: number
   nombre: string
+  stockGramos: number
+  gramosPorBalde: number
+  stockMinimoGramos: number
+  /** stockGramos / gramosPorBalde, con 2 decimales. */
   stockBaldes: number
+  bajoMinimo: boolean
   disponible: boolean
-  capBalde?: string
+  /** true si el sistema lo apagó por quedarse sin stock (la producción lo reactiva). */
+  agotadoAuto: boolean
+}
+
+export type TipoMovimiento = "PRODUCCION" | "VENTA" | "CANCELACION" | "AJUSTE" | "MERMA"
+
+export interface MovimientoStockResponse {
+  idMovimiento: number
+  tipo: TipoMovimiento
+  /** Con signo: positivo entra stock, negativo sale. */
+  gramos: number
+  idPedido?: number | null
+  usuario?: string | null
+  motivo?: string | null
+  fecha: string
+}
+
+export interface PaginaResponse<T> {
+  contenido: T[]
+  pagina: number
+  tamanio: number
+  total: number
+  totalPaginas: number
 }
 
 export interface AdicionalResponse {
@@ -75,6 +115,12 @@ export interface HistorialResponse {
   notas?: string
 }
 
+/** Sales channel: online shop or counter (mostrador). */
+export type CanalVenta = "ONLINE" | "MOSTRADOR"
+
+/** Counter payment methods (Mercado Pago is online only). */
+export type MetodoPagoMostrador = "efectivo" | "debito" | "credito" | "transferencia"
+
 export interface PedidoResponse {
   idPedido: number
   numeroSeguimiento?: string
@@ -83,7 +129,13 @@ export interface PedidoResponse {
   metodoPago?: string
   estadoPago?: string
   total: number
-  cliente: string
+  canal?: CanalVenta
+  /** Customer e-mail; null for counter sales to walk-in customers. */
+  cliente: string | null
+  /** Staff member who charged a counter sale. */
+  vendedor?: string | null
+  montoRecibido?: number | null
+  vuelto?: number | null
   direccion: string
   promocion?: string
   detalles: DetallePedidoResponse[]
@@ -126,6 +178,8 @@ export interface Producto {
   stockEnvases: number
   precioBase: number
   maxSabores: number
+  gramosPorUnidad?: number
+  gramosPorBocha?: number
   activo: boolean
   categoria: Categoria
   sabores?: Sabor[]
@@ -134,9 +188,13 @@ export interface Producto {
 export interface Sabor {
   idSabor: number
   nombre: string
+  stockGramos: number
+  gramosPorBalde: number
+  stockMinimoGramos: number
   stockBaldes: number
+  bajoMinimo: boolean
   disponible: boolean
-  capBalde?: string
+  agotadoAuto: boolean
 }
 
 export interface Adicional {
@@ -184,7 +242,9 @@ export interface Pedido {
   fecha: string
   metodoEntrega: string
   total: number
-  cliente: string
+  canal?: CanalVenta
+  cliente: string | null
+  vendedor?: string | null
   direccion: string
   promocion?: string
   metodoPago?: string
@@ -203,6 +263,17 @@ export interface DashboardStatsResponse {
   ingresosMes: number
   pedidosPorEstado: { estado: string; cantidad: number }[]
   productosMasVendidos: { producto: string; cantidad: number }[]
+  /** Sabores bajo su stock mínimo (no depende del filtro por canal). */
+  saboresBajoMinimo: SaborBajoMinimo[]
+}
+
+export interface SaborBajoMinimo {
+  idSabor: number
+  nombre: string
+  stockGramos: number
+  stockMinimoGramos: number
+  gramosPorBalde: number
+  disponible: boolean
 }
 
 export interface IngresoMensual {
@@ -217,13 +288,30 @@ export interface ProductoRequest {
   precioBase: number
   maxSabores: number
   idCategoria: number
+  maxBochas?: number
+  precioPorBocha?: number
+  gramosPorUnidad?: number
+  gramosPorBocha?: number
 }
 
+/** Datos del sabor. El stock NO se edita acá: cambia con producción, ajustes, mermas y ventas. */
 export interface SaborRequest {
   nombre: string
-  stockBaldes: number
+  gramosPorBalde: number
+  stockMinimoGramos: number
   disponible: boolean
-  capBalde?: string
+}
+
+export interface ProduccionRequest {
+  baldes: number
+  motivo?: string
+}
+
+export interface AjusteStockRequest {
+  tipo: "AJUSTE" | "MERMA"
+  /** AJUSTE: con signo (positivo suma, negativo resta). MERMA: cantidad perdida, positiva. */
+  gramos: number
+  motivo: string
 }
 
 export interface AdicionalRequest {
@@ -330,6 +418,25 @@ export interface ReportePedidosResponse {
   pedidos: Pedido[]
   totalPages: number
   totalElements: number
+}
+
+export interface VentaMostradorRequest {
+  metodoPago: MetodoPagoMostrador
+  montoRecibido?: number
+  detalles: {
+    idProducto: number
+    cantidad: number
+    idsSabor?: number[]
+    idsAdicional?: number[]
+  }[]
+}
+
+export interface ResumenCajaResponse {
+  fecha: string
+  cantidadVentas: number
+  total: number
+  porMedio: { metodoPago: string; cantidad: number; total: number }[]
+  ventas: PedidoResponse[]
 }
 
 export interface UsuarioRequest {

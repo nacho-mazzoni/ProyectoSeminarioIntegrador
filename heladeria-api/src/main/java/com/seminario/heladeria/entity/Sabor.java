@@ -15,14 +15,22 @@ public class Sabor {
     @Column(nullable = false, length = 150)
     private String nombre;
 
-    @Column(name = "stock_baldes", nullable = false)
-    private Integer stockBaldes = 0;
+    /** Stock en gramos. Solo cambia a traves de StockService / StockSaborService (con movimiento). */
+    @Column(name = "stock_gramos", nullable = false)
+    private Integer stockGramos = 0;
+
+    @Column(name = "gramos_por_balde", nullable = false)
+    private Integer gramosPorBalde = 5000;
+
+    @Column(name = "stock_minimo_gramos", nullable = false)
+    private Integer stockMinimoGramos = 0;
 
     @Column(nullable = false)
     private Boolean disponible = true;
 
-    @Column(name = "cap_balde", length = 50)
-    private String capBalde;
+    /** true si el sistema lo marco como no disponible por quedarse sin stock. */
+    @Column(name = "agotado_auto", nullable = false)
+    private Boolean agotadoAuto = false;
 
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -49,14 +57,24 @@ public class Sabor {
     public String getNombre() { return nombre; }
     public void setNombre(String nombre) { this.nombre = nombre; }
 
-    public Integer getStockBaldes() { return stockBaldes; }
-    public void setStockBaldes(Integer stockBaldes) { this.stockBaldes = stockBaldes; }
+    public Integer getStockGramos() { return stockGramos; }
+    public void setStockGramos(Integer stockGramos) { this.stockGramos = stockGramos; }
+
+    public Integer getGramosPorBalde() { return gramosPorBalde; }
+    public void setGramosPorBalde(Integer gramosPorBalde) { this.gramosPorBalde = gramosPorBalde; }
+
+    public Integer getStockMinimoGramos() { return stockMinimoGramos; }
+    public void setStockMinimoGramos(Integer stockMinimoGramos) { this.stockMinimoGramos = stockMinimoGramos; }
 
     public Boolean getDisponible() { return disponible; }
     public void setDisponible(Boolean disponible) { this.disponible = disponible; }
 
-    public String getCapBalde() { return capBalde; }
-    public void setCapBalde(String capBalde) { this.capBalde = capBalde; }
+    public Boolean getAgotadoAuto() { return agotadoAuto; }
+    public void setAgotadoAuto(Boolean agotadoAuto) { this.agotadoAuto = agotadoAuto; }
+
+    public boolean isBajoMinimo() {
+        return stockMinimoGramos > 0 && stockGramos < stockMinimoGramos;
+    }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

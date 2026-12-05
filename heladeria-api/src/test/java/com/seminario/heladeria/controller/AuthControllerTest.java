@@ -7,6 +7,7 @@ import com.seminario.heladeria.dto.response.UsuarioResponse;
 import com.seminario.heladeria.entity.Rol;
 import com.seminario.heladeria.entity.Usuario;
 import com.seminario.heladeria.security.CustomJwtAuthenticationConverter;
+import com.seminario.heladeria.security.LoginRateLimiter;
 import com.seminario.heladeria.service.AuthService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private CustomJwtAuthenticationConverter jwtConverter;
+
+    @MockitoBean
+    private LoginRateLimiter loginRateLimiter;
 
     @Test
     void login_shouldReturnAuthResponse() throws Exception {

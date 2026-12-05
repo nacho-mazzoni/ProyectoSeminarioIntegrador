@@ -48,6 +48,9 @@ public class PromocionService {
     public PromocionResponse findByCodigo(String codigo) {
         Promocion p = promocionRepository.findVigenteByCodigo(codigo.trim().toUpperCase(), Instant.now())
                 .orElseThrow(() -> new BusinessRuleException("Promoción inválida o inactiva"));
+        if (!p.estaVigente(Instant.now())) {
+            throw new BusinessRuleException("La promoción no está vigente");
+        }
         return PromocionResponse.from(p);
     }
 

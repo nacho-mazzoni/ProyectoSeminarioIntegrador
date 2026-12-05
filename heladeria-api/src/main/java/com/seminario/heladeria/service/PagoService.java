@@ -1,163 +1,285 @@
 package com.seminario.heladeria.service;
 
-import com.mercadopago.client.preference.PreferenceClient;
-import com.mercadopago.client.payment.PaymentClient;
-import com.mercadopago.client.preference.PreferenceItemRequest;
-import com.mercadopago.client.preference.PreferenceRequest;
-import com.seminario.heladeria.exception.ResourceNotFoundException;
-import lombok.extern.slf4j.Slf4j;
 import com.mercadopago.exceptions.MPApiException;
 import com.mercadopago.exceptions.MPException;
-import com.mercadopago.resources.preference.Preference;
-import com.mercadopago.resources.payment.Payment;
-import com.seminario.heladeria.entity.Pago;
-import com.seminario.heladeria.entity.Pedido;
-import com.seminario.heladeria.repository.PagoRepository;
-import com.seminario.heladeria.repository.HistorialEstadoRepository;
-import com.seminario.heladeria.repository.DetallePedidoRepository;
-import com.seminario.heladeria.repository.ProductoRepository;
-import com.seminario.heladeria.repository.SaborRepository;
 import com.seminario.heladeria.entity.EstadoPedido;
 import com.seminario.heladeria.entity.HistorialEstado;
+import com.seminario.heladeria.entity.Pago;
+import com.seminario.heladeria.entity.Pedido;
+import com.seminario.heladeria.exception.BusinessRuleException;
+import com.seminario.heladeria.exception.ResourceNotFoundException;
+import com.seminario.heladeria.repository.HistorialEstadoRepository;
+import com.seminario.heladeria.repository.PagoRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 @Slf4j
 @Service
 public class PagoService {
 
+    public static final String MERCADO_PAGO = "mercado_pago";
+    public static final String EFECTIVO = "efectivo";
+    /** Counter payments charged on the card terminal (posnet) or by bank transfer. */
+    public static final String DEBITO = "debito";
+    public static final String CREDITO = "credito";
+    public static final String TRANSFERENCIA = "transferencia";
+    public static final Set<String> METODOS_MOSTRADOR = Set.of(EFECTIVO, DEBITO, CREDITO, TRANSFERENCIA);
+
     private final PagoRepository pagoRepository;
+    private final HistorialEstadoRepository historialEstadoRepository;
+    private final MercadoPagoGateway mercadoPagoGateway;
+    private final StockService stockService;
     private final String notificationUrl;
     private final String accessToken;
-    private final HistorialEstadoRepository historialEstadoRepository;
-    private final DetallePedidoRepository detallePedidoRepository;
-    private final ProductoRepository productoRepository;
-    private final SaborRepository saborRepository;
+    private final int preferenceTtlMinutes;
 
     public PagoService(PagoRepository pagoRepository,
+                       HistorialEstadoRepository historialEstadoRepository,
+                       MercadoPagoGateway mercadoPagoGateway,
+                       StockService stockService,
                        @Value("${mercadopago.notification-url:}") String notificationUrl,
                        @Value("${mercadopago.access-token:}") String accessToken,
-                       HistorialEstadoRepository historialEstadoRepository,
-                       DetallePedidoRepository detallePedidoRepository,
-                       ProductoRepository productoRepository,
-                       SaborRepository saborRepository) {
+                       @Value("${mercadopago.preference-ttl-minutes:30}") int preferenceTtlMinutes) {
         this.pagoRepository = pagoRepository;
+        this.historialEstadoRepository = historialEstadoRepository;
+        this.mercadoPagoGateway = mercadoPagoGateway;
+        this.stockService = stockService;
         this.notificationUrl = notificationUrl;
         this.accessToken = accessToken;
-        this.historialEstadoRepository = historialEstadoRepository;
-        this.detallePedidoRepository = detallePedidoRepository;
-        this.productoRepository = productoRepository;
-        this.saborRepository = saborRepository;
+        this.preferenceTtlMinutes = preferenceTtlMinutes;
     }
+
+    public int getPreferenceTtlMinutes() {
+        return preferenceTtlMinutes;
+    }
+
+    // ---------------------------------------------------------------------
+    // Creation
+    // ---------------------------------------------------------------------
 
     @Transactional
     public Pago crearPagoEfectivo(Pedido pedido) {
-        var existente = pagoRepository.findByPedidoIdPedido(pedido.getIdPedido());
-        if (existente.isPresent()) return existente.get();
-        Pago pago = new Pago();
-        pago.setMonto(pedido.getTotal());
-        pago.setFechaPago(Instant.now());
-        pago.setMetodoPago("efectivo");
-        pago.setEstadoPago("pendiente");
-        pago.setPedido(pedido);
-        return pagoRepository.save(pago);
+        return pagoRepository.findByPedidoIdPedido(pedido.getIdPedido())
+                .orElseGet(() -> pagoRepository.save(nuevoPago(pedido, EFECTIVO)));
     }
 
+    /**
+     * Creates the payment record and the Mercado Pago checkout preference (its link is stored
+     * in {@code init_point}). If Mercado Pago fails a {@link BusinessRuleException} is thrown,
+     * so the surrounding order transaction (order, stock, payment) rolls back.
+     */
     @Transactional
     public Pago crearPagoConMP(Pedido pedido) {
         var existente = pagoRepository.findByPedidoIdPedido(pedido.getIdPedido());
-        if (existente.isPresent()) return existente.get();
-        if (accessToken == null || accessToken.isBlank()) {
-            throw new IllegalStateException("Mercado Pago no está configurado");
+        if (existente.isPresent()) {
+            return existente.get();
         }
+        if (accessToken == null || accessToken.isBlank()) {
+            throw new BusinessRuleException("El pago con Mercado Pago no está disponible en este momento");
+        }
+        Pago pago = pagoRepository.saveAndFlush(nuevoPago(pedido, MERCADO_PAGO));
+        pago.setInitPoint(crearPreferenciaMP(pedido));
+        return pagoRepository.save(pago);
+    }
+
+    /**
+     * Records a payment already collected at the counter (cash, card on the posnet or
+     * transfer): it is approved on creation. For cash {@code montoRecibido} must cover the
+     * total; for the other methods the exact total is charged, so it is stored as received.
+     */
+    @Transactional
+    public Pago registrarPagoMostrador(Pedido pedido, String metodo, BigDecimal montoRecibido) {
+        if (!METODOS_MOSTRADOR.contains(metodo)) {
+            throw new BusinessRuleException("Medio de pago inválido para el mostrador");
+        }
+        BigDecimal recibido = pedido.getTotal();
+        if (EFECTIVO.equals(metodo)) {
+            if (montoRecibido == null) {
+                throw new BusinessRuleException("Ingresá el monto recibido en efectivo");
+            }
+            if (montoRecibido.compareTo(pedido.getTotal()) < 0) {
+                throw new BusinessRuleException("El monto recibido no alcanza para cubrir el total");
+            }
+            recibido = montoRecibido.setScale(2, RoundingMode.HALF_UP);
+        }
+        Pago pago = nuevoPago(pedido, metodo);
+        pago.setEstadoPago("aprobado");
+        pago.setMontoRecibido(recibido);
+        return pagoRepository.save(pago);
+    }
+
+    private Pago nuevoPago(Pedido pedido, String metodo) {
         Pago pago = new Pago();
         pago.setMonto(pedido.getTotal());
         pago.setFechaPago(Instant.now());
-        pago.setMetodoPago("mercado_pago");
+        pago.setMetodoPago(metodo);
         pago.setEstadoPago("pendiente");
         pago.setPedido(pedido);
-        pago = pagoRepository.saveAndFlush(pago);
-        try {
-            pago.setInitPoint(crearPreferenciaMP(pedido));
-            return pagoRepository.save(pago);
-        } catch (RuntimeException e) {
-            pagoRepository.delete(pago);
-            throw e;
-        }
+        return pago;
     }
 
     public String crearPreferenciaMP(Pedido pedido) {
         try {
-            PreferenceItemRequest item = PreferenceItemRequest.builder()
-                    .title("Pedido #" + pedido.getIdPedido())
-                    .quantity(1)
-                    .unitPrice(pedido.getTotal())
-                    .currencyId("ARS")
-                    .build();
-
-            var builder = PreferenceRequest.builder()
-                    .items(List.of(item))
-                    .externalReference(pedido.getIdPedido().toString());
-            if (!notificationUrl.isBlank()) {
-                builder.notificationUrl(notificationUrl);
-            }
-            PreferenceRequest preferenceRequest = builder.build();
-
-            PreferenceClient client = new PreferenceClient();
-            Preference preference = client.create(preferenceRequest);
-            return preference.getInitPoint();
+            OffsetDateTime expiracion = OffsetDateTime.now().plusMinutes(preferenceTtlMinutes);
+            return mercadoPagoGateway.crearPreferencia(
+                    pedido.getIdPedido(), pedido.getTotal(), notificationUrl, expiracion);
         } catch (MPException | MPApiException e) {
-            log.error("Error al crear preferencia de pago en Mercado Pago", e);
-            throw new RuntimeException("Error al crear preferencia de pago en Mercado Pago: " + e.getMessage());
+            log.error("Error al crear preferencia de pago en Mercado Pago para pedido {}", pedido.getIdPedido(), e);
+            throw new BusinessRuleException("No se pudo iniciar el pago con Mercado Pago. Intentá de nuevo en unos minutos.");
         }
+    }
+
+    // ---------------------------------------------------------------------
+    // Mercado Pago notifications
+    // ---------------------------------------------------------------------
+
+    /**
+     * Processes a Mercado Pago payment notification. Status, reference and amount are always
+     * read from the Mercado Pago API, never from the notification body.
+     *
+     * <p>Order flow (spec): PENDIENTE -> PAGADO when approved, PENDIENTE -> RECHAZADO when
+     * rejected (stock is released). Repeated notifications are ignored.</p>
+     */
+    @Transactional
+    public void procesarNotificacionMP(Long paymentId) throws MPException, MPApiException {
+        MercadoPagoGateway.PagoMP pagoMP = mercadoPagoGateway.obtenerPago(paymentId);
+
+        if (pagoMP.externalReference() == null || pagoMP.externalReference().isBlank()) {
+            log.warn("Pago MP {} sin external_reference, se ignora", paymentId);
+            return;
+        }
+
+        Long idPedido;
+        try {
+            idPedido = Long.parseLong(pagoMP.externalReference());
+        } catch (NumberFormatException e) {
+            log.warn("Pago MP {} con external_reference inválida: {}", paymentId, pagoMP.externalReference());
+            return;
+        }
+
+        Pago pago = pagoRepository.findForUpdateByPedidoIdPedido(idPedido).orElse(null);
+        if (pago == null) {
+            log.warn("Pago MP {} referencia al pedido {} que no tiene pago registrado", paymentId, idPedido);
+            return;
+        }
+        if (!MERCADO_PAGO.equals(pago.getMetodoPago())) {
+            log.warn("Pago MP {} referencia al pedido {} que no es de Mercado Pago", paymentId, idPedido);
+            return;
+        }
+        if ("aprobado".equals(pago.getEstadoPago())) {
+            log.info("Pago del pedido {} ya estaba aprobado, notificación repetida ignorada", idPedido);
+            return;
+        }
+
+        String status = pagoMP.status() == null ? "" : pagoMP.status();
+        switch (status) {
+            case "approved" -> aprobar(pago, pagoMP, paymentId);
+            case "rejected", "cancelled" -> rechazar(pago);
+            case "pending", "in_process", "authorized" -> {
+                if ("pendiente".equals(pago.getEstadoPago())) {
+                    pago.setEstadoPago("en_proceso");
+                    pagoRepository.save(pago);
+                }
+            }
+            default -> log.warn("Estado de pago MP no manejado para pedido {}: {}", idPedido, status);
+        }
+    }
+
+    private void aprobar(Pago pago, MercadoPagoGateway.PagoMP pagoMP, Long paymentId) {
+        Pedido pedido = pago.getPedido();
+
+        if (pagoMP.transactionAmount() == null || pedido.getTotal().compareTo(pagoMP.transactionAmount()) != 0) {
+            log.error("Monto de pago MP {} ({}) no coincide con el total del pedido {} ({}). No se aprueba.",
+                    paymentId, pagoMP.transactionAmount(), pedido.getIdPedido(), pedido.getTotal());
+            return;
+        }
+
+        pago.setEstadoPago("aprobado");
+        pago.setFechaPago(Instant.now());
+        pagoRepository.save(pago);
+
+        String ultimoEstado = getUltimoEstado(pedido.getIdPedido());
+        if (!EstadoPedido.PENDIENTE.name().equals(ultimoEstado)) {
+            // E.g. the order was cancelled/expired or a previous attempt was rejected, but the
+            // buyer still completed the payment: money was taken, a person has to sort it out.
+            log.error("Pago MP {} aprobado para el pedido {} en estado {}: requiere revisión/reembolso manual",
+                    paymentId, pedido.getIdPedido(), ultimoEstado);
+            return;
+        }
+
+        registrarEstado(pedido, EstadoPedido.PAGADO, "Pago aprobado via Mercado Pago (pago #" + paymentId + ")");
+    }
+
+    private void rechazar(Pago pago) {
+        if (!"pendiente".equals(pago.getEstadoPago()) && !"en_proceso".equals(pago.getEstadoPago())) {
+            return;
+        }
+        Pedido pedido = pago.getPedido();
+        pago.setEstadoPago("rechazado");
+        pagoRepository.save(pago);
+
+        if (EstadoPedido.PENDIENTE.name().equals(getUltimoEstado(pedido.getIdPedido()))) {
+            stockService.reponerPedido(pedido.getIdPedido());
+            registrarEstado(pedido, EstadoPedido.RECHAZADO, "Pago rechazado via Mercado Pago");
+        }
+    }
+
+    private void registrarEstado(Pedido pedido, EstadoPedido estado, String notas) {
+        HistorialEstado historial = new HistorialEstado();
+        historial.setFechaHora(Instant.now());
+        historial.setEstado(estado.name());
+        historial.setNotas(notas);
+        historial.setPedido(pedido);
+        historialEstadoRepository.save(historial);
+    }
+
+    private String getUltimoEstado(Long idPedido) {
+        return historialEstadoRepository
+                .findByPedidoIdPedidoOrderByFechaHoraAsc(idPedido)
+                .stream()
+                .reduce((first, second) -> second)
+                .map(HistorialEstado::getEstado)
+                .orElse(EstadoPedido.PENDIENTE.name());
+    }
+
+    // ---------------------------------------------------------------------
+    // Expiration and queries
+    // ---------------------------------------------------------------------
+
+    public Pago findById(Long idPago) {
+        return pagoRepository.findById(idPago)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado: " + idPago));
+    }
+
+    @Transactional
+    public void marcarCancelado(Pago pago) {
+        pago.setEstadoPago("cancelado");
+        pagoRepository.save(pago);
+    }
+
+    /** Mercado Pago payments still waiting for the buyer after the preference expired. */
+    @Transactional(readOnly = true)
+    public List<Pago> findPagosMPVencidos(Instant limite) {
+        return pagoRepository.findByMetodoPagoAndEstadoPagoInAndCreatedAtBefore(
+                MERCADO_PAGO, List.of("pendiente"), limite);
+    }
+
+    public Optional<Pago> findByPedido(Long idPedido) {
+        return pagoRepository.findByPedidoIdPedido(idPedido);
     }
 
     public String getInitPoint(Long idPedido) {
         return pagoRepository.findByPedidoIdPedido(idPedido).map(Pago::getInitPoint).orElse(null);
-    }
-
-    public Payment consultarPagoMP(Long idPago) throws MPException, MPApiException {
-        return new PaymentClient().get(idPago);
-    }
-
-    @Transactional
-    public void procesarWebhook(String externalReference, String estadoMP) {
-        final Long idPedido;
-        try {
-            idPedido = Long.parseLong(externalReference);
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException("Referencia externa inválida");
-        }
-        if (!"approved".equals(estadoMP) && !"rejected".equals(estadoMP)) {
-            throw new IllegalArgumentException("Estado de pago no terminal");
-        }
-        Pago pago = pagoRepository.findByPedidoIdPedido(idPedido)
-                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado para pedido " + idPedido));
-        if (!"mercado_pago".equals(pago.getMetodoPago())) {
-            throw new IllegalArgumentException("El pago no corresponde a Mercado Pago");
-        }
-        List<HistorialEstado> historial = historialEstadoRepository
-                .findByPedidoIdPedidoOrderByFechaHoraAsc(idPedido);
-        String actual = historial.isEmpty() ? null : historial.get(historial.size() - 1).getEstado();
-        if (!EstadoPedido.PENDIENTE.name().equals(actual) || !"pendiente".equals(pago.getEstadoPago())) {
-            return;
-        }
-         pago.setEstadoPago("approved".equals(estadoMP) ? "aprobado" : "rechazado");
-        pagoRepository.save(pago);
-        if ("rejected".equals(estadoMP)) {
-            liberarStockPorPagoRechazado(idPedido);
-         }
-        HistorialEstado nuevo = new HistorialEstado();
-        nuevo.setFechaHora(Instant.now());
-        nuevo.setEstado("approved".equals(estadoMP) ? EstadoPedido.PAGADO.name() : EstadoPedido.RECHAZADO.name());
-        nuevo.setNotas("approved".equals(estadoMP) ? "Pago aprobado via Mercado Pago" : "Pago rechazado via Mercado Pago");
-        nuevo.setPedido(pago.getPedido());
-        historialEstadoRepository.save(nuevo);
     }
 
     public String getEstadoPago(Long idPedido) {
@@ -170,18 +292,5 @@ public class PagoService {
         return pagoRepository.findByPedidoIdPedido(idPedido)
                 .map(Pago::getMetodoPago)
                 .orElse(null);
-    }
-
-    private void liberarStockPorPagoRechazado(Long idPedido) {
-        detallePedidoRepository.findByPedidoIdPedido(idPedido).forEach(detalle -> {
-            var producto = detalle.getProducto();
-            producto.setStockEnvases(producto.getStockEnvases() + detalle.getCantidad());
-            productoRepository.save(producto);
-            detalle.getSabores().forEach(detalleSabor -> {
-                var sabor = detalleSabor.getSabor();
-                sabor.setStockBaldes(sabor.getStockBaldes() + detalle.getCantidad());
-                saborRepository.save(sabor);
-            });
-        });
     }
 }

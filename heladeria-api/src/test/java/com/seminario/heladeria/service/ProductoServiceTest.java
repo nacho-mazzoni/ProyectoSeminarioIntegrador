@@ -3,7 +3,6 @@ package com.seminario.heladeria.service;
 import com.seminario.heladeria.dto.request.AdicionalRequest;
 import com.seminario.heladeria.dto.request.CategoriaRequest;
 import com.seminario.heladeria.dto.request.ProductoRequest;
-import com.seminario.heladeria.dto.request.SaborRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -62,13 +61,78 @@ class ProductoServiceTest {
         assertThat(result.getNombre()).isEqualTo("Nuevo Producto");
     }
 
+    private static ProductoRequest requestPote() {
+        ProductoRequest request = new ProductoRequest();
+        request.setNombre("Pote 2 Kg");
+        request.setStockEnvases(10);
+        request.setPrecioBase(new BigDecimal("8000.00"));
+        request.setMaxSabores(4);
+        request.setIdCategoria(1L);
+        return request;
+    }
+
+    @Test
+    void crearProducto_potePorPeso_guardaGramosPorUnidad() {
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(2000);
+
+        var result = productoService.crearProducto(request);
+
+        assertThat(result.getGramosPorUnidad()).isEqualTo(2000);
+        assertThat(result.getGramosPorBocha()).isNull();
+    }
+
+    @Test
+    void crearProducto_porBocha_guardaGramosPorBocha() {
+        ProductoRequest request = requestPote();
+        request.setNombre("Cucurucho");
+        request.setMaxSabores(3);
+        request.setMaxBochas(3);
+        request.setPrecioPorBocha(new BigDecimal("1800.00"));
+        request.setGramosPorBocha(220);
+
+        var result = productoService.crearProducto(request);
+
+        assertThat(result.getGramosPorBocha()).isEqualTo(220);
+        assertThat(result.getGramosPorUnidad()).isNull();
+    }
+
+    @Test
+    void crearProducto_conPesoYBocha_falla() {
+        ProductoRequest request = requestPote();
+        request.setMaxBochas(3);
+        request.setGramosPorUnidad(1000);
+        request.setGramosPorBocha(220);
+
+        assertThatThrownBy(() -> productoService.crearProducto(request))
+                .hasMessageContaining("no ambos");
+    }
+
+    @Test
+    void crearProducto_conBochasSinGramosPorBocha_falla() {
+        ProductoRequest request = requestPote();
+        request.setMaxBochas(3);
+
+        assertThatThrownBy(() -> productoService.crearProducto(request))
+                .hasMessageContaining("gramos descuenta cada bocha");
+    }
+
+    @Test
+    void crearProducto_gramosPorBochaSinMaxBochas_falla() {
+        ProductoRequest request = requestPote();
+        request.setGramosPorBocha(220);
+
+        assertThatThrownBy(() -> productoService.crearProducto(request))
+                .hasMessageContaining("máximo de bochas");
+    }
+
     @Test
     void actualizarProducto_shouldUpdateProduct() {
         ProductoRequest request = new ProductoRequest();
         request.setNombre("Producto Actualizado");
         request.setStockEnvases(20);
         request.setPrecioBase(new BigDecimal("5000.00"));
-        request.setMaxSabores(0);
+        request.setMaxSabores(1); // Helado Palito requires flavours
         request.setIdCategoria(2L);
 
         var result = productoService.actualizarProducto(1L, request);
@@ -112,20 +176,6 @@ class ProductoServiceTest {
 
         assertThat(result).isNotEmpty();
         assertThat(result).allMatch(s -> s.getDisponible() != null && s.getDisponible());
-    }
-
-    @Test
-    void crearSabor_shouldCreate() {
-        SaborRequest request = new SaborRequest();
-        request.setNombre("Nuevo Sabor");
-        request.setStockBaldes(5);
-        request.setDisponible(true);
-        request.setCapBalde("3L");
-
-        var result = productoService.crearSabor(request);
-
-        assertThat(result.getIdSabor()).isNotNull();
-        assertThat(result.getNombre()).isEqualTo("Nuevo Sabor");
     }
 
     @Test

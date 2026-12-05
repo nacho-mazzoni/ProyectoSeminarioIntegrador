@@ -4,7 +4,6 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState, type R
 import { useAuth } from "@/context/auth-context";
 import type { CartItem, ProductoResponse, SaborResponse, AdicionalResponse } from "@/lib/types";
 import { buildCartItem, lineTotal } from "@/lib/cart-utils";
-import { useAuth } from "@/context/auth-context";
 
 interface CartContextValue {
   items: CartItem[];
@@ -18,34 +17,34 @@ interface CartContextValue {
   clear: () => void;
 }
 
+/** Cart is persisted per user: `rumba-habana-cart:<idUsuario>`. */
+const STORAGE_KEY = "rumba-habana-cart";
+
 const CartContext = createContext<CartContextValue | null>(null);
 
 export function CartProvider({ children }: { children: ReactNode }) {
   const { user, isReady } = useAuth();
   const [items, setItems] = useState<CartItem[]>([]);
-  const [isLoaded, setIsLoaded] = useState(false);
-
-  const storageKey = user ? `rumba-habana-cart-${user.idUsuario}` : "rumba-habana-cart-guest";
+  const loadedKey = useRef<string | null>(null);
+  const storageKey = `${STORAGE_KEY}:${user?.idUsuario ?? "anonimo"}`;
 
   useEffect(() => {
     if (!isReady) return;
+    loadedKey.current = null;
     try {
-      const s = localStorage.getItem(storageKey);
-      if (s) { 
-        setItems(JSON.parse(s)); 
-      } else {
-        setItems([]);
-      }
+      const s = user ? localStorage.getItem(storageKey) : null;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setItems(s ? JSON.parse(s) : []);
+      loadedKey.current = storageKey;
     } catch { /* ignore */ }
-    setIsLoaded(true);
-  }, [storageKey, isReady]);
+  }, [isReady, storageKey, user]);
 
   useEffect(() => {
-    if (!isLoaded) return;
+    if (!isReady || !user || loadedKey.current !== storageKey) return;
     try {
       localStorage.setItem(storageKey, JSON.stringify(items));
     } catch { /* ignore */ }
-  }, [items, storageKey, isLoaded]);
+  }, [items, isReady, storageKey, user]);
 
   const addItem: CartContextValue["addItem"] = (product, quantity, sabores = [], adicionales = []) => {
     const next = buildCartItem(product, quantity, sabores, adicionales);

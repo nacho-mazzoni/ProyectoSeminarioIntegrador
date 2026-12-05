@@ -13,6 +13,8 @@ export function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
 
   const titles: Record<string, string> = {
     "/admin": "Dashboard",
+    "/admin/mostrador": "Mostrador",
+    "/admin/caja": "Caja",
     "/admin/productos": "Productos",
     "/admin/pedidos": "Pedidos",
     "/admin/sabores": "Sabores",
@@ -39,7 +41,7 @@ export function AdminHeader({ onMenuClick }: { onMenuClick?: () => void }) {
         <h1 className="font-display text-xl font-semibold">{title}</h1>
       </div>
       <div className="flex items-center gap-3">
-        <Badge variant="secondary" className="rounded-full">Admin</Badge>
+        <Badge variant="secondary" className="rounded-full">{user?.rol === "CAJERO" ? "Cajero" : "Admin"}</Badge>
         <div className="flex items-center gap-2">
           <Avatar className="size-8">
             <AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">

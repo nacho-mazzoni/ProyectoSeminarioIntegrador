@@ -21,6 +21,16 @@ public class ProductoRequest {
     @NotNull(message = "El límite de sabores es obligatorio") @PositiveOrZero(message = "No puede ser negativo")
     private Integer maxSabores;
 
+    private Integer maxBochas;
+
+    private BigDecimal precioPorBocha;
+
+    @Positive(message = "Debe ser un valor positivo")
+    private Integer gramosPorUnidad;
+
+    @Positive(message = "Debe ser un valor positivo")
+    private Integer gramosPorBocha;
+
     @NotNull(message = "Seleccioná una categoría")
     private Long idCategoria;
 
@@ -37,6 +47,18 @@ public class ProductoRequest {
 
     public Integer getMaxSabores() { return maxSabores; }
     public void setMaxSabores(Integer maxSabores) { this.maxSabores = maxSabores; }
+
+    public Integer getMaxBochas() { return maxBochas; }
+    public void setMaxBochas(Integer maxBochas) { this.maxBochas = maxBochas; }
+
+    public BigDecimal getPrecioPorBocha() { return precioPorBocha; }
+    public void setPrecioPorBocha(BigDecimal precioPorBocha) { this.precioPorBocha = precioPorBocha; }
+
+    public Integer getGramosPorUnidad() { return gramosPorUnidad; }
+    public void setGramosPorUnidad(Integer gramosPorUnidad) { this.gramosPorUnidad = gramosPorUnidad; }
+
+    public Integer getGramosPorBocha() { return gramosPorBocha; }
+    public void setGramosPorBocha(Integer gramosPorBocha) { this.gramosPorBocha = gramosPorBocha; }
 
     public Long getIdCategoria() { return idCategoria; }
     public void setIdCategoria(Long idCategoria) { this.idCategoria = idCategoria; }

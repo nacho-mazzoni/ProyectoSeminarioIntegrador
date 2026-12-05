@@ -10,6 +10,7 @@ import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { isStaff, staffHome } from "@/lib/utils";
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -25,7 +26,7 @@ export default function LoginPage() {
       const u = await login(email, password);
       toast.success("¡Bienvenido de vuelta!");
       router.push(
-        u.rol === "ADMINISTRADOR" ? "/admin" : u.rol === "CAJERO" ? "/admin/pedidos" : "/account",
+        isStaff(u.rol) ? staffHome(u.rol) : "/account",
       );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "No pudimos iniciar sesión. Verificá tus datos.";

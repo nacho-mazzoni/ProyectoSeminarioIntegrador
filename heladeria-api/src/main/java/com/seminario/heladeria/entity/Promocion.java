@@ -68,6 +68,13 @@ public class Promocion {
     public Instant getFechaFin() { return fechaFin; }
     public void setFechaFin(Instant fechaFin) { this.fechaFin = fechaFin; }
 
+    /** True if the promotion is active and {@code ahora} falls within its (optional) date range. */
+    public boolean estaVigente(Instant ahora) {
+        if (!Boolean.TRUE.equals(activa)) return false;
+        if (fechaInicio != null && ahora.isBefore(fechaInicio)) return false;
+        return fechaFin == null || ahora.isBefore(fechaFin);
+    }
+
     public Boolean getActiva() { return activa; }
     public void setActiva(Boolean activa) { this.activa = activa; }
 

@@ -1,6 +1,8 @@
 package com.seminario.heladeria.dto.response;
 
+import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.HistorialEstado;
+import com.seminario.heladeria.entity.Pago;
 import com.seminario.heladeria.entity.Pedido;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -13,12 +15,20 @@ public class PedidoResponse {
     private Instant fecha;
     private String metodoEntrega;
     private BigDecimal total;
+    private String canal;
+    /** Customer e-mail; null for counter sales to walk-in customers. */
     private String cliente;
+    /** E-mail of the staff member who charged a counter sale; null for online orders. */
+    private String vendedor;
     private String direccion;
     private String promocion;
     private String metodoPago;
     private String estadoPago;
     private String initPoint;
+    /** Cash handed over at the counter; null for online orders. */
+    private BigDecimal montoRecibido;
+    /** Change given back (montoRecibido - total); null for online orders. */
+    private BigDecimal vuelto;
     private List<DetallePedidoResponse> detalles;
     private List<HistorialResponse> historial;
 
@@ -29,14 +39,33 @@ public class PedidoResponse {
         r.fecha = p.getFecha();
         r.metodoEntrega = p.getMetodoEntrega();
         r.total = p.getTotal();
-        r.cliente = p.getCliente().getUsuario().getEmail();
-        r.direccion = p.getDireccion() != null
-                ? p.getDireccion().getCalle() + " " + p.getDireccion().getNumero()
-                : "Retiro en local";
+        r.canal = p.getCanal() != null ? p.getCanal().name() : CanalVenta.ONLINE.name();
+        if (p.getCliente() != null && p.getCliente().getUsuario() != null) {
+            r.cliente = p.getCliente().getUsuario().getEmail();
+        }
+        if (p.getVendedor() != null) {
+            r.vendedor = p.getVendedor().getEmail();
+        }
+        if (p.getDireccion() != null) {
+            r.direccion = p.getDireccion().getCalle() + " " + p.getDireccion().getNumero();
+        } else {
+            r.direccion = p.getCanal() == CanalVenta.MOSTRADOR ? "Venta en mostrador" : "Retiro en local";
+        }
         if (p.getPromocion() != null) {
             r.promocion = p.getPromocion().getCodigo();
         }
         return r;
+    }
+
+    /** Copies the payment data (method, status, Mercado Pago link, cash received and change). */
+    public void setPago(Pago pago) {
+        this.metodoPago = pago.getMetodoPago();
+        this.estadoPago = pago.getEstadoPago();
+        this.initPoint = pago.getInitPoint();
+        this.montoRecibido = pago.getMontoRecibido();
+        this.vuelto = pago.getMontoRecibido() != null && pago.getMonto() != null
+                ? pago.getMontoRecibido().subtract(pago.getMonto())
+                : null;
     }
 
     public Long getIdPedido() { return idPedido; }
@@ -44,7 +73,11 @@ public class PedidoResponse {
     public Instant getFecha() { return fecha; }
     public String getMetodoEntrega() { return metodoEntrega; }
     public BigDecimal getTotal() { return total; }
+    public String getCanal() { return canal; }
     public String getCliente() { return cliente; }
+    public String getVendedor() { return vendedor; }
+    public BigDecimal getMontoRecibido() { return montoRecibido; }
+    public BigDecimal getVuelto() { return vuelto; }
     public String getDireccion() { return direccion; }
     public String getPromocion() { return promocion; }
     public String getMetodoPago() { return metodoPago; }

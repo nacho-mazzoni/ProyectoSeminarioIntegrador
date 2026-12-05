@@ -3,47 +3,36 @@
 import { useParams, useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, Loader2, Package } from "lucide-react";
+import { ArrowLeft, Loader2, Package, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
+import { CONSUMIDOR_FINAL, metodoPagoLabel } from "@/lib/mostrador-utils";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/auth-context";
 
-const LABELS_ESTADO: Record<string, string> = {
-  PENDIENTE: "Pendiente",
-  EN_PREPARACION: "En preparación",
-  LISTO_PARA_RETIRAR: "Listo para retirar",
-  LISTO_PARA_ENVIO: "Listo para envío",
-  EN_CAMINO: "En camino",
-  ENTREGADO: "Entregado",
-  FINALIZADO: "Finalizado",
-  CANCELADO: "Cancelado",
+const TRANSICIONES: Record<string, (metodoEntrega: string) => string[]> = {
+  PENDIENTE: () => ["PAGADO", "RECHAZADO", "CANCELADO"],
+  PAGADO: () => ["EN_PREPARACION"],
+  EN_PREPARACION: (metodoEntrega) => [metodoEntrega === "retiro" ? "LISTO_PARA_RETIRO" : "EN_CAMINO", "CANCELADO"],
+  EN_CAMINO: () => ["ENTREGADO"],
+  LISTO_PARA_RETIRO: () => ["ENTREGADO"],
 };
 
-function getSiguientesEstados(estadoActual: string, metodoEntrega?: string): string[] {
-  const esDelivery = metodoEntrega?.toLowerCase() === "delivery";
-  switch (estadoActual) {
-    case "PENDIENTE":
-      return ["EN_PREPARACION", "CANCELADO"];
-    case "EN_PREPARACION":
-      return esDelivery
-        ? ["LISTO_PARA_ENVIO", "CANCELADO"]
-        : ["LISTO_PARA_RETIRAR", "CANCELADO"];
-    case "LISTO_PARA_RETIRAR":
-      return ["FINALIZADO"];
-    case "LISTO_PARA_ENVIO":
-      return ["EN_CAMINO"];
-    case "EN_CAMINO":
-      return ["ENTREGADO"];
-    default:
-      return [];
-  }
-}
+const ESTADO_LABELS: Record<string, string> = {
+  PAGADO: "Pagado",
+  RECHAZADO: "Rechazado",
+  EN_PREPARACION: "En preparación",
+  EN_CAMINO: "En camino",
+  LISTO_PARA_RETIRO: "Listo para retiro",
+  CANCELADO: "Cancelado",
+  ENTREGADO: "Entregado",
+};
 
 export default function AdminOrderDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -94,10 +83,21 @@ export default function AdminOrderDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Button variant="ghost" size="sm" className="rounded-full" onClick={() => router.back()}>
-        <ArrowLeft className="size-4" />
-        Volver
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button variant="ghost" size="sm" className="rounded-full" onClick={() => router.back()}>
+          <ArrowLeft className="size-4" />
+          Volver
+        </Button>
+        {order.canal === "MOSTRADOR" && (
+          <>
+            <Button variant="outline" size="sm" className="rounded-full" onClick={() => window.print()}>
+              <Printer className="size-4" />
+              Imprimir ticket
+            </Button>
+            <TicketImprimible venta={order} />
+          </>
+        )}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-6">
@@ -114,8 +114,18 @@ export default function AdminOrderDetailPage() {
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Cliente</dt>
-                <dd className="font-medium">{order.cliente}</dd>
+                <dd className="font-medium">{order.cliente ?? CONSUMIDOR_FINAL}</dd>
               </div>
+              <div className="flex justify-between">
+                <dt className="text-muted-foreground">Canal</dt>
+                <dd className="font-medium">{order.canal === "MOSTRADOR" ? "Mostrador" : "Online"}</dd>
+              </div>
+              {order.vendedor && (
+                <div className="flex justify-between">
+                  <dt className="text-muted-foreground">Atendió</dt>
+                  <dd className="font-medium">{order.vendedor}</dd>
+                </div>
+              )}
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Fecha</dt>
                 <dd className="font-medium">
@@ -143,8 +153,20 @@ export default function AdminOrderDetailPage() {
               {order.metodoPago && (
                 <div className="flex justify-between">
                   <dt className="text-muted-foreground">Método de pago</dt>
-                  <dd className="font-medium">{order.metodoPago === "mercado_pago" ? "Mercado Pago" : "Efectivo"}</dd>
+                  <dd className="font-medium">{metodoPagoLabel(order.metodoPago)}</dd>
                 </div>
+              )}
+              {order.montoRecibido != null && order.metodoPago === "efectivo" && (
+                <>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Monto recibido</dt>
+                    <dd className="font-medium">{formatPrice(order.montoRecibido)}</dd>
+                  </div>
+                  <div className="flex justify-between">
+                    <dt className="text-muted-foreground">Vuelto</dt>
+                    <dd className="font-medium">{formatPrice(order.vuelto ?? 0)}</dd>
+                  </div>
+                </>
               )}
               {order.estadoPago && (
                 <div className="flex items-center justify-between">
@@ -194,41 +216,44 @@ export default function AdminOrderDetailPage() {
 
             <Separator className="my-4" />
 
-            {(() => {
-              const siguientesEstados = getSiguientesEstados(ultimoEstado, order.metodoEntrega);
-              if (siguientesEstados.length === 0) {
-                return (
-                  <p className="text-sm text-muted-foreground">Este pedido está finalizado y no se puede modificar.</p>
-                );
-              }
-              return (
-                <>
-                  <h4 className="mb-3 text-sm font-semibold">Cambiar estado</h4>
-                  <div className="flex gap-2">
-                    <Select value={nuevoEstado} onValueChange={setNuevoEstado}>
-                      <SelectTrigger className="h-10 flex-1 rounded-full">
-                        <SelectValue placeholder="Seleccionar..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {siguientesEstados.map((e) => (
-                          <SelectItem key={e} value={e}>
-                            {LABELS_ESTADO[e] ?? e.replaceAll("_", " ")}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      className="rounded-full shrink-0"
-                      onClick={() => nuevoEstado && mutation.mutate(nuevoEstado)}
-                      disabled={!nuevoEstado || mutation.isPending}
-                    >
-                      {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
-                      Actualizar
-                    </Button>
-                  </div>
-                </>
-              );
-            })()}
+            {transiciones.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Este pedido está finalizado y no se puede modificar.</p>
+            ) : (
+              <>
+                <h4 className="mb-3 text-sm font-semibold">Cambiar estado</h4>
+                <div className="flex gap-2">
+                  <Select value={nuevoEstado} onValueChange={setNuevoEstado}>
+                    <SelectTrigger className="h-10 flex-1 rounded-full">
+                      <SelectValue placeholder="Seleccionar..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {transiciones.map((e) => (
+                         <SelectItem key={e} value={e}>{ESTADO_LABELS[e] ?? e}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {nuevoEstado === "CANCELADO" && (
+                    <input value={motivo} onChange={(event) => setMotivo(event.target.value)} placeholder="Motivo" className="h-10 min-w-0 flex-1 rounded-full border border-input bg-background px-3 text-sm" required />
+                  )}
+                  <Button
+                    className="rounded-full shrink-0"
+                     onClick={() => {
+                       if (!nuevoEstado) return;
+                       if (!confirm(`¿Confirmás cambiar el estado a ${ESTADO_LABELS[nuevoEstado] ?? nuevoEstado}?`)) return;
+                        if (nuevoEstado === "CANCELADO" && !motivo.trim()) {
+                          toast.error("Ingresá un motivo de cancelación");
+                          return;
+                        }
+                        mutation.mutate({ estado: nuevoEstado, motivo: motivo.trim() || undefined });
+                     }}
+                    disabled={!nuevoEstado || mutation.isPending}
+                  >
+                    {mutation.isPending && <Loader2 className="size-4 animate-spin" />}
+                    Actualizar
+                  </Button>
+                </div>
+              </>
+            )}
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-6 shadow-soft">

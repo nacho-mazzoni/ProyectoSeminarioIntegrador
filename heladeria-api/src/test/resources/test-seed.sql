@@ -1,3 +1,4 @@
+TRUNCATE TABLE movimiento_stock CASCADE;
 TRUNCATE TABLE producto_sabor CASCADE;
 TRUNCATE TABLE carrito_item_adicional CASCADE;
 TRUNCATE TABLE carrito_item_sabor CASCADE;
@@ -38,20 +39,22 @@ INSERT INTO categoria (id_categoria, nombre, requiere_sabores) VALUES
     (2, 'Helado Palito', true),
     (3, 'Postre', true);
 
-INSERT INTO sabor (id_sabor, nombre, stock_baldes, disponible, cap_balde) VALUES
-    (1, 'Chocolate', 10, true, '5L'),
-    (2, 'Vainilla', 8, true, '5L'),
-    (3, 'Frutilla', 5, true, '5L'),
-    (4, 'Dulce de Leche', 0, true, '5L'),
-    (5, 'No Disponible', 10, false, '5L'),
-    (6, 'Limón', 10, true, '5L');
+-- Baldes de 5000 g. Frutilla (25000 g) esta bajo su minimo (30000 g); Dulce de Leche esta
+-- agotado y apagado por el sistema; "No Disponible" esta apagado a mano.
+INSERT INTO sabor (id_sabor, nombre, stock_gramos, gramos_por_balde, stock_minimo_gramos, disponible, agotado_auto) VALUES
+    (1, 'Chocolate', 50000, 5000, 0, true, false),
+    (2, 'Vainilla', 40000, 5000, 0, true, false),
+    (3, 'Frutilla', 25000, 5000, 30000, true, false),
+    (4, 'Dulce de Leche', 0, 5000, 0, false, true),
+    (5, 'No Disponible', 50000, 5000, 0, false, false),
+    (6, 'Limón', 50000, 5000, 0, true, false);
 
-INSERT INTO producto (id_producto, nombre, stock_envases, precio_base, max_sabores, id_categoria) VALUES
-    (1, 'Pote 1/2 Kg', 10, 2500.00, 2, 1),
-    (2, 'Pote 1 Kg', 5, 4500.00, 3, 1),
-    (3, 'Palito de Crema', 20, 800.00, 1, 2),
-    (4, 'Palito de Agua', 15, 600.00, 1, 2),
-    (5, 'Postre Especial', 8, 3200.00, 2, 3);
+INSERT INTO producto (id_producto, nombre, stock_envases, precio_base, max_sabores, gramos_por_unidad, id_categoria) VALUES
+    (1, 'Pote 1/2 Kg', 10, 2500.00, 2, 500, 1),
+    (2, 'Pote 1 Kg', 5, 4500.00, 3, 1000, 1),
+    (3, 'Palito de Crema', 20, 800.00, 1, NULL, 2),
+    (4, 'Palito de Agua', 15, 600.00, 1, NULL, 2),
+    (5, 'Postre Especial', 8, 3200.00, 2, NULL, 3);
 
 INSERT INTO producto_sabor (id_producto, id_sabor) VALUES
     (1, 1), (1, 2), (1, 3), (1, 4), (1, 6),
@@ -77,7 +80,8 @@ INSERT INTO direccion (id_direccion, calle, numero, ciudad, referencia, id_usuar
 
 INSERT INTO pedido (id_pedido, numero_seguimiento, fecha, total, metodo_entrega, id_cliente, id_direccion, id_promocion) VALUES
     (1, 'RH-TEST-0001', now() - interval '2 days', 5000.00, 'delivery', 2, 1, 1),
-    (2, 'RH-TEST-0002', now() - interval '5 days', 2400.00, 'retiro', 2, 1, NULL);
+    -- Pedido 2 siempre dentro del mes actual (los reportes del mes lo esperan entregado)
+    (2, 'RH-TEST-0002', greatest(date_trunc('month', now()), now() - interval '5 days'), 2400.00, 'retiro', 2, 1, NULL);
 
 INSERT INTO detalle_pedido (id_detalle, cantidad, precio_unit_hist, id_pedido, id_producto) VALUES
     (1, 2, 2500.00, 1, 1),
@@ -87,9 +91,9 @@ INSERT INTO detalle_pedido_sabor (id_detalle, id_sabor) VALUES (1, 1), (1, 2);
 
 INSERT INTO historial_estado (id_hist, fecha_hora, estado, notas, id_pedido) VALUES
     (1, now() - interval '2 days', 'PENDIENTE', 'Pedido creado', 1),
-    (2, now() - interval '5 days', 'PENDIENTE', 'Pedido creado', 2),
-    (3, now() - interval '4 days', 'PAGADO', 'Pago confirmado', 2),
-    (4, now() - interval '3 days', 'ENTREGADO', 'Entregado al cliente', 2);
+    (2, greatest(date_trunc('month', now()), now() - interval '5 days'), 'PENDIENTE', 'Pedido creado', 2),
+    (3, greatest(date_trunc('month', now()), now() - interval '5 days') + interval '1 second', 'PAGADO', 'Pago confirmado', 2),
+    (4, greatest(date_trunc('month', now()), now() - interval '5 days') + interval '2 seconds', 'ENTREGADO', 'Entregado al cliente', 2);
 
 INSERT INTO carrito (id_carrito, id_cliente) VALUES (1, 2);
 
@@ -104,6 +108,7 @@ SELECT setval('rol_id_rol_seq', (SELECT MAX(id_rol) FROM rol));
 SELECT setval('usuario_id_usuario_seq', (SELECT MAX(id_usuario) FROM usuario));
 SELECT setval('zona_envio_id_zona_seq', (SELECT MAX(id_zona) FROM zona_envio));
 SELECT setval('categoria_id_categoria_seq', (SELECT MAX(id_categoria) FROM categoria));
+SELECT setval('movimiento_stock_id_movimiento_seq', 1, false);
 SELECT setval('sabor_id_sabor_seq', (SELECT MAX(id_sabor) FROM sabor));
 SELECT setval('producto_id_producto_seq', (SELECT MAX(id_producto) FROM producto));
 SELECT setval('adicional_id_adicional_seq', (SELECT MAX(id_adicional) FROM adicional));

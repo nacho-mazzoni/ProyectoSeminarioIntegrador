@@ -10,16 +10,17 @@ import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, isStaff } from "@/lib/utils";
 
 export function ProductCard({ product }: { product: ProductoResponse }) {
   const { addItem } = useCart();
   const { isAuthenticated, user } = useAuth();
+  const sinStock = product.stockEnvases <= 0;
 
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (product.categoria.requiereSabores || product.maxSabores > 0) {
+    if (product.categoria.requiereSabores || product.maxSabores > 0 || product.maxBochas) {
       toast.info("Seleccioná los sabores en la página del producto");
       return;
     }
@@ -28,7 +29,7 @@ export function ProductCard({ product }: { product: ProductoResponse }) {
     toast.success(`${product.nombre} agregado al carrito`);
   };
 
-  const canAdd = isAuthenticated && user?.rol !== "ADMINISTRADOR";
+  const canAdd = isAuthenticated && !isStaff(user?.rol) && !sinStock;
 
   return (
     <Link

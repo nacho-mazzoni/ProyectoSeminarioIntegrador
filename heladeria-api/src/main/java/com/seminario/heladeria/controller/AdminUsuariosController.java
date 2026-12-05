@@ -51,6 +51,10 @@ public class AdminUsuariosController {
         Rol rol = rolRepository.findById(request.getIdRol())
                 .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado"));
         validarRolPermitido(rol);
+        if ("ADMINISTRADOR".equalsIgnoreCase(rol.getNombreRol().trim())) {
+            // Admin accounts are not created from the panel (rule from the Cajero role change).
+            throw new BusinessRuleException("No se puede crear un usuario con rol Administrador");
+        }
         Usuario usuario = new Usuario();
         usuario.setEmail(email);
         usuario.setClave(passwordEncoder.encode(request.getPassword()));

@@ -95,6 +95,16 @@ public class CarritoService {
             throw new BusinessRuleException("Máximo " + producto.getMaxSabores() + " sabores permitidos");
         }
 
+        if (producto.getMaxBochas() != null) {
+            int bochas = request.getIdsSabor() != null ? request.getIdsSabor().size() : 0;
+            if (bochas < 1) {
+                throw new BusinessRuleException("Este producto requiere al menos 1 bocha");
+            }
+            if (bochas > producto.getMaxBochas()) {
+                throw new BusinessRuleException("Máximo " + producto.getMaxBochas() + " bochas permitidas");
+            }
+        }
+
         if (request.getIdsSabor() != null && !request.getIdsSabor().isEmpty() &&
                 producto.getSabores() != null && !producto.getSabores().isEmpty()) {
             Set<Long> allowedIds = producto.getSabores().stream()
@@ -117,7 +127,7 @@ public class CarritoService {
             for (Long idSabor : request.getIdsSabor()) {
                 Sabor sabor = saborRepository.findById(idSabor)
                         .orElseThrow(() -> new ResourceNotFoundException("Sabor no encontrado: " + idSabor));
-                if (!Boolean.TRUE.equals(sabor.getDisponible()) || sabor.getStockBaldes() <= 0) {
+                if (!Boolean.TRUE.equals(sabor.getDisponible()) || sabor.getStockGramos() <= 0) {
                     throw new BusinessRuleException("El sabor no está disponible");
                 }
                 CarritoItemSabor cis = new CarritoItemSabor();
@@ -167,6 +177,16 @@ public class CarritoService {
         }
         if (request.getIdsSabor() != null && request.getIdsSabor().size() > producto.getMaxSabores()) {
             throw new BusinessRuleException("Máximo " + producto.getMaxSabores() + " sabores permitidos");
+        }
+
+        if (producto.getMaxBochas() != null) {
+            int bochas = request.getIdsSabor() != null ? request.getIdsSabor().size() : 0;
+            if (bochas < 1) {
+                throw new BusinessRuleException("Este producto requiere al menos 1 bocha");
+            }
+            if (bochas > producto.getMaxBochas()) {
+                throw new BusinessRuleException("Máximo " + producto.getMaxBochas() + " bochas permitidas");
+            }
         }
 
         if (request.getIdsSabor() != null && !request.getIdsSabor().isEmpty() &&
@@ -268,18 +288,12 @@ public class CarritoService {
         }
         pedidoRequest.setDetalles(detalles);
 
+        pedidoRequest.setMetodoPago(request.getMetodoPago());
+
+        // crear() also creates the Pago record and, for Mercado Pago, the checkout preference.
         Pedido pedido = pedidoService.crear(cliente, pedidoRequest);
         PedidoResponse pedidoResponse = pedidoService.buildResponse(pedido);
-
-        if ("mercado_pago".equalsIgnoreCase(request.getMetodoPago())) {
-            String initPoint = pagoService.crearPreferenciaMP(pedido);
-            PedidoResponse finalResponse = pedidoService.buildResponse(pedido);
-            carritoRepository.delete(carrito);
-            return new CheckoutResponse(finalResponse, initPoint, null);
-        } else {
-            PedidoResponse finalResponse = pedidoService.buildResponse(pedido);
-            carritoRepository.delete(carrito);
-            return new CheckoutResponse(finalResponse, null, null);
-        }
+        carritoRepository.delete(carrito);
+        return new CheckoutResponse(pedidoResponse, pagoService.getInitPoint(pedido.getIdPedido()), null);
     }
 }
