@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { api } from "@/services/api";
 import { cn, isStaff } from "@/lib/utils";
 
-export function ProductCard({ product }: { product: ProductoResponse }) {
+export function ProductCard({ product, priority = false }: { product: ProductoResponse; priority?: boolean }) {
   const { addItem } = useCart();
   const { isAuthenticated, user } = useAuth();
   const sinStock = product.stockEnvases <= 0;
@@ -55,6 +55,7 @@ export function ProductCard({ product }: { product: ProductoResponse }) {
           width={800}
           height={600}
           sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, 46vw"
+          priority={priority}
           className={cn(
             "size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105",
             sinStock && "opacity-60 grayscale",

@@ -127,7 +127,7 @@ export function CatalogClient() {
             }
           />
         ) : (
-          <ProductGrid products={filtered} loading={isLoading} />
+          <ProductGrid products={filtered} loading={isLoading} priorityCount={4} />
         )}
       </div>
     </PageContainer>
