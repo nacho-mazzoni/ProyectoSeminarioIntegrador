@@ -46,7 +46,7 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
       href={`/products/${product.idProducto}`}
       onPointerEnter={prefetch}
       onFocus={prefetch}
-      className="group flex flex-col overflow-hidden rounded-3xl border border-border bg-card shadow-soft transition-[transform,box-shadow] duration-300 hover:-translate-y-1 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="group flex flex-col overflow-hidden rounded-[1.75rem] border border-border bg-card shadow-soft transition-[transform,box-shadow,border-color] duration-300 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="relative aspect-[3/2] overflow-hidden bg-secondary/60">
         <Image
@@ -57,7 +57,7 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
           sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 30vw, 46vw"
           priority={priority}
           className={cn(
-            "size-full object-cover transition-transform duration-700 ease-out group-hover:scale-105",
+            "size-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-110",
             sinStock && "opacity-60 grayscale",
           )}
         />
@@ -68,7 +68,7 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
         )}
       </div>
 
-      <div className="flex flex-1 flex-col gap-1.5 p-4 sm:p-5">
+      <div className="flex flex-1 flex-col gap-2 p-4 sm:gap-2.5 sm:p-6">
         <p className="eyebrow !tracking-[0.16em]">{product.categoria.nombre}</p>
         <h3 className="text-title text-foreground">{product.nombre}</h3>
         {product.maxSabores > 0 && (
@@ -77,8 +77,8 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
           </p>
         )}
 
-        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-          <span className="font-display text-lg font-semibold text-foreground sm:text-xl">
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 pt-4 sm:pt-5">
+          <span className="font-display text-lg font-semibold text-foreground sm:text-[1.375rem]">
             {formatPrice(product.precioBase)}
           </span>
           <Button
