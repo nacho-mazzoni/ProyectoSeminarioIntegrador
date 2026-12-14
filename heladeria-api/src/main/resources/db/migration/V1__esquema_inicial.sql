@@ -2,6 +2,9 @@
 -- Generado con pg_dump --schema-only desde la base real (incluye max_bochas,
 -- precio_por_bocha y cantidad_bochas, que faltaban en infra/postgres/init/01_schema.sql).
 -- NO EDITAR: los cambios de esquema van en una migracion nueva (V2__..., V3__...).
+-- Unica excepcion (14 dic 2026): se quito detalle_pedido.cantidad_bochas, que el dump traia de
+-- antemano y que agrega V9; con ella una base vacia (produccion) no podia migrar. Ninguna base con
+-- datos aplico este V1 (desarrollo arranca en 1.1); la de tests se recrea.
 
 --
 -- PostgreSQL database dump
@@ -183,7 +186,6 @@ CREATE TABLE public.detalle_pedido (
     id_pedido bigint NOT NULL,
     id_producto bigint NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    cantidad_bochas integer,
     CONSTRAINT detalle_pedido_cantidad_check CHECK ((cantidad > 0))
 );
 
