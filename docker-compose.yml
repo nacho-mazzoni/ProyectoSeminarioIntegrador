@@ -56,9 +56,42 @@ services:
       MP_NOTIFICATION_URL: ${MP_NOTIFICATION_URL:-}
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
       MP_PREFERENCE_TTL_MINUTES: ${MP_PREFERENCE_TTL_MINUTES:-30}
+      # Avisos de pedidos por Telegram (opcionales; sin token/chat el canal no hace nada)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_USUARIOS: ${TELEGRAM_USUARIOS:-}
+      PUBLIC_WEB_URL: ${PUBLIC_WEB_URL:-}
+      # Avisos al cliente por email (plan_avisos_cliente.md). Por defecto van a Mailpit
+      # (http://localhost:8025, no sale nada a Internet). Producción: ver .env.example.
+      MAIL_HOST: ${MAIL_HOST:-mailpit}
+      MAIL_PORT: ${MAIL_PORT:-1025}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-false}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-false}
+      MAIL_FROM: ${MAIL_FROM:-Rumba Habana <avisos@rumbahabana.local>}
+      # Notificaciones push (opcionales; sin claves no hacen nada). npm run vapid en heladeria-web.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:avisos@rumbahabana.local}
+      # WhatsApp automático con la Cloud API de Meta (opcional; sin token no hace nada)
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_IDIOMA: ${WHATSAPP_IDIOMA:-es_AR}
+      WHATSAPP_NUMERO_LOCAL: ${WHATSAPP_NUMERO_LOCAL:-}
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  # Bandeja de prueba para los mails a clientes: http://localhost:8025 (no envía nada de verdad).
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: heladeria-mailpit
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8025:8025"
 
   frontend:
     build:
