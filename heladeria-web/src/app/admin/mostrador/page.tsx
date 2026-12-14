@@ -320,7 +320,7 @@ export default function MostradorPage() {
   const buscando = busqueda.trim() !== "";
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-5.5rem)] lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
+    <div className="grid gap-3 lg:h-[calc(100dvh-5.5rem-var(--alto-aviso,0px))] lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
       <section className="flex min-h-0 flex-col gap-3" aria-label="Productos">
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative min-w-52 max-w-sm flex-1">

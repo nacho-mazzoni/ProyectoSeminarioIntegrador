@@ -6,6 +6,8 @@ import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminHeader } from "@/components/admin/AdminHeader";
 import { CajeroBar } from "@/components/admin/CajeroBar";
 import { CommandPalette } from "@/components/admin/CommandPalette";
+import { AvisosProvider } from "@/components/admin/avisos/AvisosProvider";
+import { AvisoPedidos } from "@/components/admin/avisos/AvisoPedidos";
 import { useAuth } from "@/context/auth-context";
 import { cn } from "@/lib/utils";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -53,33 +55,37 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
   return (
     <AdminGate>
-      {esCajero ? (
-        <div className="flex min-h-dvh flex-col bg-background">
-          <CajeroBar onBuscar={() => setPaletaOpen(true)} />
-          <main className="flex-1 p-3 sm:p-4">{children}</main>
-        </div>
-      ) : (
-        <div className="flex min-h-dvh">
-          <div className={cn("hidden shrink-0 transition-[width] duration-150 lg:flex", colapsada ? "lg:w-16" : "lg:w-60")}>
-            <div className={cn("fixed left-0 top-0 z-30 h-full transition-[width] duration-150", colapsada ? "w-16" : "w-60")}>
-              <AdminSidebar colapsada={colapsada} onAlternar={alternar} />
+      <AvisosProvider>
+        {esCajero ? (
+          <div className="flex min-h-dvh flex-col bg-background">
+            <CajeroBar onBuscar={() => setPaletaOpen(true)} />
+            <AvisoPedidos className="sticky top-14" />
+            <main className="flex-1 p-3 sm:p-4">{children}</main>
+          </div>
+        ) : (
+          <div className="flex min-h-dvh">
+            <div className={cn("hidden shrink-0 transition-[width] duration-150 lg:flex", colapsada ? "lg:w-16" : "lg:w-60")}>
+              <div className={cn("fixed left-0 top-0 z-30 h-full transition-[width] duration-150", colapsada ? "w-16" : "w-60")}>
+                <AdminSidebar colapsada={colapsada} onAlternar={alternar} />
+              </div>
+            </div>
+
+            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+              <SheetContent side="left" className="w-64 p-0">
+                <SheetTitle className="sr-only">Menú del panel</SheetTitle>
+                <AdminSidebar onClose={() => setMobileOpen(false)} />
+              </SheetContent>
+            </Sheet>
+
+            <div className="flex min-w-0 flex-1 flex-col">
+              <AdminHeader onMenuClick={() => setMobileOpen(true)} onBuscar={() => setPaletaOpen(true)} />
+              <AvisoPedidos className="sticky top-12" />
+              <main className="flex-1 bg-background p-3 sm:p-4 lg:p-5">{children}</main>
             </div>
           </div>
-
-          <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-            <SheetContent side="left" className="w-64 p-0">
-              <SheetTitle className="sr-only">Menú del panel</SheetTitle>
-              <AdminSidebar onClose={() => setMobileOpen(false)} />
-            </SheetContent>
-          </Sheet>
-
-          <div className="flex min-w-0 flex-1 flex-col">
-            <AdminHeader onMenuClick={() => setMobileOpen(true)} onBuscar={() => setPaletaOpen(true)} />
-            <main className="flex-1 bg-background p-3 sm:p-4 lg:p-5">{children}</main>
-          </div>
-        </div>
-      )}
-      <CommandPalette open={paletaOpen} onOpenChange={setPaletaOpen} />
+        )}
+        <CommandPalette open={paletaOpen} onOpenChange={setPaletaOpen} />
+      </AvisosProvider>
     </AdminGate>
   );
 }

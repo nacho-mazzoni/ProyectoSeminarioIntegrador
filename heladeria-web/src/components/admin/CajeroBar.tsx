@@ -9,6 +9,7 @@ import { cn, staffHome } from "@/lib/utils";
 import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { esActivo, linksPara } from "@/components/admin/nav";
+import { ContadorPedidos } from "@/components/admin/avisos/AvisoPedidos";
 
 /** Barra superior del cajero: sin menú lateral, todo el ancho para el mostrador. */
 export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
@@ -44,6 +45,7 @@ export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
             >
               <l.icon className="size-4" />
               <span className="max-sm:sr-only">{l.label}</span>
+              {l.href === "/admin/pedidos" && <ContadorPedidos />}
             </Link>
           );
         })}

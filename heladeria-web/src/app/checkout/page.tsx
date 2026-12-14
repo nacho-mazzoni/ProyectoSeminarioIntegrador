@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Loader2, MapPinPlus, ShieldAlert, Wallet } from "lucide-react";
+import { Check, CreditCard, Loader2, MapPinPlus, MessageCircle, ShieldAlert, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useCart } from "@/context/cart-context";
@@ -25,6 +25,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
 
@@ -32,8 +33,13 @@ export default function CheckoutPage() {
   const qc = useQueryClient();
   const navigate = useRouter();
   const { items, clear } = useCart();
-  const { user, isAuthenticated, isReady } = useAuth();
+  const { user, isAuthenticated, isReady, refreshUser } = useAuth();
   const esStaff = isStaff(user?.rol);
+  // WhatsApp to tell the customer about the order (only asked when they did not give one yet).
+  const [whatsapp, setWhatsapp] = useState("");
+  const [aceptaWhatsapp, setAceptaWhatsapp] = useState(false);
+  const { data: avisosConfig } = useQuery({ queryKey: ["avisos-config"], queryFn: api.avisos.config, staleTime: 30 * 60_000 });
+  const pideWhatsapp = !!user && !user.telefonoWhatsapp;
 
   useEffect(() => {
     if (isReady) {
@@ -150,6 +156,15 @@ export default function CheckoutPage() {
   const placeOrder = async () => {
     setPlacing(true);
     try {
+      if (pideWhatsapp && whatsapp.trim() !== "") {
+        // Saved first: an unreadable number stops here with a clear message, before the order exists.
+        await api.clientes.actualizar({
+          email: user!.email,
+          telefono: whatsapp.trim(),
+          ...(avisosConfig?.whatsappAutomatico ? { aceptaWhatsapp } : {}),
+        });
+        refreshUser().catch(() => { /* the order matters more */ });
+      }
       const res = await api.pedidos.crear({
         metodoEntrega,
         ...(metodoEntrega === "delivery" && selectedAddressId ? { idDireccion: selectedAddressId } : {}),
@@ -383,6 +398,43 @@ export default function CheckoutPage() {
             {promocion && <p className="mt-2 text-sm text-success">Descuento aplicado: {formatPrice(discount)}</p>}
             {promoError && <p className="mt-2 text-sm text-destructive">{promoError}</p>}
           </section>
+
+          {pideWhatsapp && (
+            <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
+              <header className="mb-5 flex items-center gap-3">
+                <span className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+                  <MessageCircle className="size-4" />
+                </span>
+                <div>
+                  <h2 className="text-title">¿Te avisamos por WhatsApp?</h2>
+                  <p className="text-sm text-muted-foreground">Opcional. Te escribimos si hay novedades de tu pedido.</p>
+                </div>
+              </header>
+              <Label htmlFor="checkout-whatsapp" className="sr-only">Tu WhatsApp</Label>
+              <Input
+                id="checkout-whatsapp"
+                type="tel"
+                autoComplete="tel"
+                value={whatsapp}
+                onChange={(e) => setWhatsapp(e.target.value)}
+                placeholder="Tu WhatsApp, con código de área (ej: 351 234-5678)"
+              />
+              {avisosConfig?.whatsappAutomatico && (
+                <div className="mt-3 flex items-start gap-3">
+                  <Checkbox
+                    id="checkout-acepta-whatsapp"
+                    checked={aceptaWhatsapp && whatsapp.trim() !== ""}
+                    disabled={whatsapp.trim() === ""}
+                    onCheckedChange={(v) => setAceptaWhatsapp(v === true)}
+                    className="mt-0.5"
+                  />
+                  <Label htmlFor="checkout-acepta-whatsapp" className="cursor-pointer font-normal leading-snug">
+                    Avisame automáticamente cuando acepten mi pedido y cuando esté listo
+                  </Label>
+                </div>
+              )}
+            </section>
+          )}
         </div>
 
         <div className="lg:sticky lg:top-24 lg:h-fit">

@@ -8,6 +8,9 @@ import { api } from "@/services/api";
 import { AuthGate } from "@/components/auth/AuthGate";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { OrderCard } from "@/components/orders/OrderCard";
+import { AvisosClienteCard } from "@/components/orders/AvisosClienteCard";
+import { useMisPedidosEnVivo } from "@/hooks/use-mis-pedidos-en-vivo";
+import { pedidoActivo } from "@/lib/avisos-cliente";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Rumbin } from "@/components/brand/Rumbin";
 import { Button } from "@/components/ui/button";
@@ -30,11 +33,16 @@ export default function OrdersPage() {
       } catch { localStorage.removeItem("rumba-habana-last-order"); }
     }
   }, []);
+  const habilitado = isReady && isAuthenticated && !isStaff;
+  const conectado = useMisPedidosEnVivo(habilitado);
   const { data: orders = [], isLoading, error } = useQuery({
     queryKey: ["orders"],
     queryFn: api.pedidos.listar,
-    enabled: isReady && isAuthenticated && !isStaff,
+    enabled: habilitado,
+    // Backup of the live stream: every 30 s, only while an order is still moving.
+    refetchInterval: (q) => (q.state.data?.some(pedidoActivo) ? 30_000 : false),
   });
+  const activo = orders.find(pedidoActivo);
 
   if (isStaff) {
     return (
@@ -63,6 +71,8 @@ export default function OrdersPage() {
           <button type="button" className="mt-3 text-sm font-medium text-primary underline" onClick={() => { localStorage.removeItem("rumba-habana-last-order"); setLastOrder(null); }}>Cerrar confirmación</button>
           </div>
         </div>}
+
+        {orders.length > 0 && <AvisosClienteCard conectado={conectado} pedidoActivo={activo?.idPedido} />}
 
         <div className="mt-8 grid gap-5 md:grid-cols-2">
            {isLoading ? (

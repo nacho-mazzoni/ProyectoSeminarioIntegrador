@@ -38,6 +38,17 @@ export function sePuedeCancelar(pedido: Pick<PedidoResponse, "historial">): bool
   return e === "PENDIENTE" || e === "EN_PREPARACION";
 }
 
+/**
+ * Whether somebody can take the order (same rule as the server, AvisoPedidoService.esPendiente):
+ * online, not taken yet, and paid or cash (still to be charged). Taking a paid one also starts
+ * preparing it.
+ */
+export function puedeTomar(pedido: Pick<PedidoResponse, "historial" | "canal" | "tomadoPor" | "metodoPago">): boolean {
+  if (pedido.canal === "MOSTRADOR" || pedido.tomadoPor) return false;
+  const e = ultimoEstado(pedido);
+  return e === "PAGADO" || (e === "PENDIENTE" && pedido.metodoPago === "efectivo");
+}
+
 export interface ColumnaCola {
   id: string;
   titulo: string;

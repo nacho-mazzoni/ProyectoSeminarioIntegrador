@@ -5,9 +5,11 @@ import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel, CONSUMIDOR_FINAL, etiquetaBochas } from "@/lib/mostrador-utils";
-import { sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { nombreCorto } from "@/lib/avisos-utils";
 import type { PedidoResponse } from "@/lib/types";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
+import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -17,24 +19,28 @@ interface PedidoPanelProps {
   procesando: boolean;
   onClose: () => void;
   onCambiarEstado: (pedido: PedidoResponse, estado: string, motivo?: string) => void;
+  /** Takes the order (turns its alert off everywhere; a paid one also starts preparing). */
+  onTomar?: (pedido: PedidoResponse) => void;
 }
 
 /** Side panel with the order detail and its actions (advance, confirm payment, cancel with a reason). */
-export function PedidoPanel({ pedido, procesando, onClose, onCambiarEstado }: PedidoPanelProps) {
+export function PedidoPanel({ pedido, procesando, onClose, onCambiarEstado, onTomar }: PedidoPanelProps) {
   return (
     <Sheet open={!!pedido} onOpenChange={(o) => !o && onClose()}>
       <SheetContent side="right" className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
-        {pedido && <Contenido key={pedido.idPedido} pedido={pedido} procesando={procesando} onCambiarEstado={onCambiarEstado} />}
+        {pedido && <Contenido key={pedido.idPedido} pedido={pedido} procesando={procesando} onCambiarEstado={onCambiarEstado} onTomar={onTomar} />}
       </SheetContent>
     </Sheet>
   );
 }
 
-function Contenido({ pedido, procesando, onCambiarEstado }: Omit<PedidoPanelProps, "onClose" | "pedido"> & { pedido: PedidoResponse }) {
+function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<PedidoPanelProps, "onClose" | "pedido"> & { pedido: PedidoResponse }) {
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
   const estado = ultimoEstado(pedido);
-  const accion = siguienteAccion(pedido);
+  const tomable = !!onTomar && puedeTomar(pedido);
+  // Taking a paid order already moves it to "en preparación": one button instead of two.
+  const accion = tomable && estado === "PAGADO" ? null : siguienteAccion(pedido);
   const delivery = pedido.metodoEntrega.toLowerCase() === "delivery";
 
   return (
@@ -56,7 +62,20 @@ function Contenido({ pedido, procesando, onCambiarEstado }: Omit<PedidoPanelProp
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Cliente</h3>
           <p>{pedido.cliente ?? CONSUMIDOR_FINAL}</p>
           {delivery && pedido.direccion && <p className="text-muted-foreground">{pedido.direccion}</p>}
+          {pedido.tomadoPor && (
+            <p className="text-xs text-muted-foreground">
+              Tomado por <span className="font-medium text-foreground">{nombreCorto(pedido.tomadoPor)}</span>
+              {pedido.tomadoEn && ` a las ${new Date(pedido.tomadoEn).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}`}
+            </p>
+          )}
         </section>
+
+        {pedido.canal !== "MOSTRADOR" && pedido.cliente && (
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Avisos al cliente</h3>
+            <AvisosClientePanel pedido={pedido} />
+          </section>
+        )}
 
         <section className="space-y-2">
           <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Productos</h3>
@@ -116,6 +135,11 @@ function Contenido({ pedido, procesando, onCambiarEstado }: Omit<PedidoPanelProp
           </div>
         ) : (
           <>
+            {tomable && (
+              <Button size="lg" className="h-12 w-full text-base" loading={procesando} onClick={() => onTomar!(pedido)}>
+                {estado === "PAGADO" ? "Tomar y preparar" : "Tomar pedido"}
+              </Button>
+            )}
             {accion && (
               <Button size="lg" className="h-12 w-full text-base" disabled={procesando} onClick={() => onCambiarEstado(pedido, accion.estado)}>
                 {procesando && <Loader2 className="animate-spin" />}

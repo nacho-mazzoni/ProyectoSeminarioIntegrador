@@ -89,16 +89,18 @@ export default function RegisterPage() {
           {errors.password && <p className="text-xs text-destructive">{errors.password}</p>}
         </div>
         <div className="space-y-2">
-          <Label htmlFor="telefono">Teléfono (opcional)</Label>
+          <Label htmlFor="telefono">WhatsApp (opcional)</Label>
           <Input
             id="telefono"
             type="tel"
             autoComplete="tel"
             value={telefono}
             onChange={(e) => setTelefono(e.target.value)}
-            placeholder="+54 11 1234-5678"
+            placeholder="Ej: 351 234-5678"
             className="h-11"
+            aria-describedby="telefono-ayuda"
           />
+          <p id="telefono-ayuda" className="text-xs text-muted-foreground">Con código de área. Lo usamos solo para avisarte de tus pedidos.</p>
         </div>
         <Button type="submit" size="lg" className="w-full rounded-full" disabled={loading}>
           {loading && <Loader2 className="size-4 animate-spin" />}

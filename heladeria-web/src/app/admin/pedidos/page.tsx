@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, Bell, BellOff, Package } from "lucide-react";
@@ -9,7 +9,9 @@ import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
 import { formatPrice } from "@/lib/cart-utils";
 import { CONSUMIDOR_FINAL } from "@/lib/mostrador-utils";
-import { COLUMNAS_COLA, agruparCola, etiquetaEspera, minutosDesde, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { COLUMNAS_COLA, agruparCola, etiquetaEspera, minutosDesde, puedeTomar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { nombreCorto } from "@/lib/avisos-utils";
+import { useAvisos } from "@/components/admin/avisos/AvisosProvider";
 import type { PedidoResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { DataTable, type Columna } from "@/components/admin/DataTable";
@@ -19,26 +21,6 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-
-const SONIDO_KEY = "rumba-habana-sonido-pedidos";
-
-/** Short two-tone beep (no audio file needed). Browsers only allow it after the user interacted with the page. */
-function sonar() {
-  try {
-    const ctx = new AudioContext();
-    [660, 880].forEach((freq, i) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.15, ctx.currentTime + i * 0.18);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + i * 0.18 + 0.16);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.18);
-      osc.stop(ctx.currentTime + i * 0.18 + 0.17);
-    });
-    setTimeout(() => ctx.close(), 600);
-  } catch { /* no audio available */ }
-}
 
 export default function AdminOrdersPage() {
   return (
@@ -54,7 +36,8 @@ function Pedidos() {
   const busquedaUrl = useSearchParams().get("q") ?? "";
   const [vista, setVista] = useState<"cola" | "lista">(busquedaUrl ? "lista" : "cola");
   const [seleccionadoId, setSeleccionadoId] = useState<number | null>(null);
-  const [sonido, setSonido] = useState(false);
+  const avisos = useAvisos();
+  const sonido = avisos?.sonido ?? false;
   const [ahora, setAhora] = useState(() => Date.now());
 
   // Today's orders of both channels: the queue shows the online ones, the list all of them.
@@ -72,25 +55,7 @@ function Pedidos() {
     const id = setInterval(() => setAhora(Date.now()), 30_000);
     return () => clearInterval(id);
   }, []);
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    try { setSonido(localStorage.getItem(SONIDO_KEY) === "1"); } catch { /* ignore */ }
-  }, []);
-
-  // New online orders: a toast always, a beep only when the person turned the sound on.
-  const vistos = useRef<Set<number> | null>(null);
-  useEffect(() => {
-    if (isLoading) return;
-    const ids = new Set(online.map((p) => p.idPedido));
-    if (vistos.current) {
-      const nuevos = online.filter((p) => !vistos.current!.has(p.idPedido));
-      if (nuevos.length > 0) {
-        toast(`${nuevos.length === 1 ? "Nuevo pedido online" : `${nuevos.length} pedidos online nuevos`}`);
-        if (sonido) sonar();
-      }
-    }
-    vistos.current = ids;
-  }, [online, isLoading, sonido]);
+  // New orders are announced by the global banner (AvisoPedidos), with its sound, on every screen.
 
   const cambiar = useMutation({
     mutationFn: ({ pedido, estado, motivo }: { pedido: PedidoResponse; estado: string; motivo?: string }) =>
@@ -109,13 +74,6 @@ function Pedidos() {
   const onCambiarEstado = (pedido: PedidoResponse, estado: string, motivo?: string) =>
     cambiar.mutate({ pedido, estado, motivo }, { onSuccess: () => { if (estado === "CANCELADO") setSeleccionadoId(null); } });
 
-  const alternarSonido = () => {
-    setSonido((prev) => {
-      try { localStorage.setItem(SONIDO_KEY, prev ? "0" : "1"); } catch { /* ignore */ }
-      if (!prev) sonar(); // Confirms it works and unlocks the audio of the page.
-      return !prev;
-    });
-  };
 
   const columnas: Columna<PedidoResponse>[] = [
     { id: "hora", header: "Hora", cell: (p) => <span className="tabular-nums text-muted-foreground">{new Date(p.fecha).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}</span>, orden: (p) => p.fecha },
@@ -131,10 +89,10 @@ function Pedidos() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="text-title">Pedidos</h2>
-          <p className="text-sm text-muted-foreground">Cola de pedidos online de hoy. Se actualiza sola cada 30 segundos.</p>
+          <p className="text-sm text-muted-foreground">Cola de pedidos online de hoy. Se actualiza sola al llegar cada pedido.</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" aria-pressed={sonido} onClick={alternarSonido} title="Sonido al llegar un pedido online">
+          <Button variant="outline" aria-pressed={sonido} onClick={avisos?.alternarSonido} title="Sonido al llegar un pedido online (se repite hasta que alguien lo toma)">
             {sonido ? <Bell /> : <BellOff />}
             Sonido {sonido ? "activado" : "apagado"}
           </Button>
@@ -185,7 +143,8 @@ function Pedidos() {
                 <ul className="space-y-2 p-2 pt-0">
                   {items.length === 0 && <li className="px-1 py-4 text-center text-xs text-muted-foreground">Sin pedidos</li>}
                   {items.map((p) => {
-                    const accion = siguienteAccion(p);
+                    const tomable = puedeTomar(p);
+                    const accion = tomable && ultimoEstado(p) === "PAGADO" ? null : siguienteAccion(p);
                     const espera = minutosDesde(p.fecha, ahora);
                     const urgente = col.id !== "entregado" && espera >= 30;
                     return (
@@ -199,14 +158,25 @@ function Pedidos() {
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">{p.cliente ?? CONSUMIDOR_FINAL}</span>
                           <span className="block truncate text-xs">{p.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</span>
+                          {p.tomadoPor && <span className="block truncate text-xs text-muted-foreground">Tomado por {nombreCorto(p.tomadoPor)}</span>}
                           <span className="flex items-center justify-between text-xs">
                             <span className="capitalize text-muted-foreground">{p.metodoEntrega}</span>
                             <span className="text-sm font-semibold tabular-nums">{formatPrice(p.total)}</span>
                           </span>
                         </button>
-                        {accion && (
+                        {tomable && avisos && (
                           <Button
                             className="h-9 w-full rounded-t-none"
+                            loading={avisos.tomando === p.idPedido}
+                            disabled={avisos.tomando !== null}
+                            onClick={() => avisos.tomar(p.idPedido)}
+                          >
+                            {ultimoEstado(p) === "PAGADO" ? "Tomar y preparar" : "Tomar"}
+                          </Button>
+                        )}
+                        {accion && (
+                          <Button
+                            className={cn("h-9 w-full", tomable ? "rounded-none border-t border-primary-foreground/20" : "rounded-t-none")}
                             disabled={cambiar.isPending}
                             onClick={() => onCambiarEstado(p, accion.estado)}
                           >
@@ -224,7 +194,13 @@ function Pedidos() {
         </div>
       )}
 
-      <PedidoPanel pedido={seleccionado} procesando={cambiar.isPending} onClose={() => setSeleccionadoId(null)} onCambiarEstado={onCambiarEstado} />
+      <PedidoPanel
+        pedido={seleccionado}
+        procesando={cambiar.isPending || avisos?.tomando === seleccionado?.idPedido}
+        onClose={() => setSeleccionadoId(null)}
+        onCambiarEstado={onCambiarEstado}
+        onTomar={avisos ? (p) => avisos.tomar(p.idPedido) : undefined}
+      />
     </div>
   );
 }
