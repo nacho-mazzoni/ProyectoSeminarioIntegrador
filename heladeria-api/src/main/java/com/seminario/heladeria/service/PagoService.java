@@ -39,6 +39,7 @@ public class PagoService {
     private final HistorialEstadoRepository historialEstadoRepository;
     private final MercadoPagoGateway mercadoPagoGateway;
     private final StockService stockService;
+    private final EstadoPedidoRegistro estadoPedidoRegistro;
     private final String notificationUrl;
     private final String accessToken;
     private final int preferenceTtlMinutes;
@@ -47,6 +48,7 @@ public class PagoService {
                        HistorialEstadoRepository historialEstadoRepository,
                        MercadoPagoGateway mercadoPagoGateway,
                        StockService stockService,
+                       EstadoPedidoRegistro estadoPedidoRegistro,
                        @Value("${mercadopago.notification-url:}") String notificationUrl,
                        @Value("${mercadopago.access-token:}") String accessToken,
                        @Value("${mercadopago.preference-ttl-minutes:30}") int preferenceTtlMinutes) {
@@ -54,6 +56,7 @@ public class PagoService {
         this.historialEstadoRepository = historialEstadoRepository;
         this.mercadoPagoGateway = mercadoPagoGateway;
         this.stockService = stockService;
+        this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.notificationUrl = notificationUrl;
         this.accessToken = accessToken;
         this.preferenceTtlMinutes = preferenceTtlMinutes;
@@ -234,13 +237,9 @@ public class PagoService {
         }
     }
 
+    /** Only called from PENDIENTE (both callers check it first). */
     private void registrarEstado(Pedido pedido, EstadoPedido estado, String notas) {
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(Instant.now());
-        historial.setEstado(estado.name());
-        historial.setNotas(notas);
-        historial.setPedido(pedido);
-        historialEstadoRepository.save(historial);
+        estadoPedidoRegistro.registrar(pedido, EstadoPedido.PENDIENTE, estado, notas, null);
     }
 
     private String getUltimoEstado(Long idPedido) {

@@ -76,7 +76,7 @@ class ClienteControllerTest {
     void actualizar_shouldReturnUsuarioResponse() throws Exception {
         var cliente = new Cliente();
         cliente.setIdUsuario(1L);
-        when(clienteService.actualizar(eq(1L), eq("987654321"))).thenReturn(cliente);
+        when(clienteService.actualizar(eq(1L), any(com.seminario.heladeria.dto.request.ClienteRequest.class))).thenReturn(cliente);
 
         mockMvc.perform(put("/api/clientes").with(authentication(auth()))
                         .with(csrf())

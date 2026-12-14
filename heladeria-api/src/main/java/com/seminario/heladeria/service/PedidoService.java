@@ -18,6 +18,9 @@ import java.util.*;
 @Service
 public class PedidoService {
 
+    /** Reason recorded when the customer cancels their own order (they are not e-mailed about it). */
+    public static final String MOTIVO_CANCELADO_POR_CLIENTE = "Cancelado por el cliente";
+
     static final String ENTREGA_DELIVERY = "delivery";
     static final String ENTREGA_RETIRO = "retiro";
 
@@ -28,6 +31,7 @@ public class PedidoService {
     private final PagoService pagoService;
     private final StockService stockService;
     private final ArmadoPedido armadoPedido;
+    private final EstadoPedidoRegistro estadoPedidoRegistro;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          DetallePedidoRepository detallePedidoRepository,
@@ -35,7 +39,8 @@ public class PedidoService {
                          HistorialEstadoRepository historialEstadoRepository,
                          PagoService pagoService,
                          StockService stockService,
-                         ArmadoPedido armadoPedido) {
+                         ArmadoPedido armadoPedido,
+                         EstadoPedidoRegistro estadoPedidoRegistro) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.direccionService = direccionService;
@@ -43,6 +48,7 @@ public class PedidoService {
         this.pagoService = pagoService;
         this.stockService = stockService;
         this.armadoPedido = armadoPedido;
+        this.estadoPedidoRegistro = estadoPedidoRegistro;
     }
 
     public List<Pedido> findByCliente(Long idCliente) {
@@ -66,7 +72,7 @@ public class PedidoService {
 
     @Transactional
     public Pedido cancelar(Pedido pedido) {
-        return cancelar(pedido, "Cancelado por el cliente", null);
+        return cancelar(pedido, MOTIVO_CANCELADO_POR_CLIENTE, null);
     }
 
     @Transactional
@@ -85,14 +91,7 @@ public class PedidoService {
         }
 
         stockService.reponerPedido(pedido.getIdPedido(), operador);
-
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(Instant.now());
-        historial.setEstado(EstadoPedido.CANCELADO.name());
-        historial.setNotas(motivo);
-        historial.setPedido(pedido);
-        historial.setOperador(operador);
-        historialEstadoRepository.save(historial);
+        estadoPedidoRegistro.registrar(pedido, estadoActual, EstadoPedido.CANCELADO, motivo, operador);
 
         return pedido;
     }
@@ -159,17 +158,14 @@ public class PedidoService {
         pedido.setTotal(ArmadoPedido.calcularTotal(subtotal, promocion, metodoEntrega, direccion));
         pedido = pedidoRepository.save(pedido);
 
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(Instant.now());
-        historial.setEstado(EstadoPedido.PENDIENTE.name());
-        historial.setPedido(pedido);
-        historialEstadoRepository.save(historial);
-
         if (PagoService.MERCADO_PAGO.equals(metodoPago)) {
             pagoService.crearPagoConMP(pedido);
         } else {
             pagoService.crearPagoEfectivo(pedido);
         }
+        // After the payment exists: the alert listener needs the payment method (cash alerts now,
+        // Mercado Pago only once the payment is approved).
+        estadoPedidoRegistro.registrar(pedido, null, EstadoPedido.PENDIENTE, null, null);
 
         return pedido;
     }
@@ -229,8 +225,26 @@ public class PedidoService {
         response.setHistorial(historial.stream()
                 .map(PedidoResponse.HistorialResponse::from)
                 .toList());
+        response.setAceptadoEn(aceptadoEn(pedido.getTomadoEn(), historial));
 
         return response;
+    }
+
+    /** The first of "taken" and "moved to EN_PREPARACION"; null while neither happened. */
+    static Instant aceptadoEn(Instant tomadoEn, List<HistorialEstado> historial) {
+        Instant preparacion = historial.stream()
+                .filter(h -> EstadoPedido.EN_PREPARACION.name().equals(h.getEstado()))
+                .map(HistorialEstado::getFechaHora)
+                .min(Instant::compareTo)
+                .orElse(null);
+        if (tomadoEn == null) return preparacion;
+        if (preparacion == null) return tomadoEn;
+        return tomadoEn.isBefore(preparacion) ? tomadoEn : preparacion;
+    }
+
+    /** Payment method of an order ("efectivo", "mercado_pago", ...), null if it has no payment. */
+    public String metodoPago(Long idPedido) {
+        return pagoService.getMetodoPago(idPedido);
     }
 
     private String getUltimoEstado(Long idPedido) {

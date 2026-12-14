@@ -7,6 +7,8 @@ TRUNCATE TABLE carrito CASCADE;
 TRUNCATE TABLE detalle_pedido_adicional CASCADE;
 TRUNCATE TABLE detalle_pedido_sabor CASCADE;
 TRUNCATE TABLE detalle_pedido CASCADE;
+TRUNCATE TABLE notificacion_enviada CASCADE;
+TRUNCATE TABLE push_suscripcion CASCADE;
 TRUNCATE TABLE pago CASCADE;
 TRUNCATE TABLE historial_estado CASCADE;
 TRUNCATE TABLE retiro_caja CASCADE;

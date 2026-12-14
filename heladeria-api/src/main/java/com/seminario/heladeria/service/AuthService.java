@@ -75,6 +75,10 @@ public class AuthService {
             throw new BusinessRuleException("El email ya está registrado");
         }
 
+        // Validate the phone before creating anything (it is also the customer's WhatsApp).
+        Cliente cliente = new Cliente();
+        ClienteService.asignarTelefono(cliente, request.getTelefono());
+
         Rol rol = rolRepository.findById(2L)
                 .orElseThrow(() -> {
                     log.error("Rol Cliente (id=2) no encontrado en la base de datos");
@@ -88,9 +92,7 @@ public class AuthService {
         usuario.setRol(rol);
         usuario = usuarioRepository.save(usuario);
 
-        Cliente cliente = new Cliente();
         cliente.setUsuario(usuario);
-        cliente.setTelefono(request.getTelefono());
         clienteRepository.save(cliente);
 
         String token = tokenProvider.generateToken(usuario);

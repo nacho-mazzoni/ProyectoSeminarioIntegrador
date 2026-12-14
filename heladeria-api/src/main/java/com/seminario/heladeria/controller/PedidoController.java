@@ -5,14 +5,17 @@ import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.entity.Usuario;
 import com.seminario.heladeria.exception.BusinessRuleException;
+import com.seminario.heladeria.notificacion.SseHub;
 import com.seminario.heladeria.service.ClienteService;
 import com.seminario.heladeria.service.PagoService;
 import com.seminario.heladeria.service.PedidoService;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
 import java.util.Map;
@@ -25,13 +28,26 @@ public class PedidoController {
     private final PedidoService pedidoService;
     private final ClienteService clienteService;
     private final PagoService pagoService;
+    private final SseHub hub;
 
     public PedidoController(PedidoService pedidoService,
                             ClienteService clienteService,
-                            PagoService pagoService) {
+                            PagoService pagoService,
+                            SseHub hub) {
         this.pedidoService = pedidoService;
         this.clienteService = clienteService;
         this.pagoService = pagoService;
+        this.hub = hub;
+    }
+
+    /**
+     * Live updates of the customer's own orders (/orders): events {@code conectado} and
+     * {@code pedido-estado {idPedido, estado, tipo}}, plus a heartbeat comment. The browser reads
+     * it with fetch (it needs the Authorization header) and reloads its orders on every event.
+     */
+    @GetMapping(path = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter stream(@AuthenticationPrincipal Usuario usuario) {
+        return hub.suscribirCliente(usuario.getIdUsuario());
     }
 
     @GetMapping
@@ -41,6 +57,7 @@ public class PedidoController {
         var pedidos = pedidoService.findByCliente(cliente.getIdUsuario());
         var responses = pedidos.stream()
                 .map(pedidoService::buildResponse)
+                .map(PedidoResponse::paraCliente)
                 .toList();
         return ResponseEntity.ok(responses);
     }
@@ -53,7 +70,7 @@ public class PedidoController {
         if (!pedido.perteneceA(usuario.getIdUsuario())) {
             return ResponseEntity.status(403).build();
         }
-        return ResponseEntity.ok(pedidoService.buildResponse(pedido));
+        return ResponseEntity.ok(pedidoService.buildResponse(pedido).paraCliente());
     }
 
     @PostMapping
@@ -66,7 +83,7 @@ public class PedidoController {
                     .body(Map.of("error", "Completá tus datos de perfil antes de realizar un pedido"));
         }
         Pedido pedido = pedidoService.crear(cliente, request);
-        PedidoResponse response = pedidoService.buildResponse(pedido);
+        PedidoResponse response = pedidoService.buildResponse(pedido).paraCliente();
         response.setInitPoint(pagoService.getInitPoint(pedido.getIdPedido()));
         return ResponseEntity.ok(response);
     }
@@ -85,6 +102,6 @@ public class PedidoController {
             return ResponseEntity.status(403).build();
         }
         pedido = pedidoService.cancelar(pedido);
-        return ResponseEntity.ok(pedidoService.buildResponse(pedido));
+        return ResponseEntity.ok(pedidoService.buildResponse(pedido).paraCliente());
     }
 }

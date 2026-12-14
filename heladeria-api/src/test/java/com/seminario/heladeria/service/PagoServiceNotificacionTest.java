@@ -30,6 +30,7 @@ class PagoServiceNotificacionTest {
     @Mock private HistorialEstadoRepository historialEstadoRepository;
     @Mock private MercadoPagoGateway gateway;
     @Mock private StockService stockService;
+    @Mock private org.springframework.context.ApplicationEventPublisher publisher;
 
     private PagoService pagoService;
     private Pago pago;
@@ -37,7 +38,7 @@ class PagoServiceNotificacionTest {
     @BeforeEach
     void setUp() {
         pagoService = new PagoService(pagoRepository, historialEstadoRepository, gateway, stockService,
-                "", "TEST-token", 30);
+                new EstadoPedidoRegistro(historialEstadoRepository, publisher), "", "TEST-token", 30);
 
         Pedido pedido = new Pedido();
         pedido.setIdPedido(42L);

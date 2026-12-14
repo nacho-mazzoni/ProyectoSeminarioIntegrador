@@ -29,6 +29,14 @@ public class PedidoResponse {
     private BigDecimal montoRecibido;
     /** Change given back (montoRecibido - total); null for online orders. */
     private BigDecimal vuelto;
+    /** E-mail of the staff member who took an online order; null until somebody takes it. */
+    private String tomadoPor;
+    private Instant tomadoEn;
+    /**
+     * When the order was accepted: the first of "somebody took it" and "it moved to EN_PREPARACION".
+     * The customer sees this one (never who took it).
+     */
+    private Instant aceptadoEn;
     private List<DetallePedidoResponse> detalles;
     private List<HistorialResponse> historial;
 
@@ -45,6 +53,10 @@ public class PedidoResponse {
         }
         if (p.getVendedor() != null) {
             r.vendedor = p.getVendedor().getEmail();
+        }
+        if (p.getTomadoPor() != null) {
+            r.tomadoPor = p.getTomadoPor().getEmail();
+            r.tomadoEn = p.getTomadoEn();
         }
         if (p.getDireccion() != null) {
             r.direccion = p.getDireccion().getCalle() + " " + p.getDireccion().getNumero();
@@ -83,6 +95,18 @@ public class PedidoResponse {
     public String getMetodoPago() { return metodoPago; }
     public String getEstadoPago() { return estadoPago; }
     public String getInitPoint() { return initPoint; }
+    public String getTomadoPor() { return tomadoPor; }
+    public Instant getTomadoEn() { return tomadoEn; }
+    public Instant getAceptadoEn() { return aceptadoEn; }
+    public void setAceptadoEn(Instant aceptadoEn) { this.aceptadoEn = aceptadoEn; }
+
+    /** Removes what only the staff should see (who took or charged the order) before answering a customer. */
+    public PedidoResponse paraCliente() {
+        this.tomadoPor = null;
+        this.tomadoEn = null;
+        this.vendedor = null;
+        return this;
+    }
     public List<DetallePedidoResponse> getDetalles() { return detalles; }
     public List<HistorialResponse> getHistorial() { return historial; }
 

@@ -44,6 +44,14 @@ public class Pedido {
     @JoinColumn(name = "id_turno")
     private TurnoCaja turno;
 
+    /** Staff member who took an online order (turns its alert off everywhere); null until then. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_tomado_por")
+    private Usuario tomadoPor;
+
+    @Column(name = "tomado_en")
+    private Instant tomadoEn;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_direccion")
     private Direccion direccion;
@@ -97,6 +105,12 @@ public class Pedido {
 
     public Usuario getVendedor() { return vendedor; }
     public void setVendedor(Usuario vendedor) { this.vendedor = vendedor; }
+
+    public Usuario getTomadoPor() { return tomadoPor; }
+    public void setTomadoPor(Usuario tomadoPor) { this.tomadoPor = tomadoPor; }
+
+    public Instant getTomadoEn() { return tomadoEn; }
+    public void setTomadoEn(Instant tomadoEn) { this.tomadoEn = tomadoEn; }
 
     /** True when the order belongs to the given customer (counter sales belong to nobody). */
     public boolean perteneceA(Long idUsuario) {

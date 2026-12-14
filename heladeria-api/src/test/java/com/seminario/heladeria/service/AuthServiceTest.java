@@ -41,13 +41,14 @@ class AuthServiceTest {
         RegisterRequest request = new RegisterRequest();
         request.setEmail("nuevo@test.com");
         request.setPassword("password123");
-        request.setTelefono("111222333");
+        request.setTelefono("0351 15 222-3333");
 
         var response = authService.register(request);
 
         assertThat(response.getToken()).isNotBlank();
         assertThat(response.getUsuario().getEmail()).isEqualTo("nuevo@test.com");
-        assertThat(response.getUsuario().getTelefono()).isEqualTo("111222333");
+        assertThat(response.getUsuario().getTelefono()).isEqualTo("0351 15 222-3333");
+        assertThat(response.getUsuario().getTelefonoWhatsapp()).isEqualTo("+5493512223333");
 
         Usuario saved = usuarioRepository.findByEmail("nuevo@test.com").orElseThrow();
         assertThat(saved.getActivo()).isTrue();

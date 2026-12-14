@@ -6,7 +6,9 @@ import com.seminario.heladeria.entity.*;
 import com.seminario.heladeria.repository.*;
 import com.seminario.heladeria.exception.BusinessRuleException;
 import com.seminario.heladeria.exception.ResourceNotFoundException;
+import com.seminario.heladeria.notificacion.PedidoTomadoEvent;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +35,8 @@ public class AdminService {
     private final ClienteRepository clienteRepository;
     private final PedidoService pedidoService;
     private final StockService stockService;
+    private final EstadoPedidoRegistro estadoPedidoRegistro;
+    private final ApplicationEventPublisher eventPublisher;
 
     public AdminService(ProductoRepository productoRepository,
                         PedidoRepository pedidoRepository,
@@ -44,7 +48,9 @@ public class AdminService {
                         CategoriaRepository categoriaRepository,
                         ZonaEnvioRepository zonaEnvioRepository,
                         PedidoService pedidoService,
-                        StockService stockService) {
+                        StockService stockService,
+                        EstadoPedidoRegistro estadoPedidoRegistro,
+                        ApplicationEventPublisher eventPublisher) {
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
@@ -56,6 +62,8 @@ public class AdminService {
         this.zonaEnvioRepository = zonaEnvioRepository;
         this.pedidoService = pedidoService;
         this.stockService = stockService;
+        this.estadoPedidoRegistro = estadoPedidoRegistro;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional(readOnly = true)
@@ -139,15 +147,75 @@ public class AdminService {
             stockService.reponerPedido(pedido.getIdPedido(), operador);
         }
 
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(Instant.now());
-        historial.setEstado(nuevo.name());
-        historial.setNotas(request.getMotivo());
-        historial.setPedido(pedido);
-        historial.setOperador(operador);
-        historialEstadoRepository.save(historial);
+        estadoPedidoRegistro.registrar(pedido, actual, nuevo, request.getMotivo(), operador);
 
         return pedidoService.buildResponse(pedido);
+    }
+
+    /**
+     * A staff member takes an online order: the alert goes off on every screen and in Telegram.
+     * A paid order also moves to EN_PREPARACION (recorded with the operator); a cash order stays
+     * "por cobrar" until its payment is confirmed. Taking it twice is harmless for the same
+     * person; somebody else gets a clear error.
+     */
+    @Transactional
+    public PedidoResponse tomarPedido(Long id, Usuario operador) {
+        if (operador == null) {
+            throw new BusinessRuleException("No se pudo identificar a quién toma el pedido");
+        }
+        Pedido pedido = pedidoService.findById(id);
+        if (pedido.getCanal() != CanalVenta.ONLINE) {
+            throw new BusinessRuleException("Solo se toman los pedidos online");
+        }
+        if (pedido.getTomadoPor() != null) {
+            if (pedido.getTomadoPor().getIdUsuario().equals(operador.getIdUsuario())) {
+                return pedidoService.buildResponse(pedido);
+            }
+            throw new BusinessRuleException("Ya lo tomó " + nombreCorto(pedido.getTomadoPor().getEmail()));
+        }
+        EstadoPedido actual = EstadoPedido.parse(ultimoEstado(id));
+        String metodoPago = pedidoService.metodoPago(id);
+        if (actual == EstadoPedido.PENDIENTE && !PagoService.EFECTIVO.equals(metodoPago)) {
+            throw new BusinessRuleException("El pago con Mercado Pago todavía no se acreditó");
+        }
+        if (actual != EstadoPedido.PENDIENTE && actual != EstadoPedido.PAGADO) {
+            throw new BusinessRuleException("El pedido ya está " + actual.name().toLowerCase().replace('_', ' '));
+        }
+
+        Instant ahora = Instant.now();
+        if (pedidoRepository.tomar(id, operador.getIdUsuario(), ahora) == 0) {
+            // Somebody else won the race between the check and the update.
+            pedidoRepository.findById(id).map(Pedido::getTomadoPor).ifPresent(u -> {
+                throw new BusinessRuleException("Ya lo tomó " + nombreCorto(u.getEmail()));
+            });
+            throw new BusinessRuleException("No se pudo tomar el pedido");
+        }
+        pedido.setTomadoPor(operador);
+        pedido.setTomadoEn(ahora);
+
+        if (actual == EstadoPedido.PAGADO) {
+            validarTransicion(pedido, actual, EstadoPedido.EN_PREPARACION);
+            estadoPedidoRegistro.registrar(pedido, actual, EstadoPedido.EN_PREPARACION,
+                    "Tomado por " + nombreCorto(operador.getEmail()), operador);
+        }
+        eventPublisher.publishEvent(new PedidoTomadoEvent(id, operador.getIdUsuario(),
+                nombreCorto(operador.getEmail()), ahora));
+        log.info("Pedido {} tomado por {}", id, operador.getEmail());
+        return pedidoService.buildResponse(pedido);
+    }
+
+    /** "cajero@rumba.com" -> "cajero": how people are called in the alerts (users have no name). */
+    public static String nombreCorto(String email) {
+        if (email == null) return "alguien";
+        int arroba = email.indexOf('@');
+        return arroba > 0 ? email.substring(0, arroba) : email;
+    }
+
+    private String ultimoEstado(Long idPedido) {
+        return historialEstadoRepository.findByPedidoIdPedidoOrderByFechaHoraAsc(idPedido).stream()
+                .reduce((first, second) -> second)
+                .map(HistorialEstado::getEstado)
+                .orElse(EstadoPedido.PENDIENTE.name());
     }
 
     private void validarTransicion(Pedido pedido, EstadoPedido actual, EstadoPedido nuevo) {

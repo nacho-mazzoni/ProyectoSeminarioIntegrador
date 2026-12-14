@@ -44,11 +44,12 @@ class ClienteServiceTest {
         usuario.setRol(rol);
         usuario = usuarioRepository.save(usuario);
 
-        Cliente resultado = clienteService.crearOCargar(usuario, "987654321");
+        Cliente resultado = clienteService.crearOCargar(usuario, "351 234-5678");
 
         assertThat(resultado).isNotNull();
         assertThat(resultado.getIdUsuario()).isEqualTo(usuario.getIdUsuario());
-        assertThat(resultado.getTelefono()).isEqualTo("987654321");
+        assertThat(resultado.getTelefono()).isEqualTo("351 234-5678");
+        assertThat(resultado.getTelefonoWhatsapp()).isEqualTo("+5493512345678");
     }
 
     @Test
@@ -62,11 +63,11 @@ class ClienteServiceTest {
         nuevoUsuario.setRol(rol);
         nuevoUsuario = usuarioRepository.save(nuevoUsuario);
 
-        Cliente primero = clienteService.crearOCargar(nuevoUsuario, "111111");
-        Cliente segundo = clienteService.crearOCargar(nuevoUsuario, "222222");
+        Cliente primero = clienteService.crearOCargar(nuevoUsuario, "1155551111");
+        Cliente segundo = clienteService.crearOCargar(nuevoUsuario, "1155552222");
 
         assertThat(segundo.getIdUsuario()).isEqualTo(primero.getIdUsuario());
-        assertThat(segundo.getTelefono()).isEqualTo("111111");
+        assertThat(segundo.getTelefono()).isEqualTo("1155551111");
         assertThat(clienteRepository.count()).isEqualTo(2);
     }
 
