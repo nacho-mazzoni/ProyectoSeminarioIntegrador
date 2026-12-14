@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Loader2, MapPin, Package, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
@@ -14,13 +15,18 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { formatearWhatsapp } from "@/lib/avisos-cliente";
 
 export default function AccountPage() {
   const { user, logout, refreshUser: refresh } = useAuth();
   const router = useRouter();
 
   const [telefono, setTelefono] = useState(user?.telefono ?? "");
+  const [aceptaEmail, setAceptaEmail] = useState(user?.aceptaAvisosEmail ?? true);
+  const [aceptaWhatsapp, setAceptaWhatsapp] = useState(user?.aceptaWhatsapp ?? false);
   const [saving, setSaving] = useState(false);
+  const { data: avisosConfig } = useQuery({ queryKey: ["avisos-config"], queryFn: api.avisos.config, staleTime: 30 * 60_000 });
 
   const [passActual, setPassActual] = useState("");
   const [passNueva, setPassNueva] = useState("");
@@ -34,7 +40,12 @@ export default function AccountPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.clientes.actualizar({ email: user!.email, telefono: telefono || undefined });
+      await api.clientes.actualizar({
+        email: user!.email,
+        telefono: telefono.trim(),
+        aceptaAvisosEmail: aceptaEmail,
+        ...(avisosConfig?.whatsappAutomatico ? { aceptaWhatsapp: aceptaWhatsapp && telefono.trim() !== "" } : {}),
+      });
       await refresh();
       toast.success("Datos actualizados");
     } catch (err) {
@@ -95,7 +106,9 @@ export default function AccountPage() {
                 <div className="min-w-0">
                   <h2 className="truncate font-display text-xl font-semibold">{user?.email}</h2>
                   {user?.telefono && (
-                    <p className="truncate text-sm text-muted-foreground">Tel: {user.telefono}</p>
+                    <p className="truncate text-sm text-muted-foreground">
+                      WhatsApp: {user.telefonoWhatsapp ? formatearWhatsapp(user.telefonoWhatsapp) : user.telefono}
+                    </p>
                   )}
                 </div>
               </div>
@@ -118,8 +131,8 @@ export default function AccountPage() {
           <div className="space-y-6">
             <Card>
               <CardHeader>
-                <CardTitle>Información personal</CardTitle>
-                <CardDescription>Actualizá tus datos de contacto.</CardDescription>
+                <CardTitle>Contacto y avisos</CardTitle>
+                <CardDescription>Cómo te avisamos cuando tu pedido avanza.</CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleTelefono} className="space-y-4">
@@ -128,8 +141,33 @@ export default function AccountPage() {
                     <Input id="email" value={user?.email ?? ""} disabled />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="telefono">Teléfono</Label>
-                    <Input id="telefono" type="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Ej: 1155551234" />
+                    <Label htmlFor="telefono">WhatsApp</Label>
+                    <Input id="telefono" type="tel" autoComplete="tel" value={telefono} onChange={(e) => setTelefono(e.target.value)} placeholder="Ej: 351 234-5678" aria-describedby="telefono-ayuda" />
+                    <p id="telefono-ayuda" className="text-xs text-muted-foreground">
+                      Con código de área. Si hace falta, te escribimos por acá sobre tu pedido.
+                    </p>
+                  </div>
+                  <div className="space-y-3 rounded-2xl bg-secondary/40 p-4">
+                    <div className="flex items-start gap-3">
+                      <Checkbox id="acepta-email" checked={aceptaEmail} onCheckedChange={(v) => setAceptaEmail(v === true)} className="mt-0.5" />
+                      <Label htmlFor="acepta-email" className="cursor-pointer font-normal leading-snug">
+                        Avisame por mail cuando acepten mi pedido y cuando esté listo
+                      </Label>
+                    </div>
+                    {avisosConfig?.whatsappAutomatico && (
+                      <div className="flex items-start gap-3">
+                        <Checkbox
+                          id="acepta-whatsapp"
+                          checked={aceptaWhatsapp && telefono.trim() !== ""}
+                          disabled={telefono.trim() === ""}
+                          onCheckedChange={(v) => setAceptaWhatsapp(v === true)}
+                          className="mt-0.5"
+                        />
+                        <Label htmlFor="acepta-whatsapp" className="cursor-pointer font-normal leading-snug">
+                          Avisame también por WhatsApp (mensajes automáticos de Rumba Habana)
+                        </Label>
+                      </div>
+                    )}
                   </div>
                   <Button type="submit" className="rounded-full" loading={saving}>
                     {saving && <Loader2 className="size-4 animate-spin" />}

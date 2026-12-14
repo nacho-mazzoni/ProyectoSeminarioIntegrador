@@ -11,6 +11,7 @@ import type { PedidoResponse } from "@/lib/types";
 import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel } from "@/lib/mostrador-utils";
 import { OrderStatusBadge } from "./OrderStatusBadge";
+import { OrderTimeline } from "./OrderTimeline";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
@@ -60,6 +61,13 @@ export function OrderCard({ order }: { order: PedidoResponse }) {
         </div>
         {ultimoEstado && <OrderStatusBadge status={ultimoEstado.estado} />}
       </div>
+
+      <OrderTimeline order={order} />
+      {order.aceptadoEn && (
+        <p className="mt-1 text-xs text-muted-foreground">
+          Aceptado a las {format(new Date(order.aceptadoEn), "HH:mm", { locale: es })}
+        </p>
+      )}
 
       <ul className="mt-4 space-y-1.5 text-sm">
         {order.detalles.map((d) => (

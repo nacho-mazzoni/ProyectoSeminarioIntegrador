@@ -3,6 +3,7 @@ package com.seminario.heladeria.config;
 import com.seminario.heladeria.exception.SecurityErrorHandler;
 import com.seminario.heladeria.security.CustomJwtAuthenticationConverter;
 import io.jsonwebtoken.security.Keys;
+import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,6 +46,9 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // The async dispatch of an SSE stream (on timeout/close) carries no token: the
+                // original request was already authorized.
+                .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
@@ -53,7 +57,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/zonas-envio/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/promociones/**").permitAll()
                 .requestMatchers("/api/pagos/notificacion").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/avisos/config").permitAll()
                 .requestMatchers("/api/mostrador/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
+                .requestMatchers("/api/notificaciones/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 // Shift history is for administrators; opening, withdrawals and closing are also for cashiers.
                 .requestMatchers("/api/caja/turnos", "/api/caja/turnos/*").access(
                         (authentication, context) -> new org.springframework.security.authorization.AuthorizationDecision(

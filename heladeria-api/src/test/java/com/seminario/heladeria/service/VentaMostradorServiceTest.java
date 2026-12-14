@@ -33,6 +33,7 @@ class VentaMostradorServiceTest {
 
     @Mock private PedidoRepository pedidoRepository;
     @Mock private HistorialEstadoRepository historialEstadoRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher publisher;
     @Mock private PagoRepository pagoRepository;
     @Mock private ProductoRepository productoRepository;
     @Mock private SaborRepository saborRepository;
@@ -53,9 +54,10 @@ class VentaMostradorServiceTest {
     void setUp() {
         ArmadoPedido armadoPedido = new ArmadoPedido(productoRepository, saborRepository, adicionalRepository,
                 promocionRepository, detallePedidoRepository, stockService);
+        EstadoPedidoRegistro registro = new EstadoPedidoRegistro(historialEstadoRepository, publisher);
         PagoService pagoService = new PagoService(pagoRepository, historialEstadoRepository, null, stockService,
-                "", "", 30);
-        service = new VentaMostradorService(pedidoRepository, historialEstadoRepository, armadoPedido,
+                registro, "", "", 30);
+        service = new VentaMostradorService(pedidoRepository, registro, armadoPedido,
                 pagoService, pedidoService, turnoCajaService);
         lenient().when(turnoCajaService.turnoAbiertoParaVenta()).thenReturn(new TurnoCaja());
 

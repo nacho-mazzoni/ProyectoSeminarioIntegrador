@@ -10,6 +10,10 @@ public class UsuarioResponse {
     private Boolean activo;
     private String rol;
     private String telefono;
+    /** WhatsApp in E.164; null when the customer has none (or it could not be normalized). */
+    private String telefonoWhatsapp;
+    private Boolean aceptaAvisosEmail;
+    private Boolean aceptaWhatsapp;
 
     public static UsuarioResponse from(Usuario usuario) {
         UsuarioResponse r = new UsuarioResponse();
@@ -23,6 +27,9 @@ public class UsuarioResponse {
     public static UsuarioResponse fromCliente(Cliente cliente) {
         UsuarioResponse r = from(cliente.getUsuario());
         r.telefono = cliente.getTelefono();
+        r.telefonoWhatsapp = cliente.getTelefonoWhatsapp();
+        r.aceptaAvisosEmail = cliente.isAceptaAvisosEmail();
+        r.aceptaWhatsapp = cliente.isAceptaWhatsapp();
         return r;
     }
 
@@ -31,4 +38,7 @@ public class UsuarioResponse {
     public Boolean getActivo() { return activo; }
     public String getRol() { return rol; }
     public String getTelefono() { return telefono; }
+    public String getTelefonoWhatsapp() { return telefonoWhatsapp; }
+    public Boolean getAceptaAvisosEmail() { return aceptaAvisosEmail; }
+    public Boolean getAceptaWhatsapp() { return aceptaWhatsapp; }
 }

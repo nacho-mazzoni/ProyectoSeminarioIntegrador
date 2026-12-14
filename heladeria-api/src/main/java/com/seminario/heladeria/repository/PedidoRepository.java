@@ -37,6 +37,29 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         """, nativeQuery = true)
     List<Pedido> findAdminPedidos(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
                                   @Param("estado") String estado, @Param("canal") String canal);
+    /**
+     * Online orders waiting for somebody to take them (newest last): paid ones, and cash ones as
+     * soon as they are placed. Mercado Pago orders still waiting for the payment do not count.
+     */
+    @Query(value = """
+        SELECT p.* FROM pedido p
+        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
+          ON h.id_pedido = p.id_pedido
+        JOIN pago pg ON pg.id_pedido = p.id_pedido
+        WHERE p.canal = 'ONLINE' AND p.id_tomado_por IS NULL AND p.fecha >= :desde
+          AND (h.estado = 'PAGADO' OR (h.estado = 'PENDIENTE' AND pg.metodo_pago = 'efectivo'))
+        ORDER BY p.fecha
+        """, nativeQuery = true)
+    List<Pedido> findAvisosPendientes(@Param("desde") Instant desde);
+
+    /** Takes an online order only if nobody took it yet: returns 1 for the winner, 0 otherwise. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query(value = """
+        UPDATE pedido SET id_tomado_por = :idUsuario, tomado_en = :ahora
+        WHERE id_pedido = :idPedido AND id_tomado_por IS NULL
+        """, nativeQuery = true)
+    int tomar(@Param("idPedido") Long idPedido, @Param("idUsuario") Long idUsuario, @Param("ahora") Instant ahora);
+
     Page<Pedido> findByFechaBetweenOrderByFechaDesc(Instant desde, Instant hasta, Pageable pageable);
 
     @Query(value = """

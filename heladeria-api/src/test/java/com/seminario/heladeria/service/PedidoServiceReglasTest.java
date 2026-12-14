@@ -34,6 +34,7 @@ class PedidoServiceReglasTest {
     @Mock private PromocionRepository promocionRepository;
     @Mock private DireccionService direccionService;
     @Mock private HistorialEstadoRepository historialEstadoRepository;
+    @Mock private org.springframework.context.ApplicationEventPublisher publisher;
     @Mock private PagoService pagoService;
     @Mock private StockService stockService;
 
@@ -48,7 +49,8 @@ class PedidoServiceReglasTest {
         ArmadoPedido armadoPedido = new ArmadoPedido(productoRepository, saborRepository, adicionalRepository,
                 promocionRepository, detallePedidoRepository, stockService);
         pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
-                historialEstadoRepository, pagoService, stockService, armadoPedido);
+                historialEstadoRepository, pagoService, stockService, armadoPedido,
+                new EstadoPedidoRegistro(historialEstadoRepository, publisher));
 
         cliente = new Cliente();
         cliente.setIdUsuario(1L);

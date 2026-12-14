@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparCola, etiquetaEspera, minutosDesde, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { agruparCola, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import type { PedidoResponse } from "@/lib/types";
 
 function pedido(estados: string[], metodoEntrega = "retiro", fecha = "2026-12-05T10:00:00Z", id = 1): PedidoResponse {
@@ -31,6 +31,15 @@ describe("pedidos", () => {
     expect(sePuedeCancelar(pedido(["EN_PREPARACION"]))).toBe(true);
     expect(sePuedeCancelar(pedido(["PAGADO"]))).toBe(false);
     expect(sePuedeCancelar(pedido(["ENTREGADO"]))).toBe(false);
+  });
+
+  it("can take paid or cash online orders nobody took yet (same rule as the server)", () => {
+    expect(puedeTomar({ ...pedido(["PAGADO"]), canal: "ONLINE", metodoPago: "mercado_pago" })).toBe(true);
+    expect(puedeTomar({ ...pedido(["PENDIENTE"]), canal: "ONLINE", metodoPago: "efectivo" })).toBe(true);
+    expect(puedeTomar({ ...pedido(["PENDIENTE"]), canal: "ONLINE", metodoPago: "mercado_pago" })).toBe(false);
+    expect(puedeTomar({ ...pedido(["PAGADO"]), canal: "ONLINE", metodoPago: "efectivo", tomadoPor: "a@b.com" })).toBe(false);
+    expect(puedeTomar({ ...pedido(["EN_PREPARACION"]), canal: "ONLINE", metodoPago: "efectivo" })).toBe(false);
+    expect(puedeTomar({ ...pedido(["ENTREGADO"]), canal: "MOSTRADOR", metodoPago: "efectivo" })).toBe(false);
   });
 
   it("groups the queue oldest first and drops cancelled orders", () => {

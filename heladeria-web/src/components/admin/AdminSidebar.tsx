@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { esActivo, linksPara } from "@/components/admin/nav";
+import { ContadorPedidos } from "@/components/admin/avisos/AvisoPedidos";
 
 interface AdminSidebarProps {
   /** Cierra el panel (versión móvil). */
@@ -65,10 +66,13 @@ export function AdminSidebar({ onClose, colapsada = false, onAlternar }: AdminSi
                       onClick={onClose}
                       aria-current={activo ? "page" : undefined}
                       aria-label={colapsada ? link.label : undefined}
-                      className={cn(itemBase, tono(activo), colapsada ? "h-10 justify-center" : "px-3 py-2")}
+                      className={cn(itemBase, tono(activo), "relative", colapsada ? "h-10 justify-center" : "px-3 py-2")}
                     >
                       <link.icon className="size-[1.125rem] shrink-0" />
                       {!colapsada && link.label}
+                      {link.href === "/admin/pedidos" && (
+                        <ContadorPedidos className={colapsada ? "absolute right-1 top-1 min-w-4 px-1 text-[0.625rem]" : "ml-auto"} />
+                      )}
                     </Link>,
                   )}
                 </div>

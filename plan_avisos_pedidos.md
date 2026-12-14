@@ -1,6 +1,15 @@
 # Plan — Avisos de pedidos online (cajero + celular por Telegram)
 
-> Estado: **planificado, sin implementar** (5 dic 2026).
+> Estado: **ejecutado** (7 dic 2026): fases 1 a 4 completas (incluido el botón "Tomar" de Telegram) y `AGENTS.md`
+> actualizado (sección "Avisos de pedidos"). Planificado el 5 dic 2026.
+>
+> Diferencias con lo planificado:
+> - En vez de `@Async` se usa un pool propio en `AvisosListener` (mismo efecto: después del commit y sin frenar el
+>   checkout); `@EnableAsync` con un bean `Executor` apagaba el executor por defecto de Spring Boot.
+> - "Tomar" se guarda en `pedido.id_tomado_por / tomado_en` (V13). Un pedido pagado además pasa a "en preparación"
+>   (queda en `HistorialEstado` con el operador); uno en efectivo sigue "por cobrar".
+> - El link al panel va en el texto del mensaje de Telegram (los botones con URL no aceptan IPs locales).
+> - Falta solo lo que no es código: crear el bot y el grupo y cargar las variables de entorno.
 > Objetivo: que al entrar un pedido online se entere el cajero en su pantalla y, si no hay nadie en el
 > mostrador, los trabajadores de la habitación de atrás en un celular Android.
 

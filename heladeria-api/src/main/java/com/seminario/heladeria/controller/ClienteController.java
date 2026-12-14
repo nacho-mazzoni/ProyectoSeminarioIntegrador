@@ -40,7 +40,7 @@ public class ClienteController {
     public ResponseEntity<UsuarioResponse> actualizar(
             @AuthenticationPrincipal Usuario usuario,
             @Valid @RequestBody ClienteRequest request) {
-        var cliente = clienteService.actualizar(usuario.getIdUsuario(), request.getTelefono());
+        var cliente = clienteService.actualizar(usuario.getIdUsuario(), request);
         return ResponseEntity.ok(UsuarioResponse.fromCliente(cliente));
     }
 

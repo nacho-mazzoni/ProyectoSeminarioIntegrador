@@ -4,6 +4,12 @@ export interface UsuarioResponse {
   activo: boolean
   rol: string
   telefono?: string
+  /** WhatsApp en formato E.164 ("+5493512345678"); null si no lo cargó. */
+  telefonoWhatsapp?: string | null
+  /** Avisos del pedido por email (vienen activados). */
+  aceptaAvisosEmail?: boolean
+  /** Consentimiento para WhatsApp automático. */
+  aceptaWhatsapp?: boolean
 }
 
 export interface CrearUsuarioRequest {
@@ -144,10 +150,36 @@ export interface PedidoResponse {
   vendedor?: string | null
   montoRecibido?: number | null
   vuelto?: number | null
+  /** Online: e-mail of the staff member who took the order (null until somebody does). */
+  tomadoPor?: string | null
+  tomadoEn?: string | null
+  /** Cuándo se aceptó: lo primero entre "lo tomaron" y "pasó a en preparación". */
+  aceptadoEn?: string | null
   direccion: string
   promocion?: string
   detalles: DetallePedidoResponse[]
   historial: HistorialResponse[]
+}
+
+/** Online order waiting for somebody (banner of the back office and Telegram message). */
+export interface AvisoPedido {
+  idPedido: number
+  numeroSeguimiento?: string | null
+  fecha: string
+  metodoEntrega: string
+  zona?: string | null
+  direccion?: string | null
+  cliente?: string | null
+  cantidadItems: number
+  /** "2 × Pote 1/2 Kg (Chocolate, Vainilla) + Cremora" */
+  items: string[]
+  total: number
+  metodoPago?: string | null
+  estadoPago?: string | null
+  estado: string
+  canal: CanalVenta
+  tomadoPor?: string | null
+  pendiente: boolean
 }
 
 export interface CartItem {
@@ -513,4 +545,32 @@ export interface UsuarioRequest {
   email: string
   password?: string
   idRol: number
+}
+
+/** Aviso al cliente que pide el panel: ACEPTADO, LISTO, EN_CAMINO o CANCELADO. */
+export type TipoAvisoCliente = "ACEPTADO" | "LISTO" | "EN_CAMINO" | "CANCELADO"
+
+/** Cómo llegarle al cliente de un pedido y qué avisos ya salieron (panel del pedido). */
+export interface AvisosClienteResponse {
+  telefonoWhatsapp: string | null
+  aceptaAvisosEmail: boolean
+  aceptaWhatsapp: boolean
+  avisos: {
+    canal: "EMAIL" | "PUSH" | "WHATSAPP" | "WHATSAPP_MANUAL"
+    tipo: TipoAvisoCliente
+    estado: "PENDIENTE" | "ENVIADO" | "FALLIDO" | "OMITIDO"
+    fecha: string
+    /** Email de quien lo mandó (solo los manuales). */
+    operador: string | null
+  }[]
+}
+
+/** Configuración pública de los avisos al cliente. */
+export interface AvisosConfig {
+  /** Clave VAPID para suscribirse a las notificaciones; null = push apagado. */
+  pushClavePublica: string | null
+  /** WhatsApp del local (E.164) para "Seguí tu pedido por WhatsApp"; null = sin botón. */
+  whatsappLocal: string | null
+  /** WhatsApp automático (Cloud API) encendido: solo entonces se pide el consentimiento. */
+  whatsappAutomatico: boolean
 }

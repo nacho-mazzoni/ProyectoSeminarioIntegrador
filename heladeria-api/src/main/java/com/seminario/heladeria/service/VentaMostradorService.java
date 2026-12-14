@@ -5,7 +5,6 @@ import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.dto.response.ResumenCajaResponse;
 import com.seminario.heladeria.entity.*;
 import com.seminario.heladeria.exception.BusinessRuleException;
-import com.seminario.heladeria.repository.HistorialEstadoRepository;
 import com.seminario.heladeria.repository.PedidoRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -27,20 +26,20 @@ import java.util.*;
 public class VentaMostradorService {
 
     private final PedidoRepository pedidoRepository;
-    private final HistorialEstadoRepository historialEstadoRepository;
+    private final EstadoPedidoRegistro estadoPedidoRegistro;
     private final ArmadoPedido armadoPedido;
     private final PagoService pagoService;
     private final PedidoService pedidoService;
     private final TurnoCajaService turnoCajaService;
 
     public VentaMostradorService(PedidoRepository pedidoRepository,
-                                 HistorialEstadoRepository historialEstadoRepository,
+                                 EstadoPedidoRegistro estadoPedidoRegistro,
                                  ArmadoPedido armadoPedido,
                                  PagoService pagoService,
                                  PedidoService pedidoService,
                                  TurnoCajaService turnoCajaService) {
         this.pedidoRepository = pedidoRepository;
-        this.historialEstadoRepository = historialEstadoRepository;
+        this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.armadoPedido = armadoPedido;
         this.pagoService = pagoService;
         this.pedidoService = pedidoService;
@@ -86,13 +85,7 @@ public class VentaMostradorService {
         pedido.setTotal(ArmadoPedido.calcularTotal(subtotal, null, PedidoService.ENTREGA_RETIRO, null));
         pedido = pedidoRepository.save(pedido);
 
-        HistorialEstado historial = new HistorialEstado();
-        historial.setFechaHora(ahora);
-        historial.setEstado(EstadoPedido.ENTREGADO.name());
-        historial.setNotas("Venta en mostrador");
-        historial.setPedido(pedido);
-        historial.setOperador(vendedor);
-        historialEstadoRepository.save(historial);
+        estadoPedidoRegistro.registrar(pedido, null, EstadoPedido.ENTREGADO, "Venta en mostrador", vendedor, ahora);
 
         pagoService.registrarPagoMostrador(pedido, metodoPago, request.getMontoRecibido());
 

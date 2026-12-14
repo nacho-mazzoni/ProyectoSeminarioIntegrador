@@ -64,6 +64,13 @@ public class AdminController {
         return ResponseEntity.ok(adminService.cambiarEstadoPedido(id, request, operador));
     }
 
+    /** Takes an online order: turns its alert off everywhere (and starts preparing it if it was paid). */
+    @PostMapping("/pedidos/{id}/tomar")
+    public ResponseEntity<PedidoResponse> tomarPedido(@PathVariable Long id,
+                                                      @AuthenticationPrincipal Usuario operador) {
+        return ResponseEntity.ok(adminService.tomarPedido(id, operador));
+    }
+
     // --- SABORES ---
 
     @GetMapping("/sabores")

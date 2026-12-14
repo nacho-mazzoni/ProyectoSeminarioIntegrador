@@ -6,6 +6,7 @@ import com.seminario.heladeria.entity.Cliente;
 import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.entity.Rol;
 import com.seminario.heladeria.entity.Usuario;
+import com.seminario.heladeria.notificacion.SseHub;
 import com.seminario.heladeria.security.CustomJwtAuthenticationConverter;
 import com.seminario.heladeria.service.ClienteService;
 import com.seminario.heladeria.service.PagoService;
@@ -42,6 +43,9 @@ class PedidoControllerTest {
 
     @MockitoBean
     private PagoService pagoService;
+
+    @MockitoBean
+    private SseHub sseHub;
 
     @MockitoBean
     private CustomJwtAuthenticationConverter jwtConverter;

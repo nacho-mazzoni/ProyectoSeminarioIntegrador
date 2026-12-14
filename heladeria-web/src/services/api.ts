@@ -32,7 +32,12 @@ import type {
   GustoPendienteResponse,
   RegistroGustosRequest,
   TurnoCajaResponse,
+  AvisoPedido,
+  AvisosClienteResponse,
+  AvisosConfig,
+  TipoAvisoCliente,
 } from "@/lib/types";
+import { crearParserSse, type EventoSse } from "@/lib/avisos-utils";
 
 const API = process.env.NEXT_PUBLIC_API_URL!;
 
@@ -180,8 +185,12 @@ export const api = {
     validar: (codigo: string) => getPublic<Promocion>(`/promociones/${codigo}`),
   },
   clientes: {
-    actualizar: (data: { email: string; telefono?: string }) =>
+    /** El teléfono también es el WhatsApp: la API lo normaliza y rechaza los que no puede leer. */
+    actualizar: (data: { email: string; telefono?: string; aceptaAvisosEmail?: boolean; aceptaWhatsapp?: boolean }) =>
       putAuth<UsuarioResponse>("/clientes", data),
+    /** Suscripción Web Push de este navegador (PushSubscription.toJSON()). */
+    suscribirPush: (suscripcion: PushSubscriptionJSON) => postAuthVoid("/clientes/push-suscripciones", suscripcion),
+    desuscribirPush: (endpoint: string) => postAuthVoid("/clientes/push-suscripciones/baja", { endpoint }),
     cambiarPassword: (data: { passwordActual: string; passwordNueva: string }) =>
       putAuth<void>("/clientes/password", data),
     eliminarCuenta: () => delAuth("/clientes/cuenta"),
@@ -229,6 +238,13 @@ export const api = {
       obtener: (id: number) => getAuth<PedidoResponse>(`/admin/pedidos/${id}`),
       cambiarEstado: (id: number, data: CambioEstadoRequest) =>
         putAuth<PedidoResponse>(`/admin/pedidos/${id}/estado`, data),
+      /** Takes an online order: its alert goes off everywhere (a paid one also starts preparing). */
+      tomar: (id: number) => postAuth<PedidoResponse>(`/admin/pedidos/${id}/tomar`, {}),
+      /** Customer alerts of the order (e-mail, push, WhatsApp) and the customer's WhatsApp. */
+      avisos: (id: number) => getAuth<AvisosClienteResponse>(`/admin/pedidos/${id}/avisos`),
+      /** Records that a staff member opened WhatsApp to tell the customer. */
+      avisoWhatsapp: (id: number, tipo: TipoAvisoCliente) =>
+        postAuth<AvisosClienteResponse>(`/admin/pedidos/${id}/avisos/whatsapp`, { tipo }),
     },
     sabores: {
       listar: () => getAuth<SaborResponse[]>("/admin/sabores"),
@@ -314,6 +330,15 @@ export const api = {
     historial: (desde?: string, hasta?: string) =>
       getAuth<TurnoCajaResponse[]>(`/caja/turnos${query({ desde, hasta })}`),
   },
+  /** Public settings of the customer alerts (push key, shop's WhatsApp). */
+  avisos: {
+    config: () => getPublic<AvisosConfig>("/avisos/config"),
+  },
+  /** Alerts of online orders for the back office. */
+  notificaciones: {
+    /** Online orders still waiting for somebody, oldest first. */
+    pendientes: () => getAuth<AvisoPedido[]>("/notificaciones/pendientes"),
+  },
   mostrador: {
     registrarVenta: (data: VentaMostradorRequest) => postAuth<PedidoResponse>("/mostrador/ventas", data),
     /** Counter sales of a day (yyyy-MM-dd, default today) with totals per payment method. */
@@ -329,3 +354,52 @@ export const api = {
       postAuthVoid(`/mostrador/detalles/${idDetalle}/omitir-gustos`, { motivo }),
   },
 };
+
+/** Why the alert stream stopped: the caller decides whether to reconnect. */
+export type FinStream = "cerrado" | "no-autorizado" | "error";
+
+/**
+ * Reads an SSE stream until it closes or `signal` aborts. Uses fetch because EventSource cannot
+ * send the Authorization header, and it runs outside the 15 s timeout of http(): the connection
+ * stays open on purpose.
+ */
+async function leerStream(path: string, onEvento: (e: EventoSse) => void, signal: AbortSignal): Promise<FinStream> {
+  const token = localStorage.getItem("token");
+  if (!token) return "no-autorizado";
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: "text/event-stream" },
+      cache: "no-store",
+      signal,
+    });
+  } catch {
+    return "error";
+  }
+  if (res.status === 401 || res.status === 403) return "no-autorizado";
+  if (!res.ok || !res.body) return "error";
+
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const parser = crearParserSse(onEvento);
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) return "cerrado";
+      parser(value);
+    }
+  } catch {
+    return signal.aborted ? "cerrado" : "error";
+  } finally {
+    reader.cancel().catch(() => { /* already closed */ });
+  }
+}
+
+/** Back-office alert stream (new orders, taken, closed). */
+export function escucharAvisos(onEvento: (e: EventoSse) => void, signal: AbortSignal): Promise<FinStream> {
+  return leerStream("/notificaciones/stream", onEvento, signal);
+}
+
+/** The customer's own orders, live (/orders): "pedido-estado" on every change. */
+export function escucharMisPedidos(onEvento: (e: EventoSse) => void, signal: AbortSignal): Promise<FinStream> {
+  return leerStream("/pedidos/stream", onEvento, signal);
+}

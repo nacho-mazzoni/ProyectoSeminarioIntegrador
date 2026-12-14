@@ -13,6 +13,21 @@ spring:
     baseline-on-migrate: true
     baseline-version: 1.1
     validate-on-migrate: true
+  # Avisos al cliente por email. Sin MAIL_HOST el canal no hace nada.
+  # Desarrollo: Mailpit (docker-compose, http://localhost:8025). Producción: p. ej. Gmail con
+  # contraseña de aplicación (smtp.gmail.com, 587, MAIL_SMTP_AUTH=true, MAIL_STARTTLS=true).
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: ${MAIL_SMTP_AUTH:false}
+      mail.smtp.starttls.enable: ${MAIL_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 app:
   cors:
@@ -23,6 +38,52 @@ app:
   jwt:
     secret: ${JWT_SECRET}
     expiration: ${JWT_EXPIRATION:86400000}
+  # URL del panel que se manda en los avisos de Telegram (p. ej. http://192.168.0.10:3000). Opcional.
+  public-web-url: ${PUBLIC_WEB_URL:}
+  avisos:
+    # Pedidos más viejos que esto no vuelven a sonar ni se listan como pendientes.
+    ventana-horas: 12
+    # Si nadie tomó el pedido en este tiempo, el bot responde "⚠ Pedido #123 sin atender".
+    escalar-minutos: 2
+    sse-latido-segundos: 20
+    sse-timeout-minutos: 30
+  # Avisos al cliente (plan_avisos_cliente.md): email, push y WhatsApp automático.
+  avisos-cliente:
+    # Remitente de los mails: "Rumba Habana <avisos@tudominio.com>" (con Gmail, la misma cuenta).
+    mail-from: ${MAIL_FROM:Rumba Habana <avisos@rumbahabana.local>}
+    reintentos: 3
+    espera-inicial-ms: 1000
+  # Web Push: claves VAPID (npm run vapid en heladeria-web). Sin claves el canal no hace nada.
+  # Solo funciona en sitios con HTTPS (o en http://localhost).
+  push:
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    # Contacto para el servicio de push del navegador (mailto: o https:).
+    vapid-subject: ${VAPID_SUBJECT:mailto:avisos@rumbahabana.local}
+  # WhatsApp automático con la Cloud API de Meta (opcional, ver plan). Sin token o sin número no
+  # hace nada. Las plantillas tienen que estar aprobadas en Meta con estos nombres.
+  whatsapp:
+    token: ${WHATSAPP_TOKEN:}
+    phone-number-id: ${WHATSAPP_PHONE_NUMBER_ID:}
+    api-version: ${WHATSAPP_API_VERSION:v21.0}
+    idioma: ${WHATSAPP_IDIOMA:es_AR}
+    # Número del local (E.164) para el botón "Seguí tu pedido por WhatsApp" (wa.me). Opcional.
+    numero-local: ${WHATSAPP_NUMERO_LOCAL:}
+    plantillas:
+      aceptado: pedido_aceptado
+      listo: pedido_listo
+      en-camino: pedido_en_camino
+      cancelado: pedido_cancelado
+  telegram:
+    # Sin token o sin chat el canal no hace nada. Nunca van en el repo: variables de entorno.
+    bot-token: ${TELEGRAM_BOT_TOKEN:}
+    chat-id: ${TELEGRAM_CHAT_ID:}
+    # Quién puede tocar "Tomar" en Telegram: "idTelegram:email,idTelegram:email" (staff activo).
+    # Vacío = Telegram solo avisa y el pedido se toma desde la web.
+    usuarios: ${TELEGRAM_USUARIOS:}
+    polling: ${TELEGRAM_POLLING:true}
+    reintentos: 3
+    espera-inicial-ms: 1000
 
 mercadopago:
   access-token: ${MP_ACCESS_TOKEN:}
