@@ -1,0 +1,33 @@
+# Caddy: HTTPS automático (Let's Encrypt) para DOMINIO, que sale del .env del servidor.
+# Los certificados se piden solos la primera vez que el dominio apunta al servidor.
+
+{$DOMINIO} {
+	# La API: Spring Boot ya escucha bajo /api, no se recorta el prefijo.
+	# Los avisos en vivo (SSE, text/event-stream) los reenvía Caddy sin demorarlos.
+	handle /api/* {
+		reverse_proxy backend:8080
+	}
+
+	# Todo lo demás es la tienda y el backoffice (Next.js, que ya comprime sus respuestas).
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		-Server
+	}
+
+	log {
+		output stdout
+		format console
+	}
+}
+
+# www.dominio → dominio (necesita su registro DNS, ver deploy/README.md).
+www.{$DOMINIO} {
+	redir https://{$DOMINIO}{uri} permanent
+}

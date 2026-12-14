@@ -1,0 +1,5 @@
+# Los scripts y la config del servidor se ejecutan en Linux: siempre con finales de línea LF.
+*.sh text eol=lf
+deploy/Caddyfile text eol=lf
+deploy/env.prod.example text eol=lf
+docker-compose*.yml text eol=lf

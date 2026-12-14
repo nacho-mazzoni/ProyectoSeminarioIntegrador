@@ -63,6 +63,20 @@ npm install
 npm run dev
 ```
 
+### Producción (un VPS)
+Guía paso a paso: `deploy/README.md`. `docker-compose.prod.yml` (postgres + backend perfil `prod` + frontend +
+**Caddy** con HTTPS automático; solo Caddy publica puertos) y un `.env` en el servidor copiado de
+`deploy/env.prod.example` (`DOMINIO` arma `NEXT_PUBLIC_API_URL`, CORS, `PUBLIC_WEB_URL` y el webhook de MP).
+- Mismo dominio para todo: `https://DOMINIO/api/*` → API, el resto → Next.js.
+- `TZ=America/Argentina/Buenos_Aires` en la API: "hoy" (caja, ventas del día, dashboard) usa
+  `ZoneId.systemDefault()`; en UTC las ventas después de las 21 h caerían en el día siguiente.
+- `server.forward-headers-strategy: native` (perfil `prod`): la IP real del cliente para el límite de login.
+- Administradores: **solo** con `deploy/crear-admin.sh` (`AdminInicialRunner`, se activa con
+  `ADMIN_INICIAL_EMAIL`, crea el admin y termina; el panel rechaza el rol Administrador). La base de producción
+  arranca vacía (sin `db/seed`).
+- `deploy/backup.sh` (cron diario, `pg_dump -Fc` verificado, `BACKUP_REMOTO` con rclone), `deploy/restaurar.sh`,
+  `deploy/actualizar.sh` (pull + backup + build + up). Los `.sh` van con LF (`.gitattributes`).
+
 ---
 
 ## Identidad visual — Rumba Habana (Manual de Marca v1.0)
@@ -297,6 +311,8 @@ Plan: `plan_avisos_cliente.md`. Nada tiene costo salvo el WhatsApp automático, 
 - Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente**.
 - Datos de demo: `db/seed/V1_1__datos_demo.sql`, solo en perfiles `local` y `docker`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
+  Única excepción (14 dic 2026, aprobada): a V1 se le quitó `detalle_pedido.cantidad_bochas` (la agrega V9); con ella
+  una base vacía no migraba. Desarrollo arranca en 1.1 (no aplica V1) y `heladeria_test` se recreó.
 - Hibernate usa `ddl-auto: validate` (si entidad y tabla no coinciden, la API no arranca).
 - Bases previas a Flyway se registran como versión 1.1 (`baseline-on-migrate`) sin tocar datos.
 - Tests: base vacía `heladeria_test`; Flyway crea el esquema y `test-seed.sql` carga los datos.

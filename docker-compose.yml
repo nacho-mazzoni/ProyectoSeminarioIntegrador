@@ -47,6 +47,8 @@ services:
       - "8080:8080"
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # "Hoy" (caja, ventas del día) usa la zona horaria del proceso; sin esto sería UTC.
+      TZ: America/Argentina/Buenos_Aires
       DB_USERNAME: ${POSTGRES_USER}
       DB_PASSWORD: ${POSTGRES_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}

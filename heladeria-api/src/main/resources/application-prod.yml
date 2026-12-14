@@ -1,3 +1,11 @@
+# Detrás de Caddy (deploy/Caddyfile): toma la IP real del cliente de X-Forwarded-For y el esquema
+# https de X-Forwarded-Proto. Sin esto todos los pedidos parecen venir del proxy y el límite de
+# intentos de login (por IP) bloquearía a todos los clientes a la vez. Tomcat solo confía en esas
+# cabeceras si vienen de una IP privada (la red interna de Docker).
+server:
+  forward-headers-strategy: native
+  shutdown: graceful
+
 mercadopago:
   access-token: ${MP_ACCESS_TOKEN:}
   notification-url: ${MP_NOTIFICATION_URL:}
