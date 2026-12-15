@@ -1,0 +1,121 @@
+# Producción: un solo servidor con Caddy (HTTPS automático) delante del frontend y la API.
+# Guía completa: deploy/README.md. Variables: copiar deploy/env.prod.example a .env (en el servidor).
+#
+#   Internet ─443─► caddy ─┬─ /api/*  → backend:8080
+#                          └─ resto   → frontend:3000
+#   postgres: sin puertos publicados (solo lo ven los contenedores).
+#
+# Solo caddy publica puertos. Ojo: un puerto publicado por Docker saltea el firewall (ufw),
+# por eso ningún otro servicio tiene "ports".
+
+x-logs: &logs
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      TZ: America/Argentina/Buenos_Aires
+      POSTGRES_DB: ${POSTGRES_DB:?Falta POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Falta POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Falta POSTGRES_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    mem_limit: 768m
+    <<: *logs
+
+  backend:
+    build:
+      context: ./heladeria-api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      # "Hoy" (caja, ventas del día, dashboard) se calcula con la zona horaria del proceso: sin esto
+      # sería UTC y desde las 21 h las ventas caerían en el día siguiente.
+      TZ: America/Argentina/Buenos_Aires
+      # -Xmx manda sobre el MaxRAMPercentage del Dockerfile y deja margen dentro de mem_limit.
+      JAVA_TOOL_OPTIONS: "-Xmx${API_HEAP:-512m} -XX:MaxMetaspaceSize=256m"
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB}
+      DB_USERNAME: ${POSTGRES_USER}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Falta JWT_SECRET en .env (openssl rand -hex 32)}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-86400000}
+      # Mismo dominio para la tienda y la API: CORS solo necesita el propio sitio.
+      APP_CORS_ALLOWED_ORIGINS: https://${DOMINIO:?Falta DOMINIO en .env}
+      PUBLIC_WEB_URL: https://${DOMINIO}
+      MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
+      MP_NOTIFICATION_URL: https://${DOMINIO}/api/pagos/notificacion
+      MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}
+      MP_PREFERENCE_TTL_MINUTES: ${MP_PREFERENCE_TTL_MINUTES:-30}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      TELEGRAM_USUARIOS: ${TELEGRAM_USUARIOS:-}
+      # Sin MAIL_HOST no se mandan mails (en producción no hay Mailpit).
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SMTP_AUTH: ${MAIL_SMTP_AUTH:-true}
+      MAIL_STARTTLS: ${MAIL_STARTTLS:-true}
+      MAIL_FROM: ${MAIL_FROM:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      WHATSAPP_TOKEN: ${WHATSAPP_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_IDIOMA: ${WHATSAPP_IDIOMA:-es_AR}
+      WHATSAPP_NUMERO_LOCAL: ${WHATSAPP_NUMERO_LOCAL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 1g
+    <<: *logs
+
+  frontend:
+    build:
+      context: ./heladeria-web
+      dockerfile: Dockerfile
+      args:
+        # Se fija al compilar: si cambia DOMINIO hay que reconstruir (docker compose build frontend).
+        NEXT_PUBLIC_API_URL: https://${DOMINIO}/api
+    restart: unless-stopped
+    depends_on:
+      - backend
+    mem_limit: 512m
+    <<: *logs
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados de Let's Encrypt: no borrar (hay un límite de emisiones por semana).
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+    mem_limit: 256m
+    <<: *logs
+
+volumes:
+  postgres_data:
+  caddy_data:
+  caddy_config:

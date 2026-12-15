@@ -31,7 +31,10 @@ public class JwtTokenProvider {
                 .claim("rol", usuario.getRol().getNombreRol())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expiration))
-                .signWith(secretKey)
+                // Always HS256: SecurityConfig's NimbusJwtDecoder only accepts HS256. Without it jjwt
+                // picks the algorithm by key length and a secret of 48+ bytes (e.g. openssl rand -hex 32)
+                // produced HS384/HS512 tokens that every authenticated request then rejected.
+                .signWith(secretKey, Jwts.SIG.HS256)
                 .compact();
     }
 }
