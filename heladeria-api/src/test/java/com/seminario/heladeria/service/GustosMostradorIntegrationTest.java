@@ -68,6 +68,7 @@ class GustosMostradorIntegrationTest {
         d.setCantidadBochas(bochas);
         VentaMostradorRequest request = new VentaMostradorRequest();
         request.setMetodoPago("debito");
+        request.setFacturar(false);
         request.setDetalles(List.of(d));
         return ventaService.registrarVenta(request, cajero);
     }

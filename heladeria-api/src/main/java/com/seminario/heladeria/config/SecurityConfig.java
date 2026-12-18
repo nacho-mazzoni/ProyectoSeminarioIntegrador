@@ -67,6 +67,7 @@ public class SecurityConfig {
                                         ? authentication.get().getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMINISTRADOR"))
                                         : authentication.get().getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMINISTRADOR") || a.getAuthority().equals("ROLE_CAJERO"))))
                 .requestMatchers("/api/caja/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
+                .requestMatchers("/api/jornadas/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 .requestMatchers("/api/admin/pedidos/**", "/api/admin/productos/**",
                         "/api/admin/promociones/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 .requestMatchers("/api/admin/**").hasRole("ADMINISTRADOR")

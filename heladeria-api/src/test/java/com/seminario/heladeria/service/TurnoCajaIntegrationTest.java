@@ -62,6 +62,7 @@ class TurnoCajaIntegrationTest {
         d.setCantidad(cantidad);
         VentaMostradorRequest request = new VentaMostradorRequest();
         request.setMetodoPago(metodo);
+        request.setFacturar(false);
         if ("efectivo".equals(metodo)) request.setMontoRecibido(new BigDecimal("10000"));
         request.setDetalles(List.of(d));
         return ventaService.registrarVenta(request, cajero);

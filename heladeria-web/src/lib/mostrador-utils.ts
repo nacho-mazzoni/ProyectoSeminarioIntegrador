@@ -6,6 +6,7 @@ import type {
   MetodoPagoMostrador,
   ProductoResponse,
   SaborResponse,
+  ReceptorRequest,
   VentaMostradorRequest,
 } from "@/lib/types";
 
@@ -131,10 +132,14 @@ export function montosSugeridos(total: number, max = 4): number[] {
 export function toVentaRequest(
   items: CartItem[],
   metodoPago: MetodoPagoMostrador,
+  facturar: boolean,
   montoRecibido?: number,
+  receptor?: ReceptorRequest,
 ): VentaMostradorRequest {
   return {
     metodoPago,
+    facturar,
+    ...(facturar && receptor ? { receptor } : {}),
     ...(metodoPago === "efectivo" && montoRecibido !== undefined ? { montoRecibido: redondear(montoRecibido) } : {}),
     detalles: items.map((i) => ({
       idProducto: i.product.idProducto,

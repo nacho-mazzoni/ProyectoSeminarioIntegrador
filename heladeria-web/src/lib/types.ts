@@ -135,6 +135,102 @@ export type CanalVenta = "ONLINE" | "MOSTRADOR"
 /** Counter payment methods (Mercado Pago is online only). */
 export type MetodoPagoMostrador = "efectivo" | "debito" | "credito" | "transferencia"
 
+/**
+ * Facturación de un pedido: PENDIENTE (nadie decidió), SOLICITADA (se eligió facturar, falta emitirla
+ * en ARCA), EMITIDA (tiene CAE) o SIN_FACTURA (se eligió no facturar; se puede facturar después).
+ */
+export type FacturacionEstado = "PENDIENTE" | "SOLICITADA" | "EMITIDA" | "SIN_FACTURA"
+
+export type CondicionIva = "CONSUMIDOR_FINAL" | "RESPONSABLE_INSCRIPTO" | "MONOTRIBUTO" | "EXENTO"
+
+/** A quién va la factura. Vacío = consumidor final sin identificar. */
+export interface ReceptorRequest {
+  condicionIva?: CondicionIva
+  docTipo?: "CUIT" | "DNI"
+  docNumero?: string
+  nombre?: string
+}
+
+export type ComprobanteEstado = "PENDIENTE" | "ENVIANDO" | "AUTORIZADO" | "RECHAZADO" | "ANULADO"
+
+/** Comprobante electrónico de ARCA (factura o nota de crédito), con todo lo necesario para imprimirlo. */
+export interface ComprobanteResponse {
+  idComprobante: number
+  idPedido: number
+  tipo: "FACTURA_A" | "FACTURA_B" | "NOTA_CREDITO_A" | "NOTA_CREDITO_B"
+  letra: "A" | "B"
+  /** "Factura B", "Nota de crédito A" */
+  etiqueta: string
+  codigo: number
+  puntoVenta: number
+  numero: number | null
+  /** "0003-00000042" */
+  numeroFormateado: string
+  fecha: string | null
+  total: number
+  neto: number
+  iva: number
+  docTipo: number
+  docNro: number
+  condicionIvaReceptor: string
+  receptorNombre: string | null
+  cae: string | null
+  caeVencimiento: string | null
+  estado: ComprobanteEstado
+  intentos: number
+  proximoIntento: string
+  ultimoError: string | null
+  observaciones: string | null
+  /** Nota de crédito: la factura que anula ("Factura B 0003-00000042"). */
+  asociado: string | null
+  ambiente: "HOMOLOGACION" | "PRODUCCION"
+  qrUrl: string | null
+  creado: string
+  emisor: {
+    razonSocial: string
+    cuit: number
+    domicilio: string
+    condicionIva: string
+    ingresosBrutos: string
+    inicioActividades: string
+  }
+}
+
+/** A staff member's work period. `minutos` counts an open one until now. */
+export interface JornadaResponse {
+  idJornada: number
+  idUsuario: number
+  usuario: string
+  rol: string | null
+  entrada: string
+  salida: string | null
+  abierta: boolean
+  minutos: number
+  /** Longer than 14 h (or open that long): someone probably forgot to clock out. */
+  aRevisar: boolean
+  manual: boolean
+  editadaPor: string | null
+  editadaEn: string | null
+  motivoEdicion: string | null
+  entradaOriginal: string | null
+  salidaOriginal: string | null
+}
+
+export interface JornadaRequest {
+  idUsuario?: number
+  entrada: string
+  salida?: string | null
+  motivo: string
+}
+
+export interface FacturacionEstadoResponse {
+  configurado: boolean
+  faltante: string | null
+  ambiente: "HOMOLOGACION" | "PRODUCCION"
+  puntoVenta: number
+  porResolver: number
+}
+
 export interface PedidoResponse {
   idPedido: number
   numeroSeguimiento?: string
@@ -155,6 +251,11 @@ export interface PedidoResponse {
   tomadoEn?: string | null
   /** Cuándo se aceptó: lo primero entre "lo tomaron" y "pasó a en preparación". */
   aceptadoEn?: string | null
+  /** Si lleva factura (lo decide el staff); null en pedidos anteriores a la facturación. Solo staff. */
+  facturacion?: FacturacionEstado | null
+  /** Quién decidió la facturación y cuándo. */
+  facturacionPor?: string | null
+  facturacionEn?: string | null
   direccion: string
   promocion?: string
   detalles: DetallePedidoResponse[]
@@ -468,6 +569,10 @@ export interface ReportePedidosResponse {
 export interface VentaMostradorRequest {
   metodoPago: MetodoPagoMostrador
   montoRecibido?: number
+  /** El cajero siempre elige: true = factura, false = sin factura. */
+  facturar: boolean
+  /** A quién se factura; vacío = consumidor final. */
+  receptor?: ReceptorRequest
   detalles: {
     idProducto: number
     cantidad: number

@@ -51,6 +51,7 @@ class PedidoServiceReglasTest {
         pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
                 historialEstadoRepository, pagoService, stockService, armadoPedido,
                 new EstadoPedidoRegistro(historialEstadoRepository, publisher));
+        pedidoService.setEfectivoOnline(true);
 
         cliente = new Cliente();
         cliente.setIdUsuario(1L);
@@ -163,6 +164,18 @@ class PedidoServiceReglasTest {
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("pago");
+    }
+
+    @Test
+    void crear_enEfectivoDesdeLaWeb_falla() {
+        pedidoService.setEfectivoOnline(false); // as in production
+        PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
+        request.setMetodoPago("efectivo");
+
+        assertThatThrownBy(() -> pedidoService.crear(cliente, request))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessageContaining("Mercado Pago");
+        verify(pagoService, never()).crearPagoEfectivo(any());
     }
 
     @Test

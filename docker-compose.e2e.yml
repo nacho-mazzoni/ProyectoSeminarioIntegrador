@@ -1,0 +1,54 @@
+# Entorno de las pruebas de punta a punta (Playwright). Separado del de desarrollo:
+#   - proyecto "rumba-e2e", tienda en http://localhost:3100 y API en http://localhost:8180;
+#   - base en memoria (tmpfs): cada "npm run e2e:stack" arranca con los datos de demo y nada más;
+#   - Mercado Pago simulado (perfil e2e) y sin mails, Telegram, push, WhatsApp ni ARCA.
+# Uso (desde heladeria-web): npm run e2e:stack && npm run e2e && npm run e2e:down
+# Las claves de este archivo son solo de prueba: el entorno no publica la base ni sale a Internet.
+name: rumba-e2e
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: heladeria
+      POSTGRES_USER: e2e
+      POSTGRES_PASSWORD: e2e
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U e2e -d heladeria"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./heladeria-api
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8180:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,e2e
+      TZ: America/Argentina/Buenos_Aires
+      DB_USERNAME: e2e
+      DB_PASSWORD: e2e
+      JWT_SECRET: e2e-solo-pruebas-0123456789abcdef0123456789abcdef
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:3100
+      # Cualquier valor no vacío: el gateway simulado nunca llama a Mercado Pago.
+      MP_ACCESS_TOKEN: e2e-simulado
+      E2E_URL_RETORNO_PAGO: http://localhost:3100/orders
+      TELEGRAM_POLLING: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./heladeria-web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8180/api
+    ports:
+      - "127.0.0.1:3100:3000"
+    depends_on:
+      - backend

@@ -5,6 +5,8 @@ import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.dto.response.ResumenCajaResponse;
 import com.seminario.heladeria.entity.*;
 import com.seminario.heladeria.exception.BusinessRuleException;
+import com.seminario.heladeria.facturacion.FacturacionService;
+import com.seminario.heladeria.facturacion.ReceptorFactura;
 import com.seminario.heladeria.repository.PedidoRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -31,19 +33,22 @@ public class VentaMostradorService {
     private final PagoService pagoService;
     private final PedidoService pedidoService;
     private final TurnoCajaService turnoCajaService;
+    private final FacturacionService facturacionService;
 
     public VentaMostradorService(PedidoRepository pedidoRepository,
                                  EstadoPedidoRegistro estadoPedidoRegistro,
                                  ArmadoPedido armadoPedido,
                                  PagoService pagoService,
                                  PedidoService pedidoService,
-                                 TurnoCajaService turnoCajaService) {
+                                 TurnoCajaService turnoCajaService,
+                                 FacturacionService facturacionService) {
         this.pedidoRepository = pedidoRepository;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.armadoPedido = armadoPedido;
         this.pagoService = pagoService;
         this.pedidoService = pedidoService;
         this.turnoCajaService = turnoCajaService;
+        this.facturacionService = facturacionService;
     }
 
     /**
@@ -66,6 +71,9 @@ public class VentaMostradorService {
         if (request.getDetalles() == null || request.getDetalles().isEmpty()) {
             throw new BusinessRuleException("La venta debe tener al menos un producto");
         }
+        if (request.getFacturar() == null) {
+            throw new BusinessRuleException("Elegí si la venta se factura o no");
+        }
 
         // The sale belongs to the open cash shift (locked while it is written); no shift, no sale.
         TurnoCaja turno = turnoCajaService.turnoAbiertoParaVenta();
@@ -78,19 +86,30 @@ public class VentaMostradorService {
         pedido.setMetodoEntrega(PedidoService.ENTREGA_RETIRO);
         pedido.setVendedor(vendedor);
         pedido.setTurno(turno);
+        // The cashier chose while charging: invoice (issued with ARCA) or no invoice.
+        pedido.decidirFacturacion(Boolean.TRUE.equals(request.getFacturar())
+                ? FacturacionEstado.SOLICITADA : FacturacionEstado.SIN_FACTURA, vendedor, ahora);
         pedido.setTotal(BigDecimal.ZERO);
         pedido = pedidoRepository.save(pedido);
 
         BigDecimal subtotal = armadoPedido.armarDetalles(pedido, request.getDetalles());
         pedido.setTotal(ArmadoPedido.calcularTotal(subtotal, null, PedidoService.ENTREGA_RETIRO, null));
         pedido = pedidoRepository.save(pedido);
+        // Validated before charging: a wrong CUIT never leaves a sale half registered.
+        ReceptorFactura receptor = Boolean.TRUE.equals(request.getFacturar())
+                ? facturacionService.receptor(request.getReceptor(), pedido.getTotal()) : null;
 
         estadoPedidoRegistro.registrar(pedido, null, EstadoPedido.ENTREGADO, "Venta en mostrador", vendedor, ahora);
 
         pagoService.registrarPagoMostrador(pedido, metodoPago, request.getMontoRecibido());
+        if (receptor != null) {
+            // Issued with ARCA after the commit; printing it is up to the cashier.
+            facturacionService.solicitarFactura(pedido, receptor, vendedor);
+        }
 
-        log.info("Venta en mostrador {} registrada por {}: total {} ({})",
-                pedido.getNumeroSeguimiento(), vendedor.getEmail(), pedido.getTotal(), metodoPago);
+        log.info("Venta en mostrador {} registrada por {}: total {} ({}, facturación {})",
+                pedido.getNumeroSeguimiento(), vendedor.getEmail(), pedido.getTotal(), metodoPago,
+                pedido.getFacturacion());
         return pedido;
     }
 

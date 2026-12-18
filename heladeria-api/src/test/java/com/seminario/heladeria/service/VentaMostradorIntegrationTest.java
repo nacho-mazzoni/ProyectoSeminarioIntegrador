@@ -51,7 +51,7 @@ class VentaMostradorIntegrationTest {
 
     /** Product 3 "Palito de Crema": $800, 1 flavour, stock 20; flavour 1 Chocolate. */
     private static final String VENTA_JSON = """
-            {"metodoPago":"efectivo","montoRecibido":2000,
+            {"metodoPago":"efectivo","montoRecibido":2000,"facturar":false,
              "detalles":[{"idProducto":3,"cantidad":2}]}
             """;
 
@@ -99,7 +99,9 @@ class VentaMostradorIntegrationTest {
                 .andExpect(jsonPath("$.estadoPago").value("aprobado"))
                 .andExpect(jsonPath("$.montoRecibido").value(2000.00))
                 .andExpect(jsonPath("$.vuelto").value(400.00))
-                .andExpect(jsonPath("$.historial[0].estado").value("ENTREGADO"));
+                .andExpect(jsonPath("$.historial[0].estado").value("ENTREGADO"))
+                .andExpect(jsonPath("$.facturacion").value("SIN_FACTURA"))
+                .andExpect(jsonPath("$.facturacionPor").value("admin@heladeria.com"));
 
         entityManager.flush();
         entityManager.clear();

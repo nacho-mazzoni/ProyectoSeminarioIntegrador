@@ -52,6 +52,19 @@ public class Pedido {
     @Column(name = "tomado_en")
     private Instant tomadoEn;
 
+    /** Whether it gets an invoice; new orders start PENDIENTE, older ones have none (null). */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private FacturacionEstado facturacion = FacturacionEstado.PENDIENTE;
+
+    /** Staff member who made the last invoicing decision, and when. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_facturacion_por")
+    private Usuario facturacionPor;
+
+    @Column(name = "facturacion_en")
+    private Instant facturacionEn;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_direccion")
     private Direccion direccion;
@@ -111,6 +124,22 @@ public class Pedido {
 
     public Instant getTomadoEn() { return tomadoEn; }
     public void setTomadoEn(Instant tomadoEn) { this.tomadoEn = tomadoEn; }
+
+    public FacturacionEstado getFacturacion() { return facturacion; }
+    public void setFacturacion(FacturacionEstado facturacion) { this.facturacion = facturacion; }
+
+    public Usuario getFacturacionPor() { return facturacionPor; }
+    public void setFacturacionPor(Usuario facturacionPor) { this.facturacionPor = facturacionPor; }
+
+    public Instant getFacturacionEn() { return facturacionEn; }
+    public void setFacturacionEn(Instant facturacionEn) { this.facturacionEn = facturacionEn; }
+
+    /** Records an invoicing decision: what, who and when. */
+    public void decidirFacturacion(FacturacionEstado estado, Usuario por, Instant en) {
+        this.facturacion = estado;
+        this.facturacionPor = por;
+        this.facturacionEn = en;
+    }
 
     /** True when the order belongs to the given customer (counter sales belong to nobody). */
     public boolean perteneceA(Long idUsuario) {

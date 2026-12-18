@@ -4,7 +4,8 @@ import { useState } from "react";
 import { AlertTriangle, ArrowRightLeft, Banknote, CreditCard, Loader2, WalletCards, type LucideIcon } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
 import { calcularVuelto, METODO_PAGO_LABELS, METODOS_MOSTRADOR, montosSugeridos } from "@/lib/mostrador-utils";
-import type { MetodoPagoMostrador } from "@/lib/types";
+import type { MetodoPagoMostrador, ReceptorRequest } from "@/lib/types";
+import { ReceptorFields, receptorParaEnviar } from "@/components/facturacion/ReceptorFields";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,10 +39,13 @@ interface CobroDialogProps {
   /** Gustos de ventas anteriores que siguen sin cargarse hace rato: se avisa, no se bloquea. */
   gustosViejos?: number;
   onClose: () => void;
-  onConfirm: (metodo: MetodoPagoMostrador, montoRecibido?: number) => void;
+  onConfirm: (metodo: MetodoPagoMostrador, facturar: boolean, montoRecibido?: number, receptor?: ReceptorRequest) => void;
 }
 
-/** Payment method (F1-F4), cash received and change. Enter confirms, Esc goes back to the sale. */
+/**
+ * Payment method (F1-F4), cash received and change, and the invoice: the cashier always chooses
+ * "Factura" (F) or "Sin factura" (N), there is no default. Enter confirms, Esc goes back to the sale.
+ */
 export function CobroDialog({ open, total, procesando, gustosViejos = 0, onClose, onConfirm }: CobroDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && !procesando && onClose()}>
@@ -53,16 +57,31 @@ export function CobroDialog({ open, total, procesando, gustosViejos = 0, onClose
 function CobroDialogBody({ total, procesando, gustosViejos = 0, onConfirm }: Pick<CobroDialogProps, "total" | "procesando" | "gustosViejos" | "onConfirm">) {
   const [metodo, setMetodo] = useState<MetodoPagoMostrador>("efectivo");
   const [recibidoTexto, setRecibidoTexto] = useState("");
+  // null = not chosen yet: the sale is never invoiced (or left without invoice) by default.
+  const [facturar, setFacturar] = useState<boolean | null>(null);
+  const [avisarFactura, setAvisarFactura] = useState(false);
+  const [conCliente, setConCliente] = useState(false);
+  const [receptor, setReceptor] = useState<ReceptorRequest>({});
 
   const recibido = recibidoTexto.trim() === "" ? NaN : Number(recibidoTexto.replace(",", "."));
   const vuelto = calcularVuelto(total, recibido);
   const esEfectivo = metodo === "efectivo";
-  const puedeConfirmar = !procesando && (!esEfectivo || vuelto !== null);
+  const cobroListo = !procesando && (!esEfectivo || vuelto !== null);
+  const puedeConfirmar = cobroListo && facturar !== null;
+
+  const elegirFactura = (valor: boolean) => {
+    setFacturar(valor);
+    setAvisarFactura(false);
+  };
 
   const confirmar = (e?: React.FormEvent) => {
     e?.preventDefault();
-    if (!puedeConfirmar) return;
-    onConfirm(metodo, esEfectivo ? recibido : undefined);
+    if (cobroListo && facturar === null) {
+      setAvisarFactura(true);
+      return;
+    }
+    if (!puedeConfirmar || facturar === null) return;
+    onConfirm(metodo, facturar, esEfectivo ? recibido : undefined, facturar && conCliente ? receptorParaEnviar(receptor) : undefined);
   };
 
   return (
@@ -77,6 +96,14 @@ function CobroDialogBody({ total, procesando, gustosViejos = 0, onConfirm }: Pic
         } else if (/^F[1-4]$/.test(e.key)) {
           e.preventDefault();
           setMetodo(METODOS_MOSTRADOR[Number(e.key.slice(1)) - 1]);
+        } else if (
+          !e.ctrlKey && !e.metaKey && !e.altKey && /^[fFnN]$/.test(e.key) &&
+          // Letters typed in the customer's name or document are text, not shortcuts.
+          !(e.target as HTMLElement).closest('input:not([type="number"]), select, textarea')
+        ) {
+          // Letters never go into the amount field: F = factura, N = sin factura.
+          e.preventDefault();
+          elegirFactura(e.key.toLowerCase() === "f");
         }
       }}
     >
@@ -161,6 +188,56 @@ function CobroDialogBody({ total, procesando, gustosViejos = 0, onConfirm }: Pic
           <p className="rounded-lg bg-secondary/60 px-4 py-3 text-sm">{AYUDA[metodo]}</p>
         )}
 
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-semibold">Comprobante</legend>
+          <div
+            className={cn("grid grid-cols-2 gap-2 rounded-lg", avisarFactura && "ring-2 ring-dorado ring-offset-2 ring-offset-card")}
+          >
+            {([
+              [true, "Factura", "F"],
+              [false, "Sin factura", "N"],
+            ] as const).map(([valor, etiqueta, tecla]) => {
+              const activo = facturar === valor;
+              return (
+                <button
+                  key={tecla}
+                  type="button"
+                  aria-pressed={activo}
+                  onClick={() => elegirFactura(valor)}
+                  className={cn(
+                    "flex h-12 items-center justify-center gap-2 rounded-lg border text-sm font-semibold transition-colors",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    activo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background hover:bg-secondary",
+                  )}
+                >
+                  {etiqueta}
+                  <kbd className={cn("rounded px-1 text-[0.65rem]", activo ? "bg-primary-foreground/15" : "bg-secondary")}>{tecla}</kbd>
+                </button>
+              );
+            })}
+          </div>
+          <p className={cn("mt-1.5 text-xs", avisarFactura ? "font-semibold text-foreground" : "text-muted-foreground")} aria-live="polite">
+            {facturar === null
+              ? "Elegí si la venta se factura (F) o no (N)."
+              : facturar
+                ? "Se emite la factura electrónica; imprimirla lo decidís después."
+                : "La venta queda registrada sin factura; se puede facturar después."}
+          </p>
+          {facturar && (
+            <div className="mt-2 rounded-lg border border-border px-3 py-2">
+              <button
+                type="button"
+                aria-expanded={conCliente}
+                onClick={() => setConCliente((v) => !v)}
+                className="text-sm font-medium underline-offset-2 hover:underline"
+              >
+                {conCliente ? "Consumidor final sin datos" : "Agregar datos del cliente (DNI, CUIT, factura A)"}
+              </button>
+              {conCliente && <ReceptorFields className="mt-2" idPrefix="cobro-receptor" value={receptor} onChange={setReceptor} />}
+            </div>
+          )}
+        </fieldset>
+
         {gustosViejos > 0 && (
           <p className="flex items-center gap-2 rounded-lg bg-dorado/30 px-3 py-2 text-xs">
             <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
@@ -169,7 +246,8 @@ function CobroDialogBody({ total, procesando, gustosViejos = 0, onConfirm }: Pic
         )}
 
         <DialogFooter>
-          <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!puedeConfirmar}>
+          {/* Enabled once the payment is complete: without the invoice choice it only points at it. */}
+          <Button type="submit" size="lg" className="h-14 w-full text-lg" disabled={!cobroListo}>
             {procesando && <Loader2 className="animate-spin" />}
             Confirmar cobro
             <kbd className="ml-1 rounded bg-primary-foreground/15 px-1.5 text-xs">Enter</kbd>

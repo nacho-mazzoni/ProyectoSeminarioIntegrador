@@ -1,0 +1,63 @@
+# Facturación, pagos online y fichaje — detalle para agentes
+
+> Movido sin cambios desde `AGENTS.md` (18 dic 2026). Las reglas que valen siempre siguen en `AGENTS.md`
+> ("Reglas por módulo"); acá está el detalle que hace falta para tocar este módulo.
+
+## Facturación electrónica (ARCA)
+
+Plan: `plan_facturacion_y_fichaje.md`. La heladería es **responsable inscripta** (Factura B a consumidor final, A a
+empresas). Falta la Parte 5: certificado y punto de venta de producción.
+
+- **Nada se factura solo:** `pedido.facturacion` (V15) = `PENDIENTE | SOLICITADA | EMITIDA | SIN_FACTURA`, con
+  `id_facturacion_por`/`facturacion_en`. NULL = pedido anterior a la facturación (nunca se factura desde el sistema).
+- **Mostrador:** `VentaMostradorRequest.facturar` es obligatorio; el cobro del POS no tiene opción marcada
+  ("Factura" `F` / "Sin factura" `N`) y Enter no confirma hasta elegir.
+- **Online y "facturar después":** `POST /api/admin/pedidos/{id}/facturacion {facturar}` (`FacturacionService`): solo
+  pagados y no cancelados; `PENDIENTE → SOLICITADA | SIN_FACTURA`, `SIN_FACTURA → SOLICITADA`. Una factura pedida no
+  vuelve atrás (se corrige con nota de crédito). UPDATE condicional (`PedidoRepository.decidirFacturacion`).
+- "Sin factura" no oculta nada: la venta cuenta igual en caja, reportes y stock. El cliente no ve la decisión.
+- UI: `FacturacionPanel` (en `PedidoPanel`, `/admin/pedidos/[id]` y compacto en "Últimas ventas"), columna "Factura"
+  en `/admin/caja`. Reglas en `lib/facturacion-utils.ts` (replican las del servidor).
+- **Emisión** (`facturacion/`, V16 `comprobante` + `arca_ticket_acceso`): `SOLICITADA` crea un comprobante
+  `PENDIENTE` y, después del commit, `EmisorComprobantes` lo emite en un solo hilo: reserva el número (`ENVIANDO`),
+  pide el CAE (`WsfeClient`, token de `WsaaClient` guardado en la base) y queda `AUTORIZADO` (el pedido pasa a
+  `EMITIDA`). Ante una respuesta incierta consulta `FECompConsultar` antes de reintentar: nunca dos facturas por venta
+  ni números salteados. `FacturacionJob` reintenta (1 → 5 → 30 → 60 min). ARCA caída **no frena la venta**.
+- **Receptor** (`ReceptorFactura`): vacío = consumidor final (B). DNI/CUIT opcional; RI o monotributo → A con CUIT
+  válido y razón social; desde `ARCA_TOPE_CONSUMIDOR_FINAL` el consumidor final se identifica. Importes con IVA 21 %
+  incluido (`ImportesIva`).
+- **Cancelar** un pedido con factura autorizada emite la nota de crédito; con la factura sin CAE, la anula.
+- **Imprimir lo decide el cajero:** el POS muestra el estado de la factura tras cobrar y el botón **Imprimir factura**
+  (`I`); una venta facturada no imprime el ticket común sola. `FacturaDocumento` (80 mm y A4) + `useImprimirFactura`
+  (QR de ARCA con `qrcode`, "sin validez fiscal" en homologación).
+- `/admin/facturas` (admin): estado de la conexión, pendientes, rechazadas (corregir receptor y reintentar) y
+  reimpresión. El cliente ve "Ver factura" en `/orders` (`/orders/[id]/factura`, A4/PDF); `paraCliente()` solo deja
+  ver `facturacion = EMITIDA`.
+- Endpoints: `GET /api/admin/pedidos/{id}/comprobantes`, `GET /api/pedidos/{id}/comprobantes` (cliente dueño, solo
+  autorizados), `GET /api/admin/facturas?estado&desde&hasta`, `GET /api/admin/facturas/estado`,
+  `POST /api/admin/facturas/{id}/reintentar`.
+- **Variables** (`.env`, nunca en el repo): `ARCA_AMBIENTE` (homologacion/produccion), `ARCA_CUIT`,
+  `ARCA_PUNTO_VENTA`, `ARCA_CERTIFICADO`/`ARCA_CLAVE_PRIVADA` (rutas en `/arca`, archivos en `secretos/arca/`),
+  `ARCA_RAZON_SOCIAL`, `ARCA_DOMICILIO`, `ARCA_INGRESOS_BRUTOS`, `ARCA_INICIO_ACTIVIDADES`,
+  `ARCA_TOPE_CONSUMIDOR_FINAL`. Sin configurar, las facturas esperan en `PENDIENTE`.
+
+---
+
+## Pagos online
+
+- La web cobra **solo con Mercado Pago** (tarjeta, transferencia o dinero en cuenta). `PedidoService.crear` rechaza
+  el efectivo salvo `app.pagos.efectivo-online=true` (activado solo en los tests). Los pedidos en efectivo ya
+  abiertos siguen su curso; la columna "Esperando pago" de la cola solo aparece si hay pedidos sin pagar.
+- El mostrador sigue con efectivo, débito, crédito y transferencia.
+
+---
+
+## Fichaje del personal
+
+- `jornada` (V17): entrada y salida con la hora del servidor; una abierta por persona (índice único parcial).
+  Independiente del turno de caja. Solo cajeros y administradores fichan.
+- `/api/jornadas/actual|entrada|salida|mias` (cajero y admin); `/api/admin/jornadas` (admin): listado, `PUT {id}`
+  corrige con motivo (guarda las horas marcadas), `POST` carga a mano. Sin superposiciones ni horas futuras; más de
+  14 h queda **a revisar** (`app.jornadas.horas-revision`).
+- UI: `JornadaBoton` en `CajeroBar` y `AdminHeader` (terminar pide confirmación); `/admin/personal` con horas por
+  persona, corrección, carga manual y CSV (`lib/jornadas-utils.ts`). Las horas cuentan el día en que empezó la jornada.

@@ -131,8 +131,8 @@ function Pedidos() {
       ) : isLoading ? (
         <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-64" />)}</div>
       ) : (
-        <div className="grid items-start gap-3 md:grid-cols-3 xl:grid-cols-5">
-          {COLUMNAS_COLA.map((col) => {
+        <div className={cn("grid items-start gap-3 md:grid-cols-3", cola.pendiente.length > 0 ? "xl:grid-cols-5" : "xl:grid-cols-4")}>
+          {COLUMNAS_COLA.filter((col) => col.id !== "pendiente" || cola.pendiente.length > 0).map((col) => {
             const items = cola[col.id];
             return (
               <section key={col.id} aria-label={col.titulo} className="rounded-lg border border-border bg-secondary/40">

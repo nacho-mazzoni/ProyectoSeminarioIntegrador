@@ -10,6 +10,7 @@ import { nombreCorto } from "@/lib/avisos-utils";
 import type { PedidoResponse } from "@/lib/types";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
+import { FacturacionPanel } from "@/components/pedidos/FacturacionPanel";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -69,6 +70,13 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
             </p>
           )}
         </section>
+
+        {pedido.facturacion && (
+          <section className="space-y-2">
+            <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Factura</h3>
+            <FacturacionPanel pedido={pedido} />
+          </section>
+        )}
 
         {pedido.canal !== "MOSTRADOR" && pedido.cliente && (
           <section className="space-y-2">

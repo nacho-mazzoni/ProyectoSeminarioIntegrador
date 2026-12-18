@@ -5,6 +5,7 @@ import { Menu, Search } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
 import { ADMIN_LINKS, esActivo } from "@/components/admin/nav";
 import { Button } from "@/components/ui/button";
+import { JornadaBoton } from "@/components/admin/JornadaBoton";
 
 interface AdminHeaderProps {
   onMenuClick?: () => void;
@@ -42,6 +43,7 @@ export function AdminHeader({ onMenuClick, onBuscar }: AdminHeaderProps) {
             <kbd className="hidden rounded bg-secondary px-1.5 text-[0.65rem] font-semibold sm:inline">Ctrl K</kbd>
           </Button>
         )}
+        <JornadaBoton />
         <div className="flex items-center gap-2 text-sm">
           <span className="hidden rounded bg-secondary px-1.5 py-0.5 text-xs font-semibold sm:inline">{user?.rol === "CAJERO" ? "Cajero" : "Admin"}</span>
           <span className="hidden max-w-48 truncate text-muted-foreground md:block">{user?.email}</span>

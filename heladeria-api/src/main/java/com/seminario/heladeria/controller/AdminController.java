@@ -2,6 +2,7 @@ package com.seminario.heladeria.controller;
 
 import com.seminario.heladeria.dto.request.*;
 import com.seminario.heladeria.dto.response.*;
+import com.seminario.heladeria.facturacion.FacturacionService;
 import com.seminario.heladeria.service.AdminService;
 import com.seminario.heladeria.service.StockSaborService;
 import jakarta.validation.Valid;
@@ -20,10 +21,13 @@ public class AdminController {
 
     private final AdminService adminService;
     private final StockSaborService stockSaborService;
+    private final FacturacionService facturacionService;
 
-    public AdminController(AdminService adminService, StockSaborService stockSaborService) {
+    public AdminController(AdminService adminService, StockSaborService stockSaborService,
+                           FacturacionService facturacionService) {
         this.adminService = adminService;
         this.stockSaborService = stockSaborService;
+        this.facturacionService = facturacionService;
     }
 
     @GetMapping("/dashboard/stats")
@@ -69,6 +73,14 @@ public class AdminController {
     public ResponseEntity<PedidoResponse> tomarPedido(@PathVariable Long id,
                                                       @AuthenticationPrincipal Usuario operador) {
         return ResponseEntity.ok(adminService.tomarPedido(id, operador));
+    }
+
+    /** A staff member chooses whether a paid order is invoiced ({"facturar": true}) or not (false). */
+    @PostMapping("/pedidos/{id}/facturacion")
+    public ResponseEntity<PedidoResponse> decidirFacturacion(@PathVariable Long id,
+                                                             @Valid @RequestBody FacturacionRequest request,
+                                                             @AuthenticationPrincipal Usuario operador) {
+        return ResponseEntity.ok(facturacionService.decidir(id, request.getFacturar(), request.getReceptor(), operador));
     }
 
     // --- SABORES ---

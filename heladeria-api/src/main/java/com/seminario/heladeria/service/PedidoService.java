@@ -32,6 +32,11 @@ public class PedidoService {
     private final StockService stockService;
     private final ArmadoPedido armadoPedido;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
+    /**
+     * Cash on delivery for online orders. Off: the web only charges with Mercado Pago (decision of
+     * 14 dic 2026). Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
+     */
+    private boolean efectivoOnline;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          DetallePedidoRepository detallePedidoRepository,
@@ -49,6 +54,11 @@ public class PedidoService {
         this.stockService = stockService;
         this.armadoPedido = armadoPedido;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${app.pagos.efectivo-online:false}")
+    public void setEfectivoOnline(boolean efectivoOnline) {
+        this.efectivoOnline = efectivoOnline;
     }
 
     public List<Pedido> findByCliente(Long idCliente) {
@@ -135,6 +145,9 @@ public class PedidoService {
         }
         if (!PagoService.EFECTIVO.equals(metodoPago) && !PagoService.MERCADO_PAGO.equals(metodoPago)) {
             throw new BusinessRuleException("Método de pago inválido");
+        }
+        if (PagoService.EFECTIVO.equals(metodoPago) && !efectivoOnline) {
+            throw new BusinessRuleException("Desde la web solo se paga con Mercado Pago");
         }
         if (request.getDetalles() == null || request.getDetalles().isEmpty()) {
             throw new BusinessRuleException("El pedido debe tener al menos un producto");
@@ -245,6 +258,11 @@ public class PedidoService {
     /** Payment method of an order ("efectivo", "mercado_pago", ...), null if it has no payment. */
     public String metodoPago(Long idPedido) {
         return pagoService.getMetodoPago(idPedido);
+    }
+
+    /** Current state of an order: the last one of its history. */
+    public EstadoPedido estadoActual(Long idPedido) {
+        return EstadoPedido.parse(getUltimoEstado(idPedido));
     }
 
     private String getUltimoEstado(Long idPedido) {

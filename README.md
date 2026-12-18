@@ -18,6 +18,7 @@ panel de administración, autenticación con JWT e integración con Mercado Pago
 5. [Credenciales de prueba](#credenciales-de-prueba)
 6. [Inicialización de la base de datos](#inicialización-de-la-base-de-datos)
 7. [Comandos útiles](#comandos-útiles)
+   - [Pruebas](#pruebas)
 8. [Desarrollo sin Docker](#desarrollo-sin-docker)
 9. [Estructura del proyecto](#estructura-del-proyecto)
 10. [Perfiles de configuración del backend](#perfiles-de-configuración-del-backend)
@@ -231,6 +232,33 @@ docker compose down -v
 # Reconstruir solo un servicio
 docker compose up -d --build backend
 ```
+
+### Pruebas
+
+El plan completo (niveles, casos y verificación manual) está en [`plan_pruebas.md`](plan_pruebas.md).
+
+```bash
+# Backend (necesita la base vacía heladeria_test)
+cd heladeria-api && mvn test
+
+# Frontend: pruebas unitarias
+cd heladeria-web && npm test
+
+# De punta a punta con Playwright, en un entorno aparte (tienda :3100, API :8180, base nueva)
+cd heladeria-web
+npx playwright install chromium   # solo la primera vez
+npm run e2e:stack                 # levanta docker-compose.e2e.yml
+npm run e2e                       # corre las pruebas
+npm run e2e:report                # informe con capturas y trazas
+npm run e2e:down                  # apaga el entorno
+```
+
+```bash
+# Carga y estrés con k6 (en Docker), sobre el mismo entorno E2E ya levantado
+./pruebas-carga/correr.sh catalogo              # también: pedidos-concurrentes, hora-pico, estres
+```
+
+En el entorno E2E, Mercado Pago está simulado: ningún pago es real.
 
 ---
 

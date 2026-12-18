@@ -32,6 +32,12 @@ spring:
 app:
   cors:
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  jornadas:
+    # Una jornada (o una abierta) de mas horas que esto aparece "a revisar": alguien se olvido de marcar la salida.
+    horas-revision: 14
+  pagos:
+    # La web cobra solo con Mercado Pago (incluye transferencia). En true vuelve el efectivo contra entrega.
+    efectivo-online: ${PAGOS_EFECTIVO_ONLINE:false}
   login:
     max-intentos: 5
     ventana-segundos: 60
@@ -74,6 +80,23 @@ app:
       listo: pedido_listo
       en-camino: pedido_en_camino
       cancelado: pedido_cancelado
+  # Facturacion electronica con ARCA (plan_facturacion_y_fichaje.md). Sin CUIT, punto de venta,
+  # certificado o clave no se emite nada: los comprobantes esperan como PENDIENTE.
+  # Certificado y clave: el PEM o la ruta al archivo. Nunca van en el repo.
+  arca:
+    ambiente: ${ARCA_AMBIENTE:homologacion}
+    cuit: ${ARCA_CUIT:}
+    punto-venta: ${ARCA_PUNTO_VENTA:0}
+    certificado: ${ARCA_CERTIFICADO:}
+    clave-privada: ${ARCA_CLAVE_PRIVADA:}
+    # Datos que se imprimen en cada comprobante.
+    razon-social: ${ARCA_RAZON_SOCIAL:}
+    domicilio: ${ARCA_DOMICILIO:}
+    ingresos-brutos: ${ARCA_INGRESOS_BRUTOS:}
+    inicio-actividades: ${ARCA_INICIO_ACTIVIDADES:}
+    # Desde este total un consumidor final tiene que identificarse (DNI o CUIT). Confirmar el valor
+    # vigente con el contador.
+    tope-consumidor-final: ${ARCA_TOPE_CONSUMIDOR_FINAL:10000000}
   telegram:
     # Sin token o sin chat el canal no hace nada. Nunca van en el repo: variables de entorno.
     bot-token: ${TELEGRAM_BOT_TOKEN:}

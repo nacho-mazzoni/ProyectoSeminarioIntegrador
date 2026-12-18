@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Loader2, MapPinPlus, MessageCircle, ShieldAlert, Wallet } from "lucide-react";
+import { Check, CreditCard, Loader2, MapPinPlus, MessageCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useCart } from "@/context/cart-context";
@@ -52,7 +52,8 @@ export default function CheckoutPage() {
   }, [isReady, isAuthenticated, user, navigate]);
   const [addressId, setAddressId] = useState<number>();
   const [metodoEntrega, setMetodoEntrega] = useState("retiro");
-  const [metodoPago, setMetodoPago] = useState("efectivo");
+  // The web only charges with Mercado Pago (card, transfer or account money); cash is for the counter.
+  const metodoPago = "mercado_pago";
   const [placing, setPlacing] = useState(false);
   const [addrOpen, setAddrOpen] = useState(false);
   const [addrCalle, setAddrCalle] = useState("");
@@ -357,28 +358,16 @@ export default function CheckoutPage() {
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-semibold text-primary-foreground">2</span>
               <div>
                 <h2 className="text-title">Método de pago</h2>
-                <p className="text-sm text-muted-foreground">Elegí cómo querés pagar.</p>
+                <p className="text-sm text-muted-foreground">Pagás online, antes de que lo preparemos.</p>
               </div>
             </header>
-            <RadioGroup value={metodoPago} onValueChange={setMetodoPago} className="gap-3">
-              {[
-                { id: "efectivo", label: "Efectivo contra entrega", icon: Wallet },
-                { id: "mercado_pago", label: "Mercado Pago", icon: CreditCard },
-              ].map((m) => (
-                <Label
-                  key={m.id}
-                  htmlFor={`pay-${m.id}`}
-                  className={cn(
-                    "flex cursor-pointer items-center gap-3 rounded-2xl border p-4 transition-colors",
-                    metodoPago === m.id ? "border-primary bg-secondary ring-1 ring-primary" : "border-border hover:bg-secondary/60",
-                  )}
-                >
-                  <RadioGroupItem id={`pay-${m.id}`} value={m.id} />
-                  <m.icon className="size-5 text-muted-foreground" />
-                  <span className="font-medium">{m.label}</span>
-                </Label>
-              ))}
-            </RadioGroup>
+            <div className="flex items-start gap-3 rounded-2xl border border-primary bg-secondary p-4 ring-1 ring-primary">
+              <CreditCard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div>
+                <p className="font-medium">Mercado Pago</p>
+                <p className="text-sm text-muted-foreground">Tarjeta, transferencia o dinero en cuenta. Te llevamos a Mercado Pago para terminar el pago.</p>
+              </div>
+            </div>
           </section>
 
           <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
@@ -446,7 +435,7 @@ export default function CheckoutPage() {
               disabled={placing || (metodoEntrega === "delivery" && (!selectedAddressId || !selectedZone))}
             >
               {placing && <Loader2 className="size-4 animate-spin" />}
-              {placing ? "Realizando pedido..." : "Confirmar pedido"}
+              {placing ? "Realizando pedido..." : "Confirmar y pagar"}
             </Button>
           </OrderSummary>
         </div>
