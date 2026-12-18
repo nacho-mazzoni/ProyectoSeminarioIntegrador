@@ -17,8 +17,9 @@ import {
   totalTicket,
   unidadesEnTicket,
 } from "@/lib/mostrador-utils";
-import type { AdicionalResponse, CartItem, MetodoPagoMostrador, PedidoResponse, ProductoResponse } from "@/lib/types";
+import type { AdicionalResponse, CartItem, MetodoPagoMostrador, PedidoResponse, ProductoResponse, ReceptorRequest } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { FACTURACION_LABELS } from "@/lib/facturacion-utils";
 import { AperturaCaja } from "@/components/caja/AperturaCaja";
 import { ProductPad } from "@/components/mostrador/ProductPad";
 import { BochasDialog } from "@/components/mostrador/BochasDialog";
@@ -27,6 +28,8 @@ import { UltimasVentasSheet } from "@/components/mostrador/UltimasVentasSheet";
 import { TicketPanel } from "@/components/mostrador/TicketPanel";
 import { CobroDialog } from "@/components/mostrador/CobroDialog";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
+import { FacturaVentaEstado } from "@/components/facturacion/FacturaVentaEstado";
+import { useImprimirFactura } from "@/components/facturacion/ImprimirFactura";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -37,6 +40,8 @@ const TICKET_KEY = "rumba-habana-mostrador";
 const AUTOIMPRIMIR_KEY = "rumba-habana-autoimprimir";
 const MEDIA_HORA = 30 * 60 * 1000;
 const MAX_DESHACER = 30;
+
+const etiquetaFacturacion = (v: PedidoResponse) => (v.facturacion ? FACTURACION_LABELS[v.facturacion] : "");
 
 /** Keyboard shortcuts of the main screen are ignored while a dialog or a text field has them. */
 function atajoBloqueado(e: KeyboardEvent): boolean {
@@ -208,24 +213,25 @@ export default function MostradorPage() {
   const agregarRapido = (product: ProductoResponse, bochas?: number) => agregar(product, 1, bochas, []);
 
   const venta = useMutation({
-    mutationFn: ({ metodo, recibido }: { metodo: MetodoPagoMostrador; recibido?: number }) =>
-      api.mostrador.registrarVenta(toVentaRequest(itemsRef.current, metodo, recibido)),
+    mutationFn: ({ metodo, facturar, recibido, receptor }: { metodo: MetodoPagoMostrador; facturar: boolean; recibido?: number; receptor?: ReceptorRequest }) =>
+      api.mostrador.registrarVenta(toVentaRequest(itemsRef.current, metodo, facturar, recibido, receptor)),
     onSuccess: (res) => {
       historial.current = [];
       itemsRef.current = [];
       setItemsState([]);
       setPuedeDeshacer(false);
       setCobroOpen(false);
-      if (autoImprimirRef.current) imprimir(res);
+      // An invoiced sale prints its invoice only when the cashier says so (in the dialog below).
+      if (autoImprimirRef.current && res.facturacion !== "SOLICITADA") imprimir(res);
       queryClient.invalidateQueries({ queryKey: ["mostrador-productos"] });
       queryClient.invalidateQueries({ queryKey: ["gustos-pendientes"] });
       queryClient.invalidateQueries({ queryKey: ["caja-resumen"] });
       queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
       queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
-      if (res.metodoPago === "efectivo" && res.vuelto != null && res.vuelto > 0) {
+      if ((res.metodoPago === "efectivo" && res.vuelto != null && res.vuelto > 0) || res.facturacion === "SOLICITADA") {
         setMostrarExito(res);
       } else {
-        toast.success(`Venta registrada · ${formatPrice(res.total)} · ${metodoPagoLabel(res.metodoPago)}`);
+        toast.success(`Venta registrada · ${formatPrice(res.total)} · ${metodoPagoLabel(res.metodoPago)} · ${etiquetaFacturacion(res)}`);
       }
     },
     onError: (err) => {
@@ -239,18 +245,25 @@ export default function MostradorPage() {
     },
   });
 
-  const confirmarCobro = (metodo: MetodoPagoMostrador, recibido?: number) => {
+  const confirmarCobro = (metodo: MetodoPagoMostrador, facturar: boolean, recibido?: number, receptor?: ReceptorRequest) => {
     if (enviando.current) return; // double Enter / double click
     enviando.current = true;
-    venta.mutate({ metodo, recibido });
+    venta.mutate({ metodo, facturar, recibido, receptor });
   };
+  const factura = useImprimirFactura();
 
   // Printing: the receipt is mounted first (hidden on screen) and printed once it is in the DOM.
   const [pedidoImprimir, setPedidoImprimir] = useState<{ venta: PedidoResponse; n: number } | null>(null);
   useEffect(() => {
     if (!pedidoImprimir) return;
     const id = setTimeout(() => window.print(), 150);
-    return () => clearTimeout(id);
+    // Unmounted after printing, so printing an invoice later never includes this ticket.
+    const listo = () => setPedidoImprimir(null);
+    window.addEventListener("afterprint", listo);
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("afterprint", listo);
+    };
   }, [pedidoImprimir]);
   const imprimir = useCallback((v: PedidoResponse) => setPedidoImprimir((prev) => ({ venta: v, n: (prev?.n ?? 0) + 1 })), []);
 
@@ -483,6 +496,9 @@ export default function MostradorPage() {
               if (e.key === "Enter") {
                 e.preventDefault();
                 setMostrarExito(null);
+              } else if (e.key === "i" || e.key === "I") {
+                e.preventDefault();
+                document.getElementById("imprimir-factura-venta")?.querySelector("button")?.click();
               }
             }}
           >
@@ -490,13 +506,20 @@ export default function MostradorPage() {
               <CheckCircle2 className="size-10 text-success" aria-hidden="true" />
               <DialogTitle>Venta registrada</DialogTitle>
               <DialogDescription>
-                {formatPrice(mostrarExito.total)} · {metodoPagoLabel(mostrarExito.metodoPago)}
+                {formatPrice(mostrarExito.total)} · {metodoPagoLabel(mostrarExito.metodoPago)} · {etiquetaFacturacion(mostrarExito)}
               </DialogDescription>
             </DialogHeader>
-            <div className="rounded-lg bg-secondary/60 px-4 py-4">
-              <p className="text-sm font-semibold text-muted-foreground">Vuelto</p>
-              <p className="text-6xl font-semibold tabular-nums">{formatPrice(mostrarExito.vuelto ?? 0)}</p>
-            </div>
+            {mostrarExito.metodoPago === "efectivo" && mostrarExito.vuelto != null && mostrarExito.vuelto > 0 && (
+              <div className="rounded-lg bg-secondary/60 px-4 py-4">
+                <p className="text-sm font-semibold text-muted-foreground">Vuelto</p>
+                <p className="text-6xl font-semibold tabular-nums">{formatPrice(mostrarExito.vuelto)}</p>
+              </div>
+            )}
+            {mostrarExito.facturacion === "SOLICITADA" && (
+              <div id="imprimir-factura-venta" className="rounded-lg border border-border px-4 py-3">
+                <FacturaVentaEstado pedido={mostrarExito} onImprimir={(c) => factura.imprimir(c, mostrarExito)} />
+              </div>
+            )}
             <DialogFooter className="gap-2 sm:justify-center">
               <Button type="button" variant="outline" onClick={() => imprimir(mostrarExito)}>
                 <Printer />
@@ -512,6 +535,7 @@ export default function MostradorPage() {
       </Dialog>
 
       {pedidoImprimir && <TicketImprimible venta={pedidoImprimir.venta} />}
+      {factura.nodo}
     </div>
   );
 }

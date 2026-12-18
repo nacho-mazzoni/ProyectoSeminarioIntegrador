@@ -36,6 +36,12 @@ import type {
   AvisosClienteResponse,
   AvisosConfig,
   TipoAvisoCliente,
+  ComprobanteResponse,
+  ComprobanteEstado,
+  FacturacionEstadoResponse,
+  ReceptorRequest,
+  JornadaResponse,
+  JornadaRequest,
 } from "@/lib/types";
 import { crearParserSse, type EventoSse } from "@/lib/avisos-utils";
 
@@ -221,6 +227,9 @@ export const api = {
       }[]
     }) => postAuth<CheckoutResponse>("/pedidos", data),
       cancelar: (id: number) => patchAuth<PedidoResponse>(`/pedidos/${id}/cancelar`),
+    /** The customer's authorized receipts of one of their orders. */
+    comprobantes: (id: number) => getAuth<ComprobanteResponse[]>(`/pedidos/${id}/comprobantes`),
+    obtener: (id: number) => getAuth<PedidoResponse>(`/pedidos/${id}`),
   },
   admin: {
     productos: {
@@ -245,6 +254,18 @@ export const api = {
       /** Records that a staff member opened WhatsApp to tell the customer. */
       avisoWhatsapp: (id: number, tipo: TipoAvisoCliente) =>
         postAuth<AvisosClienteResponse>(`/admin/pedidos/${id}/avisos/whatsapp`, { tipo }),
+      /** A staff member chooses whether a paid order is invoiced (true) or not (false). */
+      facturacion: (id: number, facturar: boolean, receptor?: ReceptorRequest) =>
+        postAuth<PedidoResponse>(`/admin/pedidos/${id}/facturacion`, { facturar, ...(receptor ? { receptor } : {}) }),
+      /** Receipts of the order (invoice and credit note) with what is needed to print them. */
+      comprobantes: (id: number) => getAuth<ComprobanteResponse[]>(`/admin/pedidos/${id}/comprobantes`),
+    },
+    facturas: {
+      listar: (estado?: ComprobanteEstado, desde?: string, hasta?: string) =>
+        getAuth<ComprobanteResponse[]>(`/admin/facturas${query({ estado, desde, hasta })}`),
+      estado: () => getAuth<FacturacionEstadoResponse>("/admin/facturas/estado"),
+      reintentar: (id: number, receptor?: ReceptorRequest) =>
+        postAuth<ComprobanteResponse>(`/admin/facturas/${id}/reintentar`, receptor ?? {}),
     },
     sabores: {
       listar: () => getAuth<SaborResponse[]>("/admin/sabores"),
@@ -318,6 +339,19 @@ export const api = {
       getAuth<ReporteIngresosResponse>(`/admin/reportes/ingresos${query({ desde, hasta, canal })}`),
   },
   /** Turnos de caja: los importes siempre los tipea la persona. */
+  /** Staff time clock (server time). */
+  jornadas: {
+    /** The person's open period, or null if they have not clocked in. */
+    actual: () => getAuthOrNull<JornadaResponse>("/jornadas/actual"),
+    entrada: () => postAuth<JornadaResponse>("/jornadas/entrada", {}),
+    salida: () => postAuth<JornadaResponse>("/jornadas/salida", {}),
+    mias: (desde?: string, hasta?: string) => getAuth<JornadaResponse[]>(`/jornadas/mias${query({ desde, hasta })}`),
+    /** Everyone's periods (administrators). */
+    listar: (desde?: string, hasta?: string, idUsuario?: number) =>
+      getAuth<JornadaResponse[]>(`/admin/jornadas${query({ desde, hasta, idUsuario })}`),
+    cargar: (data: JornadaRequest) => postAuth<JornadaResponse>("/admin/jornadas", data),
+    corregir: (id: number, data: JornadaRequest) => putAuth<JornadaResponse>(`/admin/jornadas/${id}`, data),
+  },
   caja: {
     /** Turno abierto, o null si la caja está cerrada. */
     turnoActual: () => getAuthOrNull<TurnoCajaResponse>("/caja/turno-actual"),

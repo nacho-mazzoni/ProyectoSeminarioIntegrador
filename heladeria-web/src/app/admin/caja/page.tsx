@@ -7,6 +7,7 @@ import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
 import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel } from "@/lib/mostrador-utils";
+import { FACTURACION_LABELS, FACTURACION_TONOS } from "@/lib/facturacion-utils";
 import type { PedidoResponse, TurnoCajaResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { AperturaCaja } from "@/components/caja/AperturaCaja";
@@ -16,6 +17,7 @@ import { RetiroDialog } from "@/components/caja/RetiroDialog";
 import { DataTable, type Columna } from "@/components/admin/DataTable";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -208,6 +210,7 @@ export default function CajaPage() {
                     <TableHead>Productos</TableHead>
                     <TableHead>Medio</TableHead>
                     <TableHead>Atendió</TableHead>
+                    <TableHead>Factura</TableHead>
                     <TableHead className="text-right">Total</TableHead>
                     <TableHead className="w-24" />
                   </TableRow>
@@ -219,6 +222,13 @@ export default function CajaPage() {
                       <TableCell className="max-w-72 truncate text-sm">{v.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</TableCell>
                       <TableCell className="text-sm">{metodoPagoLabel(v.metodoPago)}</TableCell>
                       <TableCell className="text-sm text-muted-foreground">{v.vendedor ?? "—"}</TableCell>
+                      <TableCell>
+                        {v.facturacion ? (
+                          <StatusBadge tono={FACTURACION_TONOS[v.facturacion]}>{FACTURACION_LABELS[v.facturacion]}</StatusBadge>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">—</span>
+                        )}
+                      </TableCell>
                       <TableCell className="text-right font-semibold tabular-nums">{formatPrice(v.total)}</TableCell>
                       <TableCell className="text-right">
                         <Button variant="ghost" size="sm" onClick={() => imprimirTicket(v)} aria-label="Reimprimir ticket">

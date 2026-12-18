@@ -5,6 +5,10 @@ node_modules/
 
 # testing
 coverage/
+playwright-report/
+test-results/
+# sesiones que guardan las pruebas E2E (JWT)
+heladeria-web/e2e/.auth/
 
 # next.js
 .next/
@@ -19,6 +23,11 @@ heladeria-api/target/
 # misc
 .DS_Store
 *.pem
+
+# certificados y claves (ARCA): nunca al repo
+secretos/
+*.key
+*.crt
 
 # debug
 npm-debug.log*
@@ -49,3 +58,6 @@ opencode.json
 .vscode/
 # backups locales de la base (contienen datos reales)
 backups/
+
+# resultados de las pruebas de carga (k6)
+pruebas-carga/resultados/

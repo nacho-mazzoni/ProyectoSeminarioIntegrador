@@ -108,6 +108,13 @@
             <version>3.3.0</version>
         </dependency>
 
+        <!-- Facturacion ARCA: firma CMS del pedido de acceso al WSAA y lectura de claves PEM -->
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcpkix-jdk18on</artifactId>
+            <version>1.79</version>
+        </dependency>
+
         <!-- Dev -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

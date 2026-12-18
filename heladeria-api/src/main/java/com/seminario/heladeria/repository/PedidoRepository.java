@@ -60,6 +60,26 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         """, nativeQuery = true)
     int tomar(@Param("idPedido") Long idPedido, @Param("idUsuario") Long idUsuario, @Param("ahora") Instant ahora);
 
+    /**
+     * Records an invoicing decision only if the order is still in one of {@code desde} (names of
+     * {@link com.seminario.heladeria.entity.FacturacionEstado}): two people deciding at once never
+     * overwrite each other. Returns 1 for the winner, 0 otherwise.
+     */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query(value = """
+        UPDATE pedido SET facturacion = :nuevo, id_facturacion_por = :idUsuario, facturacion_en = :ahora
+        WHERE id_pedido = :idPedido AND facturacion IN (:desde)
+        """, nativeQuery = true)
+    int decidirFacturacion(@Param("idPedido") Long idPedido, @Param("nuevo") String nuevo,
+                           @Param("desde") List<String> desde, @Param("idUsuario") Long idUsuario,
+                           @Param("ahora") Instant ahora);
+
+    /** The invoice got its CAE: the order moves from SOLICITADA to EMITIDA. */
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = false)
+    @Query(value = "UPDATE pedido SET facturacion = 'EMITIDA' WHERE id_pedido = :idPedido AND facturacion = 'SOLICITADA'",
+            nativeQuery = true)
+    int marcarFacturaEmitida(@Param("idPedido") Long idPedido);
+
     Page<Pedido> findByFechaBetweenOrderByFechaDesc(Instant desde, Instant hasta, Pageable pageable);
 
     @Query(value = """

@@ -153,6 +153,17 @@ Agregá (todos los días a las 4:00, hora de Argentina):
 - **Telegram:** conviene un **bot nuevo para producción** (@BotFather) en el grupo del local. Un bot no puede
   leer sus botones desde dos lugares a la vez: si producción usara el bot de las pruebas, cada vez que prendas la
   API en tu PC se pelearían por el botón "Tomar".
+- **ARCA (facturación electrónica):** opcional y se puede dejar para después. Sin CUIT, punto de venta y
+  certificado no emite nada: las facturas pedidas quedan pendientes en `/admin/facturas` ("ARCA sin configurar").
+  Para conectarla (pasos de ARCA en `pendientes_configuracion.md`, 2.6):
+  1. Subí el certificado y la clave **desde tu PC** (nunca por el chat ni por git):
+     `ssh rumba@IP "mkdir -p ~/rumba/secretos/arca" && scp certificado.crt clave.key rumba@IP:rumba/secretos/arca/`
+     y en el servidor `chmod 600 ~/rumba/secretos/arca/*`.
+  2. Completá en el `.env` `ARCA_CUIT`, `ARCA_PUNTO_VENTA` y los datos fiscales (`ARCA_RAZON_SOCIAL`,
+     `ARCA_DOMICILIO`, `ARCA_INGRESOS_BRUTOS`, `ARCA_INICIO_ACTIVIDADES`).
+  3. **Primero `ARCA_AMBIENTE=homologacion`** (con el certificado de pruebas, sin validez fiscal). Recién cuando
+     una factura de prueba salga con CAE y el QR abra la página de ARCA, pasá a `produccion` con el certificado
+     y el punto de venta de producción.
 - Después de tocar el `.env`: `docker compose up -d backend` (solo reinicia la API).
 
 ## 8. Día a día
@@ -175,9 +186,14 @@ sin arrancar: los logs lo dicen y el backup previo está en `~/backups-rumba`.
 - [ ] `https://DOMINIO` abre la tienda con candado; `http://` y `www.` redirigen.
 - [ ] Login del administrador y del cajero; el cajero entra al mostrador.
 - [ ] Venta de mostrador con turno de caja abierto, y el cierre de caja.
-- [ ] Un cliente se registra, compra en **efectivo**: suena la banda en el backoffice y llega el Telegram.
-- [ ] Compra con **Mercado Pago** real (monto chico): el pago queda aprobado solo y avisa.
+- [ ] Un cliente se registra y compra con **Mercado Pago** real (monto chico; la web cobra solo con Mercado Pago):
+      el pago queda aprobado solo, suena la banda en el backoffice y llega el Telegram.
+- [ ] Un pago rechazado o vencido no deja el pedido colgado (y devuelve el stock).
 - [ ] Tomar el pedido: al cliente le llega el mail y lo ve en vivo en "Mis pedidos".
 - [ ] Activar notificaciones push en "Mis pedidos" (desde el celular) y recibir una.
 - [ ] Una venta hecha después de las 21 h figura en el día de hoy en la caja.
+- [ ] Fichaje: "Empezar turno" y "Terminar turno" funcionan y las horas aparecen en `/admin/personal`.
+- [ ] Facturación: al cobrar con "Factura" la venta queda en `/admin/facturas` (con CAE si ARCA está conectada,
+      pendiente si no).
+- [ ] Antes de abrir al público: borrar o desactivar cualquier dato de prueba que hayas cargado.
 - [ ] `./deploy/backup.sh` deja la copia (y la sube, si configuraste `BACKUP_REMOTO`).

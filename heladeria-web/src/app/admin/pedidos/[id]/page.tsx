@@ -11,6 +11,7 @@ import { CONSUMIDOR_FINAL, metodoPagoLabel } from "@/lib/mostrador-utils";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
+import { FacturacionPanel } from "@/components/pedidos/FacturacionPanel";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
@@ -257,6 +258,13 @@ export default function AdminOrderDetailPage() {
               </>
             )}
           </div>
+
+          {order.facturacion && (
+            <div className="rounded-lg border border-border bg-card p-6">
+              <h3 className="mb-4 text-lg font-semibold">Factura</h3>
+              <FacturacionPanel pedido={order} />
+            </div>
+          )}
 
           {order.canal !== "MOSTRADOR" && order.cliente && (
             <div className="rounded-lg border border-border bg-card p-6">

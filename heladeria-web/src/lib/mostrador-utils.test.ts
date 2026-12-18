@@ -84,19 +84,21 @@ describe("mostrador", () => {
 
     expect(item.sabores).toEqual([]);
     expect(item.unitPrice).toBe(1400);
-    expect(toVentaRequest([item], "debito").detalles[0]).not.toHaveProperty("idsSabor");
-    expect(toVentaRequest([buildItemMostrador(agua, 1, undefined, [])], "debito").detalles[0])
+    expect(toVentaRequest([item], "debito", false).detalles[0]).not.toHaveProperty("idsSabor");
+    expect(toVentaRequest([buildItemMostrador(agua, 1, undefined, [])], "debito", false).detalles[0])
       .not.toHaveProperty("cantidadBochas");
   });
 
   it("only sends the cash received for cash payments", () => {
     const items = [buildItemMostrador(cucurucho, 1, 1, [])];
 
-    expect(toVentaRequest(items, "efectivo", 2000)).toEqual({
+    expect(toVentaRequest(items, "efectivo", true, 2000)).toEqual({
       metodoPago: "efectivo",
+      facturar: true,
       montoRecibido: 2000,
       detalles: [{ idProducto: 1, cantidad: 1, cantidadBochas: 1, idsAdicional: [] }],
     });
-    expect(toVentaRequest(items, "debito", 2000)).not.toHaveProperty("montoRecibido");
+    expect(toVentaRequest(items, "debito", false, 2000)).not.toHaveProperty("montoRecibido");
+    expect(toVentaRequest(items, "debito", false, 2000).facturar).toBe(false);
   });
 });

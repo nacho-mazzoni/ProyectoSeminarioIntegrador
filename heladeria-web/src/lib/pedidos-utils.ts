@@ -56,7 +56,9 @@ export interface ColumnaCola {
 }
 
 export const COLUMNAS_COLA: ColumnaCola[] = [
-  { id: "pendiente", titulo: "Por cobrar", estados: ["PENDIENTE"] },
+  // The web only charges with Mercado Pago: this column only holds orders still being paid (and cash orders
+  // created before that change), so the queue hides it when it is empty.
+  { id: "pendiente", titulo: "Esperando pago", estados: ["PENDIENTE"] },
   { id: "pagado", titulo: "Pagados", estados: ["PAGADO"] },
   { id: "preparacion", titulo: "En preparación", estados: ["EN_PREPARACION"] },
   { id: "listo", titulo: "Listos / en camino", estados: ["LISTO_PARA_RETIRO", "EN_CAMINO"] },

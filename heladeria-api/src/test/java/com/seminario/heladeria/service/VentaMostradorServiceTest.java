@@ -43,6 +43,7 @@ class VentaMostradorServiceTest {
     @Mock private StockService stockService;
     @Mock private PedidoService pedidoService;
     @Mock private TurnoCajaService turnoCajaService;
+    @Mock private com.seminario.heladeria.facturacion.FacturacionService facturacionService;
 
     private VentaMostradorService service;
     private Usuario cajero;
@@ -58,7 +59,7 @@ class VentaMostradorServiceTest {
         PagoService pagoService = new PagoService(pagoRepository, historialEstadoRepository, null, stockService,
                 registro, "", "", 30);
         service = new VentaMostradorService(pedidoRepository, registro, armadoPedido,
-                pagoService, pedidoService, turnoCajaService);
+                pagoService, pedidoService, turnoCajaService, facturacionService);
         lenient().when(turnoCajaService.turnoAbiertoParaVenta()).thenReturn(new TurnoCaja());
 
         Rol rol = new Rol();
@@ -315,6 +316,7 @@ class VentaMostradorServiceTest {
     private static VentaMostradorRequest venta(String metodo, String recibido, PedidoRequest.DetalleRequest... detalles) {
         VentaMostradorRequest r = new VentaMostradorRequest();
         r.setMetodoPago(metodo);
+        r.setFacturar(false);
         r.setMontoRecibido(recibido == null ? null : new BigDecimal(recibido));
         r.setDetalles(List.of(detalles));
         return r;

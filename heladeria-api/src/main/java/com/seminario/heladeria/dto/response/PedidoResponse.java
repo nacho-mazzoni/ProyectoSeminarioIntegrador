@@ -37,6 +37,11 @@ public class PedidoResponse {
      * The customer sees this one (never who took it).
      */
     private Instant aceptadoEn;
+    /** PENDIENTE | SOLICITADA | EMITIDA | SIN_FACTURA; null for orders older than invoicing. Staff only. */
+    private String facturacion;
+    /** E-mail of who made the invoicing decision, and when. Staff only. */
+    private String facturacionPor;
+    private Instant facturacionEn;
     private List<DetallePedidoResponse> detalles;
     private List<HistorialResponse> historial;
 
@@ -57,6 +62,13 @@ public class PedidoResponse {
         if (p.getTomadoPor() != null) {
             r.tomadoPor = p.getTomadoPor().getEmail();
             r.tomadoEn = p.getTomadoEn();
+        }
+        if (p.getFacturacion() != null) {
+            r.facturacion = p.getFacturacion().name();
+            r.facturacionEn = p.getFacturacionEn();
+            if (p.getFacturacionPor() != null) {
+                r.facturacionPor = p.getFacturacionPor().getEmail();
+            }
         }
         if (p.getDireccion() != null) {
             r.direccion = p.getDireccion().getCalle() + " " + p.getDireccion().getNumero();
@@ -99,12 +111,22 @@ public class PedidoResponse {
     public Instant getTomadoEn() { return tomadoEn; }
     public Instant getAceptadoEn() { return aceptadoEn; }
     public void setAceptadoEn(Instant aceptadoEn) { this.aceptadoEn = aceptadoEn; }
+    public String getFacturacion() { return facturacion; }
+    public String getFacturacionPor() { return facturacionPor; }
+    public Instant getFacturacionEn() { return facturacionEn; }
 
-    /** Removes what only the staff should see (who took or charged the order) before answering a customer. */
+    /**
+     * Removes what only the staff should see (who took or charged the order, the invoicing decision)
+     * before answering a customer. Only "EMITIDA" stays, so the customer can download the invoice.
+     */
     public PedidoResponse paraCliente() {
         this.tomadoPor = null;
         this.tomadoEn = null;
         this.vendedor = null;
+        // The customer only learns that an invoice exists (to download it), never the decision.
+        if (!"EMITIDA".equals(this.facturacion)) this.facturacion = null;
+        this.facturacionPor = null;
+        this.facturacionEn = null;
         return this;
     }
     public List<DetallePedidoResponse> getDetalles() { return detalles; }

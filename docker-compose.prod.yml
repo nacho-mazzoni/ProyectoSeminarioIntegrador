@@ -76,6 +76,20 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_IDIOMA: ${WHATSAPP_IDIOMA:-es_AR}
       WHATSAPP_NUMERO_LOCAL: ${WHATSAPP_NUMERO_LOCAL:-}
+      # Facturación electrónica con ARCA (opcional; sin CUIT/punto de venta/certificado no emite nada).
+      # El certificado y la clave van como archivos en ./secretos/arca (fuera del repo).
+      ARCA_AMBIENTE: ${ARCA_AMBIENTE:-produccion}
+      ARCA_CUIT: ${ARCA_CUIT:-}
+      ARCA_PUNTO_VENTA: ${ARCA_PUNTO_VENTA:-0}
+      ARCA_CERTIFICADO: ${ARCA_CERTIFICADO:-}
+      ARCA_CLAVE_PRIVADA: ${ARCA_CLAVE_PRIVADA:-}
+      ARCA_RAZON_SOCIAL: ${ARCA_RAZON_SOCIAL:-}
+      ARCA_DOMICILIO: ${ARCA_DOMICILIO:-}
+      ARCA_INGRESOS_BRUTOS: ${ARCA_INGRESOS_BRUTOS:-}
+      ARCA_INICIO_ACTIVIDADES: ${ARCA_INICIO_ACTIVIDADES:-}
+      ARCA_TOPE_CONSUMIDOR_FINAL: ${ARCA_TOPE_CONSUMIDOR_FINAL:-10000000}
+    volumes:
+      - ./secretos/arca:/arca:ro
     depends_on:
       postgres:
         condition: service_healthy

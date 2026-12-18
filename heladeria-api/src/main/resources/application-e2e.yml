@@ -1,0 +1,6 @@
+# Pruebas de punta a punta (docker-compose.e2e.yml, se usa junto con el perfil docker).
+# Mercado Pago queda simulado (MercadoPagoGatewaySimulado): ningún pago es real.
+app:
+  e2e:
+    # A dónde vuelve el comprador después del "pago": la tienda del entorno E2E.
+    url-retorno-pago: ${E2E_URL_RETORNO_PAGO:http://localhost:3100/orders}

@@ -10,6 +10,7 @@ import { Logo } from "@/components/brand/Logo";
 import { Button } from "@/components/ui/button";
 import { esActivo, linksPara } from "@/components/admin/nav";
 import { ContadorPedidos } from "@/components/admin/avisos/AvisoPedidos";
+import { JornadaBoton } from "@/components/admin/JornadaBoton";
 
 /** Barra superior del cajero: sin menú lateral, todo el ancho para el mostrador. */
 export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
@@ -56,6 +57,7 @@ export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
             <Search className="size-4" />
           </Button>
         )}
+        <JornadaBoton sobreOscuro />
         <span className="hidden tabular-nums text-primary-foreground/70 sm:inline" aria-label="Hora">{hora}</span>
         <span className="hidden max-w-44 truncate text-primary-foreground/70 md:inline">{user?.email}</span>
         <Button

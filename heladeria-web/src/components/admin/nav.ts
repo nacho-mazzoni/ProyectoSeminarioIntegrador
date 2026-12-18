@@ -1,6 +1,8 @@
 import {
   BadgePercent,
   Droplets,
+  FileText,
+  Clock,
   IceCream,
   LayoutDashboard,
   Package,
@@ -26,12 +28,14 @@ export const ADMIN_LINKS: AdminLink[] = [
   { href: "/admin/mostrador", label: "Mostrador", icon: Store, keywords: "venta pos cobrar ticket" },
   { href: "/admin/caja", label: "Caja", icon: Wallet, keywords: "arqueo turno efectivo cierre" },
   { href: "/admin/pedidos", label: "Pedidos", icon: Package, keywords: "online ordenes" },
+  { href: "/admin/facturas", label: "Facturas", icon: FileText, keywords: "arca afip cae comprobantes nota de credito" },
   { href: "/admin/productos", label: "Productos", icon: IceCream, keywords: "precios stock" },
   { href: "/admin/sabores", label: "Sabores", icon: Droplets, keywords: "gustos baldes stock produccion" },
   { href: "/admin/adicionales", label: "Adicionales", icon: Sparkles, keywords: "extras toppings" },
   { href: "/admin/categorias", label: "Categorías", icon: Tags },
   { href: "/admin/zonas", label: "Zonas de envío", icon: Truck, keywords: "delivery" },
   { href: "/admin/promociones", label: "Promociones", icon: BadgePercent, keywords: "descuentos cupones" },
+  { href: "/admin/personal", label: "Personal", icon: Clock, keywords: "horas fichaje jornadas turnos empleados" },
   { href: "/admin/usuarios", label: "Usuarios", icon: Users, keywords: "cajeros roles" },
 ];
 

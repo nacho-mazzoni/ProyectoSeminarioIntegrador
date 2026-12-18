@@ -136,6 +136,14 @@ export function OrderCard({ order }: { order: PedidoResponse }) {
           <Button asChild size="sm" className="rounded-full"><Link href="/catalog">Ir al catálogo</Link></Button>
         </div>
       ) : null}
+
+      {order.facturacion === "EMITIDA" && (
+        <div className="mt-4 flex justify-end">
+          <Button asChild variant="outline" size="sm" className="rounded-full">
+            <Link href={`/orders/${order.idPedido}/factura`}>Ver factura</Link>
+          </Button>
+        </div>
+      )}
     </article>
   );
 }
