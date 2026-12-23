@@ -24,6 +24,7 @@
 
 - `sabor.stock_gramos` reemplaza a `stock_baldes`; `gramos_por_balde` (5000 por defecto) reemplaza a `cap_balde`; `stock_minimo_gramos` dispara la alerta del dashboard (`saboresBajoMinimo` en `/admin/dashboard/stats`).
 - `producto.gramos_por_unidad` (potes, se reparte entre los sabores elegidos) o `gramos_por_bocha` (cucuruchos/vasitos), nunca ambos. Palitos y postres: ambos NULL, solo usan `stock_envases`. Un producto con `max_bochas` exige `gramos_por_bocha`.
+- **El contenido de un producto es fijo:** `gramos_por_unidad`, `gramos_por_bocha` y `max_bochas` se cargan al crearlo y el PUT rechaza cambiarlos (`ProductoService.conservarConsumo`); solo se puede completar uno que nunca los tuvo. `precio_por_bocha` sí se edita, y solo existe en productos por bocha (un pote no cobra extra por sabor).
 - `StockService` es el único que mueve stock de ventas: descuento atómico y un `movimiento_stock` por producto y por sabor (`VENTA`, cantidad negativa). `reponerPedido` repone exactamente lo que dicen esos movimientos y es idempotente (`CANCELACION`).
 - Al llegar a 0 el sabor queda `disponible=false` con `agotado_auto=true` (misma sentencia SQL que el descuento). Producción o cancelación lo reactivan **solo si `agotado_auto`**; uno apagado a mano sigue apagado.
 - El stock de un sabor solo cambia por movimientos: `POST /api/admin/sabores/{id}/produccion` (baldes con decimales), `.../ajustes` (AJUSTE con signo / MERMA, motivo obligatorio) y `GET .../movimientos`. El PUT de sabores ya no recibe stock.

@@ -61,3 +61,6 @@ backups/
 
 # resultados de las pruebas de carga (k6)
 pruebas-carga/resultados/
+
+# Editor visual antiwebslop
+.antiwebslop/

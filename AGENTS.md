@@ -79,6 +79,9 @@ circulares, escribe `public/brand/*.webp`, `src/app/icon.png`, `src/app/apple-ic
 - **Rumbín** (la mascota): `components/brand/Rumbin.tsx` (poses y expresiones, no se recolorea ni se estira) y
   `components/brand/Logo.tsx` (horizontal/vertical/isotipo/texto, `sobreOscuro`). Aparece en el hero, estados vacíos
   de la tienda (`EmptyState rumbin="…"`), confirmación de pedido, 404 y login.
+- **Colores de sabores** (`--sabor-*`, asignados por nombre en `lib/sabor-color.ts`): solo para representar un sabor (vitrina, `/sabores`, tarjetas), nunca en la interfaz.
+- **Nombres de categorías en la tienda:** `lib/tipos-helado.ts` las renombra y agrupa (Individuales / Para compartir) solo en el front; el panel y la base conservan los originales. Se reconocen por palabras del nombre.
+- **Fotos de sabores** (`/sabores`): se registran en `lib/sabor-images.ts`; sin foto se muestra la bocha ilustrada (`Bocha`).
 - **Trama "Toldo"** (`.toldo`, rayas caramelo/crema): recurso de sección (banda sobre el footer).
 - **Estilo:** cálido, premium, minimalista, artesanal. Sin neones, sin degradés ni sombras sobre el logo.
 - Faltan las fotos propias de producto (`public/assets/productos/*.webp`).
