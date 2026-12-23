@@ -27,7 +27,7 @@ export function Vitrina() {
       ) : (
         <ul className="flex flex-wrap">
           {disponibles.map((s) => {
-            const { fondo, oscuro } = getSaborColor(s.nombre);
+            const { fondo, oscuro } = getSaborColor(s);
             return (
               <li
                 key={s.idSabor}

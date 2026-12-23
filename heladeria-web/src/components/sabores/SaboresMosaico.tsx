@@ -1,7 +1,5 @@
-import Image from "next/image";
 import type { Sabor } from "@/lib/types";
-import { getSaborColor } from "@/lib/sabor-color";
-import { getSaborImage, TEXTURA_NEUTRA } from "@/lib/sabor-images";
+import { SaborFondo } from "@/components/sabores/SaborFondo";
 import { filasMosaico } from "@/lib/sabores-utils";
 import { cn } from "@/lib/utils";
 
@@ -19,31 +17,22 @@ export function SaboresMosaico({ sabores, className }: { sabores: Sabor[]; class
 
   return (
     <ul className={cn("grid-cols-12 gap-0 overflow-hidden rounded-2xl", className)}>
-      {sabores.map((s, i) => {
-        const imagen = getSaborImage(s.nombre);
-        return (
-          <li
-            key={s.idSabor}
-            style={{ backgroundColor: getSaborColor(s.nombre).fondo }}
-            className={cn("group relative isolate h-64 overflow-hidden lg:h-80", SPAN_TABLET[tablet[i]], SPAN_DESKTOP[desktop[i]])}
-          >
-            <Image
-              src={imagen ?? TEXTURA_NEUTRA}
-              alt=""
-              fill
-              sizes={`(min-width: 1280px) ${Math.round(1216 / desktop[i])}px, (min-width: 1024px) ${Math.round(100 / desktop[i])}vw, ${Math.round(100 / tablet[i])}vw`}
-              className={cn(
-                "object-cover transition-transform duration-(--duration-slow) ease-out-expo group-hover:scale-105",
-                !imagen && "mix-blend-multiply",
-              )}
-            />
-            <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-[#2a170d]/85 via-[#2a170d]/45 to-transparent" />
-            <h2 className="text-title absolute inset-x-0 bottom-0 p-6 text-white transition-transform duration-(--duration-base) ease-out-expo group-hover:-translate-y-1.5">
-              {s.nombre}
-            </h2>
-          </li>
-        );
-      })}
+      {sabores.map((s, i) => (
+        <li
+          key={s.idSabor}
+          className={cn("group relative h-64 overflow-hidden lg:h-80", SPAN_TABLET[tablet[i]], SPAN_DESKTOP[desktop[i]])}
+        >
+          <SaborFondo
+            sabor={s}
+            sizes={`(min-width: 1280px) ${Math.round(1216 / desktop[i])}px, (min-width: 1024px) ${Math.round(100 / desktop[i])}vw, ${Math.round(100 / tablet[i])}vw`}
+            className="transition-transform duration-(--duration-slow) ease-out-expo group-hover:scale-105"
+          />
+          <div aria-hidden="true" className="absolute inset-x-0 bottom-0 h-3/5 bg-linear-to-t from-[#2a170d]/85 via-[#2a170d]/45 to-transparent" />
+          <h2 className="text-title absolute inset-x-0 bottom-0 p-6 text-white transition-transform duration-(--duration-base) ease-out-expo group-hover:-translate-y-1.5">
+            {s.nombre}
+          </h2>
+        </li>
+      ))}
     </ul>
   );
 }

@@ -27,6 +27,12 @@ const SABORES = {
   "menta-granizada": { rampa: ["#7ba98b", "#b9dcc0", "#e9f7e8"], pliegues: 2.5, chips: 135 },
   "tramontana": { rampa: ["#c3a273", "#f0dfc0", "#fffaec"], pliegues: 2.4, vetas: { rampa: DULCE, ancho: 0.04 }, chips: 60 },
   "crema-americana": { rampa: ["#cdb795", "#f5ead6", "#fffdf6"], pliegues: 2.8 },
+  // Para los sabores que se arman desde el panel: la base se tiñe con el color elegido y las capas van encima.
+  // Comparten semilla para que los pliegues coincidan; `capa` guarda solo los agregados, con transparencia.
+  "base": { rampa: ["#b0937c", "#f2eeea", "#ffffff"], pliegues: 2.6, semilla: "base" },
+  "capa-chips": { rampa: ["#a39c96", "#f1efed", "#ffffff"], pliegues: 2.6, semilla: "base", capa: true, chips: 110 },
+  "capa-vetas": { rampa: ["#a39c96", "#f1efed", "#ffffff"], pliegues: 2.6, semilla: "base", capa: true, vetas: { rampa: DULCE, ancho: 0.04 } },
+  "capa-fruta": { rampa: ["#a39c96", "#f1efed", "#ffffff"], pliegues: 2.6, semilla: "base", capa: true, fruta: 55, semillas: 120 },
   "vainilla": { rampa: ["#c9a657", "#f1dc9f", "#fef6d9"], pliegues: 3 },
 };
 
@@ -61,7 +67,8 @@ function crearRuido(rnd) {
 const rampa = (r, t) => (t < 0.5 ? [0, 1, 2].map((k) => mix(r[0][k], r[1][k], t * 2)) : [0, 1, 2].map((k) => mix(r[1][k], r[2][k], t * 2 - 1)));
 
 function dibujar(nombre, s) {
-  const rnd = azar([...nombre].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0), 7));
+  const semillaDe = (texto) => azar([...texto].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0), 7));
+  let rnd = semillaDe(s.semilla ?? nombre);
   const ruido = crearRuido(rnd);
   const alto = new Float32Array(W * H);
   const veta = new Float32Array(W * H);
@@ -122,6 +129,7 @@ function dibujar(nombre, s) {
       }
     }
   };
+  if (s.semilla) rnd = semillaDe(nombre); // cada capa reparte lo suyo en otros lugares
   agregar(s.fruta, ["#8e2436", "#cf5563", "#f5a3a0"], (r) => [9 + r() * r() * 34, 7 + r() * 13], { lados: 6, altura: 5 });
   agregar(s.semillas, ["#8a5a2a", "#dcae5e", "#fbe6ad"], (r) => [2 + r() * 1.5, 1.8], { altura: 3 });
   agregar(s.ralladura, ["#b08a1c", "#e0bd3a", "#f8e88c"], (r) => [5 + r() * 15, 1.5 + r() * 0.9], { altura: 3 });
@@ -131,7 +139,8 @@ function dibujar(nombre, s) {
   const vetaR = s.vetas?.rampa.map(rgb);
   const fuerza = 0.42 * (s.relieve ?? 1);
   const L = [-0.46, -0.62, 0.64];
-  const px = Buffer.alloc(W * H * 3);
+  const canales = s.capa ? 4 : 3;
+  const px = Buffer.alloc(W * H * canales);
   const en = (x, y) => alto[clamp(y, 0, H - 1) * W + clamp(x, 0, W - 1)];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x;
@@ -147,9 +156,18 @@ function dibujar(nombre, s) {
     col = col.map((v) => v * oscuro);
     if (capa[i] > 0) { const b = rampa(tonos[tono[i]], t); col = col.map((v, k) => mix(v, b[k], capa[i])); }
     const brillo = Math.pow(clamp((nx * -0.25 + ny * -0.35 + 0.9) * inv), 40) * (veta[i] > 0.5 || capa[i] > 0.5 ? 26 : 9);
-    for (let k = 0; k < 3; k++) px[i * 3 + k] = clamp(col[k] + brillo, 0, 255);
+    if (s.capa) {
+      // Solo el agregado y su sombra: el resto queda transparente.
+      const solido = Math.max(capa[i], veta[i]);
+      const alfa = solido + (1 - solido) * 0.38 * sombra[i];
+      const agregado = capa[i] > 0 ? rampa(tonos[tono[i]], t) : veta[i] > 0 ? rampa(vetaR, clamp(t * 1.05)) : [0, 0, 0];
+      const parte = alfa > 0 ? solido / alfa : 0;
+      col = agregado.map((v) => v * parte);
+      px[i * 4 + 3] = Math.round(alfa * 255);
+    }
+    for (let k = 0; k < 3; k++) px[i * canales + k] = clamp(col[k] + (s.capa && !(capa[i] > 0 || veta[i] > 0) ? 0 : brillo), 0, 255);
   }
-  return sharp(px, { raw: { width: W, height: H, channels: 3 } });
+  return sharp(px, { raw: { width: W, height: H, channels: canales } });
 }
 
 if (isMainThread) {

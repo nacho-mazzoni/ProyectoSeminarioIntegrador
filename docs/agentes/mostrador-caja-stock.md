@@ -29,6 +29,7 @@
 - Al llegar a 0 el sabor queda `disponible=false` con `agotado_auto=true` (misma sentencia SQL que el descuento). Producción o cancelación lo reactivan **solo si `agotado_auto`**; uno apagado a mano sigue apagado.
 - El stock de un sabor solo cambia por movimientos: `POST /api/admin/sabores/{id}/produccion` (baldes con decimales), `.../ajustes` (AJUSTE con signo / MERMA, motivo obligatorio) y `GET .../movimientos`. El PUT de sabores ya no recibe stock.
 - Pedidos anteriores a V8 (sin movimientos `VENTA`) solo reponen envases al cancelarse.
+- Apariencia en la tienda (V18): `sabor.color` (#RRGGBB, NULL = automático por nombre), `con_chips`, `con_vetas` y `con_fruta`, editables en el alta y la edición del sabor. El PUT los reemplaza: lo que no se manda vuelve a automático.
 - `stock_baldes` y `cap_balde` se eliminaron en **V11**.
 - Datos de demo: `db/seed/V8_1__stock_sabores_demo.sql` (gramos de los potes, mínimos, cucurucho y vasito).
 - **Producción:** tras migrar, cargar `gramos_por_unidad` en los potes existentes (queda NULL y hasta entonces no descuentan sabores).

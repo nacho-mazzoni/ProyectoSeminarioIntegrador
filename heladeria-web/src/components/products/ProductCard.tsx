@@ -86,7 +86,7 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
                   <span
                     key={s.idSabor}
                     aria-hidden="true"
-                    style={{ backgroundColor: getSaborColor(s.nombre).fondo }}
+                    style={{ backgroundColor: getSaborColor(s).fondo }}
                     className="-mr-1 size-4 rounded-full border border-chocolate/40"
                   />
                 ))}

@@ -79,9 +79,9 @@ circulares, escribe `public/brand/*.webp`, `src/app/icon.png`, `src/app/apple-ic
 - **Rumbín** (la mascota): `components/brand/Rumbin.tsx` (poses y expresiones, no se recolorea ni se estira) y
   `components/brand/Logo.tsx` (horizontal/vertical/isotipo/texto, `sobreOscuro`). Aparece en el hero, estados vacíos
   de la tienda (`EmptyState rumbin="…"`), confirmación de pedido, 404 y login.
-- **Colores de sabores** (`--sabor-*`, asignados por nombre en `lib/sabor-color.ts`): solo para representar un sabor (vitrina, `/sabores`, tarjetas), nunca en la interfaz.
+- **Colores de sabores** (`sabor.color` elegido en el panel o, si es NULL, `--sabor-*` por nombre en `lib/sabor-color.ts`): solo para representar un sabor (vitrina, `/sabores`, tarjetas), nunca en la interfaz.
 - **Nombres de categorías en la tienda:** `lib/tipos-helado.ts` las renombra y agrupa (Individuales / Para compartir) solo en el front; el panel y la base conservan los originales. Se reconocen por palabras del nombre.
-- **Sabores** (`/sabores`): mosaico continuo desde 768 px (`SaboresMosaico`) y lista de nombres por categoría en el celular (`SaboresLista`). Las imágenes son texturas generadas con `npm run sabores` y se registran en `lib/sabor-images.ts` (ahí se cambian por fotos reales); un sabor sin imagen usa la textura neutra teñida con su color.
+- **Sabores** (`/sabores`): mosaico continuo desde 768 px (`SaboresMosaico`) y lista de nombres por categoría en el celular (`SaboresLista`). Las imágenes son texturas generadas con `npm run sabores` y se registran en `lib/sabor-images.ts` (ahí se cambian por fotos reales); un sabor sin imagen usa la textura neutra teñida con su color. Desde el panel se elige color y agregados (vetas, fruta, chips); si hay algo elegido, manda sobre el nombre y la imagen (`SaborFondo`).
 - **Trama "Toldo"** (`.toldo`, rayas caramelo/crema): recurso de sección (banda sobre el footer).
 - **Estilo:** cálido, premium, minimalista, artesanal. Sin neones, sin degradés ni sombras sobre el logo.
 - Faltan las fotos propias de producto (`public/assets/productos/*.webp`).
@@ -163,7 +163,7 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
-- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas**.
+- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores**.
 - Datos de demo: `db/seed/V1_1__datos_demo.sql`, solo en perfiles `local` y `docker`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
   Única excepción (14 dic 2026, aprobada): a V1 se le quitó `detalle_pedido.cantidad_bochas` (la agrega V9); con ella
