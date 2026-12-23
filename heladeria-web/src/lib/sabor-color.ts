@@ -14,13 +14,18 @@ const COLORES: [palabras: string[], variable: string, oscuro?: boolean][] = [
   [["frutilla", "cereza"], "--sabor-frutilla"],
   [["frambuesa", "frutos rojos", "mora", "arandano"], "--sabor-frutos-rojos", true],
   [["maracuya", "mango", "durazno", "naranja"], "--sabor-maracuya"],
-  [["pistacho", "menta"], "--pistacho"],
+  [["menta"], "--sabor-menta"],
+  [["pistacho"], "--pistacho"],
+  [["tramontana"], "--sabor-tramontana"],
   [["cafe", "tiramisu"], "--sabor-cafe", true],
 ];
 
+/** Lowercase and without accents, to match flavors by name. */
+export const normalizar = (nombre: string) => nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+
 /** Color of a flavor in the store, by name. Unknown flavors use the brand gold. */
 export function getSaborColor(nombre: string): SaborColor {
-  const limpio = nombre.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const limpio = normalizar(nombre);
   const match = COLORES.find(([palabras]) => palabras.some((p) => limpio.includes(p)));
   return { fondo: `var(${match?.[1] ?? "--dorado"})`, oscuro: match?.[2] ?? false };
 }

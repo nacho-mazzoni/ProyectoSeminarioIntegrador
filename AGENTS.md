@@ -81,7 +81,7 @@ circulares, escribe `public/brand/*.webp`, `src/app/icon.png`, `src/app/apple-ic
   de la tienda (`EmptyState rumbin="…"`), confirmación de pedido, 404 y login.
 - **Colores de sabores** (`--sabor-*`, asignados por nombre en `lib/sabor-color.ts`): solo para representar un sabor (vitrina, `/sabores`, tarjetas), nunca en la interfaz.
 - **Nombres de categorías en la tienda:** `lib/tipos-helado.ts` las renombra y agrupa (Individuales / Para compartir) solo en el front; el panel y la base conservan los originales. Se reconocen por palabras del nombre.
-- **Fotos de sabores** (`/sabores`): se registran en `lib/sabor-images.ts`; sin foto se muestra la bocha ilustrada (`Bocha`).
+- **Sabores** (`/sabores`): mosaico continuo desde 768 px (`SaboresMosaico`) y lista de nombres por categoría en el celular (`SaboresLista`). Las imágenes son texturas generadas con `npm run sabores` y se registran en `lib/sabor-images.ts` (ahí se cambian por fotos reales); un sabor sin imagen usa la textura neutra teñida con su color.
 - **Trama "Toldo"** (`.toldo`, rayas caramelo/crema): recurso de sección (banda sobre el footer).
 - **Estilo:** cálido, premium, minimalista, artesanal. Sin neones, sin degradés ni sombras sobre el logo.
 - Faltan las fotos propias de producto (`public/assets/productos/*.webp`).
