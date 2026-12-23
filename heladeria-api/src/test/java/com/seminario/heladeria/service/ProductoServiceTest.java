@@ -142,6 +142,84 @@ class ProductoServiceTest {
         assertThat(result.getCategoria().getNombre()).isEqualTo("Helado Palito");
     }
 
+    private Long crearPote() {
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(2000);
+        return productoService.crearProducto(request).getIdProducto();
+    }
+
+    private static ProductoRequest requestCucurucho() {
+        ProductoRequest request = requestPote();
+        request.setNombre("Cucurucho");
+        request.setMaxSabores(3);
+        request.setMaxBochas(3);
+        request.setPrecioPorBocha(new BigDecimal("500.00"));
+        request.setGramosPorBocha(220);
+        return request;
+    }
+
+    @Test
+    void actualizarProducto_cambiarElContenido_falla() {
+        Long id = crearPote();
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(1500);
+
+        assertThatThrownBy(() -> productoService.actualizarProducto(id, request))
+                .hasMessageContaining("contenido del producto no se puede modificar");
+    }
+
+    @Test
+    void actualizarProducto_sinMandarElContenido_loConserva() {
+        Long id = crearPote();
+        ProductoRequest request = requestPote();
+        request.setPrecioBase(new BigDecimal("9000.00"));
+
+        var result = productoService.actualizarProducto(id, request);
+
+        assertThat(result.getPrecioBase()).isEqualByComparingTo("9000.00");
+        assertThat(result.getGramosPorUnidad()).isEqualTo(2000);
+    }
+
+    @Test
+    void actualizarProducto_sinContenidoCargado_permiteCompletarlo() {
+        Long id = productoService.crearProducto(requestPote()).getIdProducto();
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(250);
+
+        assertThat(productoService.actualizarProducto(id, request).getGramosPorUnidad()).isEqualTo(250);
+    }
+
+    @Test
+    void actualizarProducto_porBocha_soloCambiaElPrecioExtra() {
+        Long id = productoService.crearProducto(requestCucurucho()).getIdProducto();
+        ProductoRequest precio = requestCucurucho();
+        precio.setPrecioPorBocha(new BigDecimal("800.00"));
+
+        var result = productoService.actualizarProducto(id, precio);
+
+        assertThat(result.getPrecioPorBocha()).isEqualByComparingTo("800.00");
+        assertThat(result.getGramosPorBocha()).isEqualTo(220);
+
+        ProductoRequest gramos = requestCucurucho();
+        gramos.setGramosPorBocha(100);
+        assertThatThrownBy(() -> productoService.actualizarProducto(id, gramos)).hasMessageContaining("no se puede modificar");
+
+        ProductoRequest bochas = requestCucurucho();
+        bochas.setMaxBochas(5);
+        assertThatThrownBy(() -> productoService.actualizarProducto(id, bochas)).hasMessageContaining("no se puede modificar");
+    }
+
+    @Test
+    void pote_conPrecioPorBocha_falla() {
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(2000);
+        request.setPrecioPorBocha(new BigDecimal("500.00"));
+
+        assertThatThrownBy(() -> productoService.crearProducto(request)).hasMessageContaining("precio por bocha");
+        Long id = crearPote();
+        assertThatThrownBy(() -> productoService.actualizarProducto(id, request)).hasMessageContaining("precio por bocha");
+    }
+
     @Test
     void eliminarProducto_shouldDeleteProduct() {
         productoService.eliminarProducto(5L);

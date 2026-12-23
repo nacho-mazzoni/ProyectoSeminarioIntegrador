@@ -23,6 +23,7 @@ public class ProductoRequest {
 
     private Integer maxBochas;
 
+    @PositiveOrZero(message = "No puede ser negativo")
     private BigDecimal precioPorBocha;
 
     @Positive(message = "Debe ser un valor positivo")

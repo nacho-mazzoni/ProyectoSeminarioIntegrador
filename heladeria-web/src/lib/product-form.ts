@@ -33,4 +33,15 @@ export const productoSchema = z
     }
   });
 
+export type TipoConsumo = "pote" | "bocha" | "ninguno" | "otro";
+
+/** How a product of this category uses ice cream, by category name. "otro": unknown, the form asks for everything. */
+export function tipoConsumo(nombreCategoria: string): TipoConsumo {
+  const lower = nombreCategoria.toLowerCase();
+  if (lower.includes("cucurucho") || lower.includes("vasito")) return "bocha";
+  if (lower.includes("pote")) return "pote";
+  if (lower.includes("palito") || lower.includes("postre")) return "ninguno";
+  return "otro";
+}
+
 export type ProductoFormData = z.infer<typeof productoSchema>;
