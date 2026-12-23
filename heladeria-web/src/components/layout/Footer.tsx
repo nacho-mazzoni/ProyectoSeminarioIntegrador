@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Logo } from "@/components/brand/Logo";
 import { PageContainer } from "@/components/shared/PageContainer";
+import { LOCAL } from "@/lib/local";
 
 export function Footer() {
   return (
@@ -11,7 +12,7 @@ export function Footer() {
           <div className="space-y-3">
             <Logo tamano="md" sobreOscuro />
             <p className="max-w-xs text-sm text-primary-foreground/70">
-              Helados artesanales elaborados diariamente con ingredientes naturales. Pedí online y recibilo en tu casa.
+              {LOCAL.direccion}, {LOCAL.zona}
             </p>
           </div>
 
@@ -21,6 +22,11 @@ export function Footer() {
               <li>
                 <Link href="/catalog" className="transition-colors hover:text-primary-foreground">
                   Menú completo
+                </Link>
+              </li>
+              <li>
+                <Link href="/sabores" className="transition-colors hover:text-primary-foreground">
+                  Sabores
                 </Link>
               </li>
               <li>
@@ -60,7 +66,6 @@ export function Footer() {
 
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-primary-foreground/20 pt-6 text-sm text-primary-foreground/60 sm:flex-row">
           <p>© {new Date().getFullYear()} Rumba Habana. Todos los derechos reservados.</p>
-          <p>Hecho con amor ♥</p>
         </div>
       </PageContainer>
     </footer>

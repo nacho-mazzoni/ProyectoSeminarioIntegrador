@@ -100,6 +100,17 @@
   --crema-claro: #F6EFE0;
   --terracota: #9C4429; /* solo errores, cancelaciones y borrados (excepción funcional). Ajustado desde #A3492F para llegar a 4,5:1 (AA) como texto sobre la crema. */
 
+  /* Sabores (vitrina del home): el color del helado, no de la interfaz. Se asignan en lib/sabor-color.ts. */
+  --sabor-crema: #FBF6EA;
+  --sabor-dulce-de-leche: #D9A56C;
+  --sabor-chocolate: #452819;
+  --sabor-vainilla: #F4E2AC;
+  --sabor-limon: #E4E5A3;
+  --sabor-frutilla: #E5A69F;
+  --sabor-frutos-rojos: #8A3A45;
+  --sabor-maracuya: #EBB968;
+  --sabor-cafe: #7D5539;
+
   --background: var(--crema);
   --foreground: var(--chocolate);
 
@@ -259,7 +270,7 @@
 }
 
 @utility section {
-  padding-block: clamp(3.5rem, 8vw, 6.5rem);
+  padding-block: clamp(3rem, 6vw, 5rem);
 }
 
 /* Entrada escalonada: <div class="animate-fade-up" style="--delay: 120ms"> */

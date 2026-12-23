@@ -17,6 +17,7 @@ import { PageContainer } from "@/components/shared/PageContainer";
 import { QuantitySelector } from "@/components/shared/QuantitySelector";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getTipo } from "@/lib/tipos-helado";
 import { cn, isStaff } from "@/lib/utils";
 
 export default function ProductDetailPage() {
@@ -139,7 +140,7 @@ export default function ProductDetailPage() {
 
         <div className="space-y-6">
           <div className="space-y-3">
-            <p className="eyebrow eyebrow-rule">{product.categoria.nombre}</p>
+            <p className="eyebrow eyebrow-rule">{getTipo(product.categoria.nombre).nombre}</p>
             <h1 className="text-headline">{product.nombre}</h1>
             <p className="font-display text-2xl text-foreground">{formatPrice(product.precioBase)}</p>
             <p className="text-sm text-muted-foreground">

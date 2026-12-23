@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { Plus } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Plus } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ProductoResponse } from "@/lib/types";
 import { formatPrice } from "@/lib/cart-utils";
 import { getProductImage } from "@/lib/product-images";
+import { getSaborColor } from "@/lib/sabor-color";
+import { textoSabores } from "@/lib/tipos-helado";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
 import { Button } from "@/components/ui/button";
@@ -14,11 +16,18 @@ import { toast } from "sonner";
 import { api } from "@/services/api";
 import { cn, isStaff } from "@/lib/utils";
 
+const MAX_COLORES = 6;
+
 export function ProductCard({ product, priority = false }: { product: ProductoResponse; priority?: boolean }) {
   const { addItem } = useCart();
   const { isAuthenticated, user } = useAuth();
   const sinStock = product.stockEnvases <= 0;
   const qc = useQueryClient();
+  const { data: todosLosSabores = [] } = useQuery({ queryKey: ["sabores"], queryFn: api.sabores.listar });
+  // Same rule as the product page: without its own list, a product takes every flavor.
+  const sabores = (product.sabores?.length ? product.sabores : todosLosSabores)
+    .filter((s) => s.disponible)
+    .sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
 
   // Warm the cache so the detail page opens instantly (same keys as products/[productId]).
   const prefetch = () => {
@@ -30,16 +39,13 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
   const handleAdd = (e: React.MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (product.categoria.requiereSabores || product.maxSabores > 0 || product.maxBochas) {
-      toast.info("Elegí tus sabores en la página del producto");
-      return;
-    }
-    if (sinStock) { toast.error("Este producto no tiene stock disponible"); return; }
     addItem(product, 1, [], []);
     toast.success(`${product.nombre} agregado al carrito`);
   };
 
-  const canAdd = isAuthenticated && !isStaff(user?.rol) && !sinStock;
+  // With flavors to choose (or no session) the card only leads to the product page.
+  const eligeSabores = product.categoria.requiereSabores || product.maxSabores > 0 || !!product.maxBochas;
+  const canAdd = isAuthenticated && !isStaff(user?.rol) && !sinStock && !eligeSabores;
 
   return (
     <Link
@@ -61,42 +67,53 @@ export function ProductCard({ product, priority = false }: { product: ProductoRe
             sinStock && "opacity-60 grayscale",
           )}
         />
-        {sinStock ? (
+        {sinStock && (
           <span className="absolute left-3 top-3 rounded-full bg-card px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             Agotado
-          </span>
-        ) : (
-          <span className="absolute left-3 top-3 rounded-full bg-pistacho px-3 py-1 text-xs font-semibold uppercase tracking-wider text-chocolate">
-            Disponible
           </span>
         )}
       </div>
 
       <div className="flex flex-1 flex-col gap-2 p-4 sm:gap-2.5 sm:p-6">
-        <p className="eyebrow !tracking-[0.16em]">{product.categoria.nombre}</p>
         <h3 className="text-title text-foreground">{product.nombre}</h3>
         {product.maxSabores > 0 && (
-          <p className="text-xs text-muted-foreground">
-            Hasta {product.maxSabores} sabor{product.maxSabores > 1 ? "es" : ""}
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="text-sm text-muted-foreground">{textoSabores(product.maxSabores)}</p>
+            {sabores.length > 0 && (
+              <div className="flex items-center pr-1" title={sabores.map((s) => s.nombre).join(", ")}>
+                <span className="sr-only">Para elegir: {sabores.map((s) => s.nombre).join(", ")}</span>
+                {sabores.slice(0, MAX_COLORES).map((s) => (
+                  <span
+                    key={s.idSabor}
+                    aria-hidden="true"
+                    style={{ backgroundColor: getSaborColor(s.nombre).fondo }}
+                    className="-mr-1 size-4 rounded-full border border-chocolate/40"
+                  />
+                ))}
+                {sabores.length > MAX_COLORES && (
+                  <span aria-hidden="true" className="pl-2 text-xs text-muted-foreground">+{sabores.length - MAX_COLORES}</span>
+                )}
+              </div>
+            )}
+          </div>
         )}
 
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/70 pt-4 sm:pt-5">
           <span className="font-display text-lg font-semibold text-foreground sm:text-[1.375rem]">
             {formatPrice(product.precioBase)}
           </span>
-          <Button
-            size="icon"
-            onClick={handleAdd}
-            disabled={!canAdd}
-            aria-label={`Agregar ${product.nombre} al carrito`}
-            className={cn(
-              "size-9 shrink-0 rounded-full transition-transform group-hover:scale-105 sm:size-10",
-              !canAdd && "pointer-events-auto opacity-30 grayscale hover:bg-primary",
-            )}
-          >
-            <Plus className="size-5" />
-          </Button>
+          {canAdd ? (
+            <Button
+              size="icon"
+              onClick={handleAdd}
+              aria-label={`Agregar ${product.nombre} al carrito`}
+              className="size-9 shrink-0 rounded-full sm:size-10"
+            >
+              <Plus className="size-5" />
+            </Button>
+          ) : (
+            <ArrowRight aria-hidden="true" className="size-5 shrink-0 transition-transform group-hover:translate-x-1" />
+          )}
         </div>
       </div>
     </Link>
