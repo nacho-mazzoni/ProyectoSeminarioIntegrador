@@ -2,14 +2,13 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, IceCreamCone } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
-import { Bocha } from "@/components/sabores/Bocha";
+import { SaboresLista } from "@/components/sabores/SaboresLista";
+import { SaboresMosaico } from "@/components/sabores/SaboresMosaico";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getSaborImage } from "@/lib/sabor-images";
 import { api } from "@/services/api";
 
 export function SaboresClient() {
@@ -30,33 +29,21 @@ export function SaboresClient() {
         </Button>
       </div>
 
-      <div className="mt-10">
+      <div className="mt-6 md:mt-10">
         {error ? (
           <EmptyState icon={AlertCircle} title="No pudimos cargar los sabores" description={error.message} />
         ) : isLoading ? (
-          <div className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
-            {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="aspect-square rounded-lg" />)}
-          </div>
+          <>
+            <Skeleton className="hidden h-[32rem] rounded-2xl md:block lg:h-[40rem]" />
+            <Skeleton className="h-80 rounded-lg md:hidden" />
+          </>
         ) : disponibles.length === 0 ? (
           <EmptyState icon={IceCreamCone} title="Ahora no hay sabores disponibles" description="Volvé a mirar en un rato." />
         ) : (
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:gap-x-6 md:grid-cols-3 lg:grid-cols-4">
-            {disponibles.map((s) => {
-              const foto = getSaborImage(s.nombre);
-              return (
-                <li key={s.idSabor}>
-                  <div className="relative aspect-square overflow-hidden rounded-lg bg-card">
-                    {foto ? (
-                      <Image src={foto} alt={`Helado de ${s.nombre}`} fill sizes="(min-width: 1024px) 25vw, (min-width: 768px) 33vw, 50vw" className="object-cover" />
-                    ) : (
-                      <Bocha nombre={s.nombre} className="size-full p-[12%]" />
-                    )}
-                  </div>
-                  <h2 className="text-title pt-3">{s.nombre}</h2>
-                </li>
-              );
-            })}
-          </ul>
+          <>
+            <SaboresMosaico sabores={disponibles} className="hidden md:grid" />
+            <SaboresLista sabores={disponibles} className="md:hidden" />
+          </>
         )}
       </div>
     </PageContainer>

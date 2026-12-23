@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "brand": "node scripts/procesar-marca.mjs",
+    "sabores": "node scripts/generar-texturas-sabores.mjs",
     "vapid": "node scripts/generar-vapid.mjs",
     "lint": "eslint .",
     "test": "vitest run",
