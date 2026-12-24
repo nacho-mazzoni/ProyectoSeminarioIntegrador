@@ -5,6 +5,10 @@
 	# La API: Spring Boot ya escucha bajo /api, no se recorta el prefijo.
 	# Los avisos en vivo (SSE, text/event-stream) los reenvía Caddy sin demorarlos.
 	handle /api/* {
+		# Ningún pedido legítimo pesa más que esto (no se suben archivos).
+		request_body {
+			max_size 1MB
+		}
 		reverse_proxy backend:8080
 	}
 

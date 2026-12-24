@@ -1,6 +1,6 @@
 # Pendientes de configuración — lo que necesito de vos
 
-> Armado el 14 dic 2026, después de los avisos de pedidos (PR #4). Todo lo que está acá lo tenés que hacer o
+> Armado el 14 dic 2026 y revisado el 24 dic 2026 (versión 1.0.0). Todo lo que está acá lo tenés que hacer o
 > decidir vos; lo demás ya funciona. Los **secretos** (contraseñas, tokens) los pegás vos en el `.env` de la raíz:
 > nunca en el chat ni en el repo.
 
@@ -34,10 +34,6 @@ En Telegram, en el grupo de pedidos → **Notificaciones**:
 - [ ] En Android: sacar a Telegram de la optimización de batería (si no, con el celular bloqueado los avisos
       pueden llegar tarde).
 
-### 1.4 Revisar y unir el PR #4
-- https://github.com/nacho-mazzoni/ProyectoSeminarioIntegrador/pull/4
-- GitHub sugiere a Joaco-19 como revisor. El merge lo hacés vos (yo no lo uno).
-
 ### 1.5 Pruebas a mano que quedaron
 - [ ] Llega un pedido online mientras el cajero está cargando una venta en el mostrador: los atajos del POS
       tienen que seguir andando.
@@ -62,7 +58,7 @@ Decime si los borro o si los dejamos.
 ## 2. Para producción (los vemos en la sesión del deploy)
 
 ### 2.1 Decisiones
-- [ ] **Dónde se aloja** (un servicio administrado o un servidor propio) y cuánto querés gastar por mes.
+- [x] **Dónde se aloja:** un VPS en OVH (VPS-2). Falta contratarlo.
 - [ ] **Dominio** (por ejemplo `rumbahabana.com.ar`). Hace falta para HTTPS.
 - [ ] **Email del primer administrador** de producción (la base de producción arranca vacía, sin datos demo).
       La contraseña la ponés vos.
@@ -76,7 +72,10 @@ Decime si los borro o si los dejamos.
 
 ### 2.3 Mercado Pago de producción
 - [ ] Credenciales **de producción** (no las de prueba) de la cuenta de Mercado Pago de la heladería.
-- [ ] El secreto del webhook (`MP_WEBHOOK_SECRET`): hoy no está configurado y no se valida la firma.
+- [ ] **Obligatorio:** el secreto del webhook (`MP_WEBHOOK_SECRET`). Sin él no se valida la firma de los avisos de pago.
+- [ ] Una compra real de monto chico, aprobada y otra rechazada: es lo único del cobro que nunca se probó de verdad.
+- [ ] Quién revisa los pagos que llegan tarde: si alguien paga un pedido ya cancelado o rechazado, el sistema lo deja
+      registrado pero **la devolución se hace a mano** en Mercado Pago.
 
 ### 2.4 Notificaciones push
 No necesitás hacer nada: genero las claves de producción con `npm run vapid` cuando el sitio tenga HTTPS.

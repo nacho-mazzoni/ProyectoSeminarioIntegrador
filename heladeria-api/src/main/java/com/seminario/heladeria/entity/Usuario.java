@@ -25,6 +25,10 @@ public class Usuario {
     @JoinColumn(name = "id_rol", nullable = false)
     private Rol rol;
 
+    /** Goes up when the password changes: tokens issued with an older version stop working. */
+    @Column(name = "version_sesion", nullable = false)
+    private int versionSesion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -58,6 +62,10 @@ public class Usuario {
 
     public Rol getRol() { return rol; }
     public void setRol(Rol rol) { this.rol = rol; }
+
+    public int getVersionSesion() { return versionSesion; }
+    /** Closes every session opened until now. */
+    public void cerrarSesiones() { this.versionSesion++; }
 
     public Instant getCreatedAt() { return createdAt; }
     public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }

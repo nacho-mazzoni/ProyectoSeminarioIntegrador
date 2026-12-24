@@ -35,16 +35,17 @@ public class ReporteService {
         r.setTotalPedidos(pedidoRepository.countPedidosEntregados(filtroCanal));
         BigDecimal ingresos = pedidoRepository.sumIngresosSinCancelados(filtroCanal);
         r.setIngresosTotales(ingresos != null ? ingresos : BigDecimal.ZERO);
-        r.setTopProductos(pedidoRepository.findTopProductos(canal, PageRequest.of(0, 5)));
-        r.setTopSabores(pedidoRepository.findTopSabores(canal, PageRequest.of(0, 5)));
+        r.setTopProductos(pedidoRepository.findTopProductos(filtroCanal, PageRequest.of(0, 5)).stream()
+                .map(f -> new DashboardResponse.TopProducto((String) f[0], ((Number) f[1]).longValue())).toList());
+        r.setTopSabores(pedidoRepository.findTopSabores(filtroCanal, PageRequest.of(0, 5)).stream()
+                .map(f -> new DashboardResponse.TopSabor((String) f[0], ((Number) f[1]).longValue())).toList());
         return r;
     }
 
     public ReportePedidosResponse getPedidos(Instant desde, Instant hasta, CanalVenta canal, int page, int size) {
         Page<Pedido> pedidosPage = pedidoRepository.findEntregadosByEntregaBetween(
-                desde, hasta, CanalVenta.nombreOrNull(canal), PageRequest.of(page, size));
-        List<PedidoResponse> responses = pedidosPage.getContent().stream()
-                .map(pedidoService::buildResponse).toList();
+                desde, hasta, CanalVenta.nombreOrNull(canal), PageRequest.of(Math.max(0, page), Math.max(1, Math.min(size, 200))));
+        List<PedidoResponse> responses = pedidoService.buildResponses(pedidosPage.getContent());
         return new ReportePedidosResponse(responses, pedidosPage.getTotalPages(), pedidosPage.getTotalElements());
     }
 

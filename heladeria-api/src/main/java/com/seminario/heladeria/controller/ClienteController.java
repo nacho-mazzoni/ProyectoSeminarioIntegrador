@@ -49,7 +49,10 @@ public class ClienteController {
             @AuthenticationPrincipal Usuario usuario,
             @Valid @RequestBody CambioPasswordRequest request) {
         authService.cambiarPassword(usuario, request.getPasswordActual(), request.getPasswordNueva());
-        return ResponseEntity.ok(Map.of("mensaje", "Contraseña actualizada"));
+        Map<String, String> respuesta = new java.util.LinkedHashMap<>();
+        respuesta.put("mensaje", "Contraseña actualizada");
+        respuesta.put("token", authService.nuevoToken(usuario));
+        return ResponseEntity.ok(respuesta);
     }
 
     @DeleteMapping("/cuenta")

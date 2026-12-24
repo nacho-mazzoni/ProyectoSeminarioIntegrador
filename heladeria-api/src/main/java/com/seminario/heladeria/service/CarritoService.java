@@ -75,6 +75,9 @@ public class CarritoService {
         if (request.getCantidad() == null || request.getCantidad() <= 0) {
             throw new BusinessRuleException("La cantidad debe ser positiva");
         }
+        if (carrito.getItems().size() >= ArmadoPedido.MAX_LINEAS) {
+            throw new BusinessRuleException("El carrito está lleno");
+        }
         if (!Boolean.TRUE.equals(producto.getActivo()) || producto.getStockEnvases() < request.getCantidad()) {
             throw new BusinessRuleException("El producto no está disponible o no tiene stock suficiente");
         }

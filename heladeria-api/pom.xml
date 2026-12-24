@@ -7,13 +7,13 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.4.4</version>
+        <version>3.5.16</version>
         <relativePath/>
     </parent>
 
     <groupId>com.seminario</groupId>
     <artifactId>heladeria-api</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>1.0.0</version>
     <name>heladeria-api</name>
     <description>API Spring Boot - Proyecto Seminario Integrador UTN</description>
 

@@ -1,5 +1,7 @@
 package com.seminario.heladeria.dto.request;
 
+import jakarta.validation.constraints.Digits;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -10,12 +12,14 @@ import java.util.Set;
 public class ProductoRequest {
 
     @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 150, message = "El nombre admite hasta 150 caracteres")
     private String nombre;
 
     @NotNull(message = "El stock es obligatorio") @PositiveOrZero(message = "No puede ser negativo")
     private Integer stockEnvases;
 
     @NotNull(message = "El precio es obligatorio") @Positive(message = "Debe ser un valor positivo")
+    @Digits(integer = 8, fraction = 2, message = "Precio inválido")
     private BigDecimal precioBase;
 
     @NotNull(message = "El límite de sabores es obligatorio") @PositiveOrZero(message = "No puede ser negativo")
@@ -24,6 +28,7 @@ public class ProductoRequest {
     private Integer maxBochas;
 
     @PositiveOrZero(message = "No puede ser negativo")
+    @Digits(integer = 8, fraction = 2, message = "Precio inválido")
     private BigDecimal precioPorBocha;
 
     @Positive(message = "Debe ser un valor positivo")

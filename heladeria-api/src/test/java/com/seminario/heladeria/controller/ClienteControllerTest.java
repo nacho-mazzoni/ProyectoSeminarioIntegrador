@@ -93,7 +93,7 @@ class ClienteControllerTest {
         mockMvc.perform(put("/api/clientes/password").with(authentication(auth()))
                         .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"passwordActual\":\"old\",\"passwordNueva\":\"newpass\"}"))
+                        .content("{\"passwordActual\":\"old\",\"passwordNueva\":\"newpass123\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mensaje").value("Contraseña actualizada"));
     }

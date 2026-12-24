@@ -17,6 +17,7 @@ Internet ─443─► caddy ─┬─ https://DOMINIO/api/*  → backend (Spring
 | `deploy/crear-admin.sh` | Crea un administrador (el panel no puede crearlos) |
 | `deploy/backup.sh` / `deploy/restaurar.sh` | Copia diaria de la base y restauración |
 | `deploy/actualizar.sh` | Publica la última versión de `main` |
+| `deploy/calentar.js` | Visita las pantallas tras reiniciar (lo corre `actualizar.sh`) |
 
 ---
 
@@ -117,6 +118,7 @@ chmod +x deploy/*.sh
 docker compose up -d --build
 docker compose ps
 docker compose logs -f caddy     # tiene que decir "certificate obtained successfully"
+docker compose exec -T frontend node - < deploy/calentar.js   # la primera visita ya sale rápida
 ```
 
 La base de producción arranca **vacía** (sin datos de demo): solo las tablas y los roles. Entrá a
@@ -146,7 +148,8 @@ Agregá (todos los días a las 4:00, hora de Argentina):
 ## 7. Servicios externos (cuando el sitio ya tiene HTTPS)
 
 - **Mercado Pago:** en el panel de la aplicación de **producción**, Webhooks → URL
-  `https://DOMINIO/api/pagos/notificacion`, evento **Pagos**. Copiá la clave secreta a `MP_WEBHOOK_SECRET`.
+  `https://DOMINIO/api/pagos/notificacion`, evento **Pagos**. Copiá la clave secreta a `MP_WEBHOOK_SECRET`
+  (**obligatorio antes de abrir**: sin ella no se valida quién manda los avisos de pago).
   `MP_ACCESS_TOKEN` es el *access token* de producción (empieza con `APP_USR-`).
 - **Gmail:** `MAIL_USERNAME` = la cuenta, `MAIL_PASSWORD` = la contraseña de aplicación, `MAIL_FROM` con la
   misma cuenta.
@@ -170,7 +173,7 @@ Agregá (todos los días a las 4:00, hora de Argentina):
 
 | Qué | Comando |
 |---|---|
-| Publicar lo último de `main` | `./deploy/actualizar.sh` (hace backup, compila y reinicia) |
+| Publicar lo último de `main` | `./deploy/actualizar.sh` (hace backup, compila, reinicia y deja las pantallas listas) |
 | Ver estado | `docker compose ps` |
 | Ver logs de la API | `docker compose logs -f --tail=200 backend` |
 | Reiniciar la API (tras cambiar `.env`) | `docker compose up -d backend` |
@@ -178,7 +181,7 @@ Agregá (todos los días a las 4:00, hora de Argentina):
 | Otro administrador | `./deploy/crear-admin.sh` |
 | Entrar a la base | `docker compose exec postgres psql -U rumba heladeria` |
 
-Las migraciones nuevas (`V15__...sql`) se aplican solas al arrancar la API. Una migración que falla deja la API
+Las migraciones nuevas (`V<n>__...sql`) se aplican solas al arrancar la API. Una migración que falla deja la API
 sin arrancar: los logs lo dicen y el backup previo está en `~/backups-rumba`.
 
 ## 9. Verificación después del primer deploy

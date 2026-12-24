@@ -12,6 +12,9 @@ import java.util.Date;
 @Component
 public class JwtTokenProvider {
 
+    /** Claim with {@link Usuario#getVersionSesion()} at the time of login. */
+    static final String VERSION_SESION = "ver";
+
     private final SecretKey secretKey;
     private final long expiration;
 
@@ -29,6 +32,7 @@ public class JwtTokenProvider {
                 .claim("email", usuario.getEmail())
                 .claim("idUsuario", usuario.getIdUsuario())
                 .claim("rol", usuario.getRol().getNombreRol())
+                .claim(VERSION_SESION, usuario.getVersionSesion())
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expiration))
                 // Always HS256: SecurityConfig's NimbusJwtDecoder only accepts HS256. Without it jjwt

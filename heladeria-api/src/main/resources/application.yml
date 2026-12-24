@@ -1,9 +1,22 @@
 server:
   port: 8080
+  # Solo JSON: los avisos en vivo (text/event-stream) tienen que salir sin demora.
+  compression:
+    enabled: true
+    mime-types: application/json
+    min-response-size: 2KB
 
 spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
+  jackson:
+    deserialization:
+      # Una cantidad de 1.5 es un error, no 1.
+      accept-float-as-int: false
+  jpa:
+    properties:
+      # Las relaciones de una lista se leen de a tandas y no de a una por fila.
+      hibernate.default_batch_fetch_size: 100
   flyway:
     enabled: true
     locations: classpath:db/migration
@@ -41,6 +54,12 @@ app:
   login:
     max-intentos: 5
     ventana-segundos: 60
+    # Por conexión: claves probadas en muchas cuentas y cuentas nuevas dentro de la ventana.
+    max-intentos-ip: 30
+    max-registros-ip: 20
+  pedidos:
+    # Pedidos web sin pagar que puede tener un cliente a la vez (cada uno reserva stock).
+    max-sin-pagar: 5
   jwt:
     secret: ${JWT_SECRET}
     expiration: ${JWT_EXPIRATION:86400000}

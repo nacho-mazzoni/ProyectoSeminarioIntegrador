@@ -25,6 +25,10 @@ import java.util.stream.Collectors;
 @Component
 public class ArmadoPedido {
 
+    /** Together they keep every sum of units and grams far from the limit of an int. */
+    public static final int MAX_LINEAS = 100;
+    public static final int MAX_CANTIDAD = 1000;
+
     private final ProductoRepository productoRepository;
     private final SaborRepository saborRepository;
     private final AdicionalRepository adicionalRepository;
@@ -53,6 +57,9 @@ public class ArmadoPedido {
     public BigDecimal armarDetalles(Pedido pedido, List<PedidoRequest.DetalleRequest> detalles) {
         if (detalles == null || detalles.isEmpty()) {
             throw new BusinessRuleException("El pedido debe tener al menos un producto");
+        }
+        if (detalles.size() > MAX_LINEAS) {
+            throw new BusinessRuleException("El pedido admite hasta " + MAX_LINEAS + " productos distintos");
         }
         BigDecimal subtotal = BigDecimal.ZERO;
         for (PedidoRequest.DetalleRequest detReq : detalles) {
@@ -89,6 +96,9 @@ public class ArmadoPedido {
         }
         if (detReq.getCantidad() == null || detReq.getCantidad() <= 0) {
             throw new BusinessRuleException("La cantidad debe ser positiva");
+        }
+        if (detReq.getCantidad() > MAX_CANTIDAD) {
+            throw new BusinessRuleException("Se pueden pedir hasta " + MAX_CANTIDAD + " unidades por producto");
         }
 
         List<Long> idsSabor = detReq.getIdsSabor() != null ? detReq.getIdsSabor() : List.of();

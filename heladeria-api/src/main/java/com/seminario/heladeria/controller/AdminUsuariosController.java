@@ -44,6 +44,9 @@ public class AdminUsuariosController {
 
     @PostMapping("/usuarios")
     public ResponseEntity<UsuarioResponse> crear(@Valid @RequestBody UsuarioRequest request) {
+        if (request.getPassword() == null) {
+            throw new BusinessRuleException("La contraseña es obligatoria");
+        }
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         if (usuarioRepository.findByEmail(email).isPresent()) {
             throw new BusinessRuleException("El email ya está registrado");
@@ -71,7 +74,9 @@ public class AdminUsuariosController {
 
     @PutMapping("/usuarios/{id}")
     public ResponseEntity<UsuarioResponse> actualizar(@PathVariable Long id,
-                                                       @Valid @RequestBody UsuarioRequest request) {
+                                                       @Valid @RequestBody UsuarioRequest request,
+                                                       @AuthenticationPrincipal Usuario actual) {
+        validarPropioRol(id, request.getIdRol(), actual);
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
@@ -83,8 +88,12 @@ public class AdminUsuariosController {
         Rol rol = rolRepository.findById(request.getIdRol())
                 .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado"));
         validarRolPermitido(rol);
+        validarNoAsciendeAAdministrador(usuario, rol);
         usuario.setEmail(email);
-        usuario.setClave(passwordEncoder.encode(request.getPassword()));
+        if (request.getPassword() != null) {
+            usuario.setClave(passwordEncoder.encode(request.getPassword()));
+            usuario.cerrarSesiones();
+        }
         usuario.setRol(rol);
         return ResponseEntity.ok(UsuarioResponse.from(usuarioRepository.save(usuario)));
     }
@@ -94,14 +103,13 @@ public class AdminUsuariosController {
             @PathVariable Long id,
             @Valid @RequestBody ActualizarRolRequest request,
             @AuthenticationPrincipal Usuario actual) {
-        if (actual != null && id.equals(actual.getIdUsuario()) && !request.getIdRol().equals(actual.getRol().getIdRol())) {
-            throw new BusinessRuleException("No podés quitarte tus propios permisos");
-        }
+        validarPropioRol(id, request.getIdRol(), actual);
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado"));
         Rol rol = rolRepository.findById(request.getIdRol())
                 .orElseThrow(() -> new ResourceNotFoundException("Rol no encontrado"));
         validarRolPermitido(rol);
+        validarNoAsciendeAAdministrador(usuario, rol);
         usuario.setRol(rol);
         usuario = usuarioRepository.save(usuario);
         return ResponseEntity.ok(UsuarioResponse.from(usuario));
@@ -126,6 +134,24 @@ public class AdminUsuariosController {
                 .filter(rol -> Set.of("CLIENTE", "CAJERO", "ADMINISTRADOR")
                         .contains(rol.getNombreRol().trim().toUpperCase(Locale.ROOT)))
                 .map(RolResponse::from).toList());
+    }
+
+    private static void validarPropioRol(Long id, Long idRol, Usuario actual) {
+        if (actual != null && id.equals(actual.getIdUsuario()) && !idRol.equals(actual.getRol().getIdRol())) {
+            throw new BusinessRuleException("No podés quitarte tus propios permisos");
+        }
+    }
+
+    /** Administrators only come from deploy/crear-admin.sh: a stolen panel session cannot make more of them. */
+    private static void validarNoAsciendeAAdministrador(Usuario usuario, Rol nuevo) {
+        boolean yaEs = usuario.getRol() != null && esAdministrador(usuario.getRol());
+        if (esAdministrador(nuevo) && !yaEs) {
+            throw new BusinessRuleException("El rol Administrador no se puede dar desde el panel");
+        }
+    }
+
+    private static boolean esAdministrador(Rol rol) {
+        return "ADMINISTRADOR".equalsIgnoreCase(rol.getNombreRol().trim());
     }
 
     private void validarRolPermitido(Rol rol) {

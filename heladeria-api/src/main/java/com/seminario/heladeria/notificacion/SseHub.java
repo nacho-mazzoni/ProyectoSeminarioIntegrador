@@ -1,5 +1,6 @@
 package com.seminario.heladeria.notificacion;
 
+import com.seminario.heladeria.exception.TooManyRequestsException;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,9 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Component
 public class SseHub {
+
+    /** Open tabs per customer; the page keeps polling without a stream. */
+    static final int MAX_POR_CLIENTE = 10;
 
     private final Set<SseEmitter> emisores = ConcurrentHashMap.newKeySet();
     /** Customer id -> that customer's open tabs. */
@@ -55,6 +59,9 @@ public class SseHub {
     /** A customer following their own orders (/orders). Only receives {@link #enviarACliente} events. */
     public SseEmitter suscribirCliente(Long idCliente) {
         SseEmitter emitter = new SseEmitter(timeoutMs);
+        if (clientesConectados(idCliente) >= MAX_POR_CLIENTE) {
+            throw new TooManyRequestsException("Hay demasiadas pestañas abiertas con tus pedidos");
+        }
         // Adding and removing go through compute*: atomic per customer, so an emitter never lands
         // in a group that was just dropped for being empty.
         clientes.compute(idCliente, (k, grupo) -> {
