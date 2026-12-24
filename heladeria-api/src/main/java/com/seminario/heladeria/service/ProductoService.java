@@ -246,6 +246,13 @@ public class ProductoService {
     }
 
     @Transactional(readOnly = true)
+    public List<SaborResponse> findSaboresMasPedidos(int limite) {
+        return saborRepository.findMasPedidos(Math.max(1, Math.min(limite, 50))).stream()
+                .map(SaborResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
     public List<SaborResponse> findAllSaborResponses() {
         return saborRepository.findAll().stream()
                 .map(SaborResponse::from)

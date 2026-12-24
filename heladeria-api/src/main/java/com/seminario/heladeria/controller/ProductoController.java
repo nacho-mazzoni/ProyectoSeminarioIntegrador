@@ -47,6 +47,12 @@ public class ProductoController {
         return ResponseEntity.ok(productoService.findSaborResponsesDisponibles());
     }
 
+    /** Available flavours, most ordered first (the home page shows a few). */
+    @GetMapping("/sabores/mas-pedidos")
+    public ResponseEntity<List<SaborResponse>> saboresMasPedidos(@RequestParam(defaultValue = "14") int limite) {
+        return ResponseEntity.ok(productoService.findSaboresMasPedidos(limite));
+    }
+
     @GetMapping("/adicionales")
     public ResponseEntity<List<AdicionalResponse>> listarAdicionales() {
         return ResponseEntity.ok(productoService.findAdicionalResponsesDisponibles());

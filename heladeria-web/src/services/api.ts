@@ -181,6 +181,8 @@ export const api = {
   },
   sabores: {
     listar: () => getPublic<SaborResponse[]>("/sabores"),
+    /** Los disponibles, del más pedido al menos pedido. */
+    masPedidos: (limite: number) => getPublic<SaborResponse[]>(`/sabores/mas-pedidos?limite=${limite}`),
   },
   adicionales: {
     listar: () => getPublic<AdicionalResponse[]>("/adicionales"),

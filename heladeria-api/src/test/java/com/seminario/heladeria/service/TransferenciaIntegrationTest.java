@@ -3,6 +3,7 @@ package com.seminario.heladeria.service;
 import com.seminario.heladeria.dto.request.CambioEstadoRequest;
 import com.seminario.heladeria.dto.request.PedidoRequest;
 import com.seminario.heladeria.dto.response.PedidoResponse;
+import com.seminario.heladeria.dto.response.SaborResponse;
 import com.seminario.heladeria.dto.response.TurnoCajaResponse;
 import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.Usuario;
@@ -42,6 +43,7 @@ class TransferenciaIntegrationTest {
 
     @Autowired private PedidoService pedidoService;
     @Autowired private AdminService adminService;
+    @Autowired private ProductoService productoService;
     @Autowired private TurnoCajaService turnoService;
     @Autowired private VentaMostradorService ventaService;
     @Autowired private ClienteRepository clienteRepository;
@@ -154,6 +156,22 @@ class TransferenciaIntegrationTest {
         assertThat(stock()).isEqualTo(20);
         assertThat(turnoService.actual().orElseThrow().totalVentas()).isEqualByComparingTo("0");
         assertThatThrownBy(() -> pasarA(id, "PAGADO")).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void saboresMasPedidos_cuentaSoloLosPedidosPagados_ySoloLosDisponibles() {
+        // Orders use Chocolate; with no paid order the list goes by name and leaves out what is not on sale.
+        List<String> sinVentas = productoService.findSaboresMasPedidos(14).stream().map(SaborResponse::getNombre).toList();
+        assertThat(sinVentas).isSorted().doesNotContain("Dulce de Leche");
+
+        jdbcTemplate.update("UPDATE sabor SET nombre = 'Zz último' WHERE id_sabor = 1");
+        entityManager.clear();
+        long id = pedir();
+        assertThat(productoService.findSaboresMasPedidos(1).get(0).getIdSabor()).isNotEqualTo(1L);
+
+        turnoService.abrir(new BigDecimal("0"), cajero);
+        pasarA(id, "PAGADO");
+        assertThat(productoService.findSaboresMasPedidos(1)).extracting(SaborResponse::getIdSabor).containsExactly(1L);
     }
 
     @Test
