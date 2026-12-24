@@ -20,7 +20,7 @@ export function SaboresLista({ sabores, className }: { sabores: Sabor[]; classNa
                 <li key={s.idSabor} className="flex items-center gap-3 py-2">
                   <span
                     aria-hidden="true"
-                    style={{ backgroundColor: getSaborColor(s.nombre).fondo }}
+                    style={{ backgroundColor: getSaborColor(s).fondo }}
                     className="size-3.5 shrink-0 rounded-full ring-1 ring-chocolate/25"
                   />
                   {s.nombre}

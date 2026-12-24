@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Slf4j
@@ -276,6 +277,7 @@ public class AdminService {
         sabor.setNombre(request.getNombre());
         sabor.setGramosPorBalde(request.getGramosPorBalde());
         sabor.setStockMinimoGramos(request.getStockMinimoGramos());
+        aplicarApariencia(sabor, request);
         sabor.setStockGramos(0);
         sabor.setDisponible(false);
         sabor.setAgotadoAuto(Boolean.TRUE.equals(request.getDisponible()));
@@ -294,6 +296,7 @@ public class AdminService {
         sabor.setNombre(request.getNombre());
         sabor.setGramosPorBalde(request.getGramosPorBalde());
         sabor.setStockMinimoGramos(request.getStockMinimoGramos());
+        aplicarApariencia(sabor, request);
 
         boolean disponible = Boolean.TRUE.equals(request.getDisponible());
         if (disponible != Boolean.TRUE.equals(sabor.getDisponible())) {
@@ -304,6 +307,14 @@ public class AdminService {
             sabor.setAgotadoAuto(false);
         }
         return SaborResponse.from(saborRepository.save(sabor));
+    }
+
+    private static void aplicarApariencia(Sabor sabor, SaborRequest request) {
+        String color = request.getColor();
+        sabor.setColor(color == null ? null : color.toUpperCase(Locale.ROOT));
+        sabor.setConChips(request.isConChips());
+        sabor.setConVetas(request.isConVetas());
+        sabor.setConFruta(request.isConFruta());
     }
 
     @Transactional

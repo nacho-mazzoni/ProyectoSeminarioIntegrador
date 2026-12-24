@@ -16,8 +16,15 @@ const IMAGENES: Record<string, string> = {
   "vainilla": "/assets/sabores/vainilla.webp",
 };
 
-/** Plain ice cream texture, to tint with the flavor's color when it has no image of its own. */
-export const TEXTURA_NEUTRA = "/assets/sabores/crema-americana.webp";
+/** Plain ice cream texture, tinted with the flavor's color when it has no image of its own. */
+export const TEXTURA_NEUTRA = "/assets/sabores/base.webp";
+
+/** Transparent layers over the tinted texture, for what the flavor carries. In stacking order. */
+export const AGREGADOS = [
+  { campo: "conVetas", nombre: "Vetas de dulce de leche", capa: "/assets/sabores/capa-vetas.webp" },
+  { campo: "conFruta", nombre: "Trozos de fruta roja", capa: "/assets/sabores/capa-fruta.webp" },
+  { campo: "conChips", nombre: "Chips de chocolate", capa: "/assets/sabores/capa-chips.webp" },
+] as const;
 
 export function getSaborImage(nombre: string): string | undefined {
   return IMAGENES[normalizar(nombre)];
