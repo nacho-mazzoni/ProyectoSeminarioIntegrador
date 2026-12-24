@@ -49,6 +49,11 @@ export function puedeTomar(pedido: Pick<PedidoResponse, "historial" | "canal" | 
   return e === "PAGADO" || (e === "PENDIENTE" && pedido.metodoPago === "efectivo");
 }
 
+/** A web order by transfer that somebody still has to confirm (it cannot be prepared before that). */
+export function esperaTransferencia(pedido: Pick<PedidoResponse, "historial" | "canal" | "metodoPago">): boolean {
+  return pedido.canal !== "MOSTRADOR" && pedido.metodoPago === "transferencia" && ultimoEstado(pedido) === "PENDIENTE";
+}
+
 export interface ColumnaCola {
   id: string;
   titulo: string;
@@ -56,8 +61,7 @@ export interface ColumnaCola {
 }
 
 export const COLUMNAS_COLA: ColumnaCola[] = [
-  // The web only charges with Mercado Pago: this column only holds orders still being paid (and cash orders
-  // created before that change), so the queue hides it when it is empty.
+  // Transfers to confirm and Mercado Pago orders still being paid; the queue hides the column when it is empty.
   { id: "pendiente", titulo: "Esperando pago", estados: ["PENDIENTE"] },
   { id: "pagado", titulo: "Pagados", estados: ["PAGADO"] },
   { id: "preparacion", titulo: "En preparación", estados: ["EN_PREPARACION"] },

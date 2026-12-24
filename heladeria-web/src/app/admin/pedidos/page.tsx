@@ -9,7 +9,7 @@ import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
 import { formatPrice } from "@/lib/cart-utils";
 import { CONSUMIDOR_FINAL } from "@/lib/mostrador-utils";
-import { COLUMNAS_COLA, agruparCola, etiquetaEspera, minutosDesde, puedeTomar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { COLUMNAS_COLA, agruparCola, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import { nombreCorto } from "@/lib/avisos-utils";
 import { useAvisos } from "@/components/admin/avisos/AvisosProvider";
 import type { PedidoResponse } from "@/lib/types";
@@ -65,6 +65,9 @@ function Pedidos() {
         prev?.map((p) => (p.idPedido === actualizado.idPedido ? actualizado : p)));
       queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
+      // A confirmed transfer adds to the open cash shift.
+      queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
+      queryClient.invalidateQueries({ queryKey: ["caja-resumen"] });
     },
     onError: (err) => {
       toast.error(err instanceof Error ? err.message : "No se pudo cambiar el estado");
@@ -158,12 +161,18 @@ function Pedidos() {
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">{p.cliente ?? CONSUMIDOR_FINAL}</span>
                           <span className="block truncate text-xs">{p.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</span>
+                          {esperaTransferencia(p) && <StatusBadge tono="pendiente">Transferencia, a confirmar</StatusBadge>}
                           {p.tomadoPor && <span className="block truncate text-xs text-muted-foreground">Tomado por {nombreCorto(p.tomadoPor)}</span>}
                           <span className="flex items-center justify-between text-xs">
                             <span className="capitalize text-muted-foreground">{p.metodoEntrega}</span>
                             <span className="text-sm font-semibold tabular-nums">{formatPrice(p.total)}</span>
                           </span>
                         </button>
+                        {esperaTransferencia(p) && (
+                          <Button className="h-9 w-full rounded-t-none" onClick={() => setSeleccionadoId(p.idPedido)}>
+                            Confirmar transferencia
+                          </Button>
+                        )}
                         {tomable && avisos && (
                           <Button
                             className="h-9 w-full rounded-t-none"

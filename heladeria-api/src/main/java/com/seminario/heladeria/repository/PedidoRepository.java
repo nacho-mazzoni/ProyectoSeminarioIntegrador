@@ -26,11 +26,17 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     List<Pedido> findByTurnoIdTurnoOrderByFechaDesc(Long idTurno);
 
+    /**
+     * Orders of the day, plus the web orders by transfer still open from earlier days: the receipt may arrive the next
+     * day, and the order must not disappear from the queue.
+     */
     @Query(value = """
         SELECT p.* FROM pedido p
         JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
           ON h.id_pedido = p.id_pedido
-        WHERE p.fecha >= :desde AND p.fecha < :hasta
+        WHERE ((p.fecha >= :desde AND p.fecha < :hasta)
+            OR (p.fecha < :desde AND p.canal = 'ONLINE' AND h.estado NOT IN ('ENTREGADO', 'CANCELADO', 'RECHAZADO')
+                AND EXISTS (SELECT 1 FROM pago pg WHERE pg.id_pedido = p.id_pedido AND pg.metodo_pago = 'transferencia')))
           AND (CAST(:estado AS varchar) IS NULL OR h.estado = CAST(:estado AS varchar))
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         ORDER BY p.fecha DESC
@@ -39,7 +45,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                                   @Param("estado") String estado, @Param("canal") String canal);
     /**
      * Online orders waiting for somebody to take them (newest last): paid ones, and cash ones as
-     * soon as they are placed. Mercado Pago orders still waiting for the payment do not count.
+     * soon as they are placed. Mercado Pago and transfer orders still waiting for the payment do not count.
      */
     @Query(value = """
         SELECT p.* FROM pedido p

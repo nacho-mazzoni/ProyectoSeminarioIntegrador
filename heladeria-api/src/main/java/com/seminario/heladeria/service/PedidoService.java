@@ -32,9 +32,9 @@ public class PedidoService {
     private final StockService stockService;
     private final ArmadoPedido armadoPedido;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
+    private final DatosTransferencia datosTransferencia;
     /**
-     * Cash on delivery for online orders. Off: the web only charges with Mercado Pago (decision of
-     * 14 dic 2026). Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
+     * Cash on delivery for online orders. Off: the web charges with Mercado Pago or by transfer. Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
      */
     private boolean efectivoOnline;
 
@@ -45,7 +45,8 @@ public class PedidoService {
                          PagoService pagoService,
                          StockService stockService,
                          ArmadoPedido armadoPedido,
-                         EstadoPedidoRegistro estadoPedidoRegistro) {
+                         EstadoPedidoRegistro estadoPedidoRegistro,
+                         DatosTransferencia datosTransferencia) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.direccionService = direccionService;
@@ -54,6 +55,7 @@ public class PedidoService {
         this.stockService = stockService;
         this.armadoPedido = armadoPedido;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
+        this.datosTransferencia = datosTransferencia;
     }
 
     @org.springframework.beans.factory.annotation.Value("${app.pagos.efectivo-online:false}")
@@ -93,6 +95,7 @@ public class PedidoService {
     /** Only PENDIENTE or EN_PREPARACION orders can be cancelled; stock is given back. */
     @Transactional
     public Pedido cancelar(Pedido pedido, String motivo, Usuario operador) {
+        pagoService.bloquear(pedido.getIdPedido());
         EstadoPedido estadoActual = EstadoPedido.parse(getUltimoEstado(pedido.getIdPedido()));
 
         if (estadoActual != EstadoPedido.PENDIENTE && estadoActual != EstadoPedido.EN_PREPARACION) {
@@ -101,6 +104,7 @@ public class PedidoService {
         }
 
         stockService.reponerPedido(pedido.getIdPedido(), operador);
+        pagoService.cerrarTransferenciaPendiente(pedido.getIdPedido(), "cancelado");
         estadoPedidoRegistro.registrar(pedido, estadoActual, EstadoPedido.CANCELADO, motivo, operador);
 
         return pedido;
@@ -143,11 +147,15 @@ public class PedidoService {
         if (!ENTREGA_RETIRO.equals(metodoEntrega) && !ENTREGA_DELIVERY.equals(metodoEntrega)) {
             throw new BusinessRuleException("Método de entrega inválido");
         }
-        if (!PagoService.EFECTIVO.equals(metodoPago) && !PagoService.MERCADO_PAGO.equals(metodoPago)) {
+        if (!PagoService.EFECTIVO.equals(metodoPago) && !PagoService.MERCADO_PAGO.equals(metodoPago)
+                && !PagoService.TRANSFERENCIA.equals(metodoPago)) {
             throw new BusinessRuleException("Método de pago inválido");
         }
         if (PagoService.EFECTIVO.equals(metodoPago) && !efectivoOnline) {
-            throw new BusinessRuleException("Desde la web solo se paga con Mercado Pago");
+            throw new BusinessRuleException("Desde la web se paga con Mercado Pago o por transferencia");
+        }
+        if (PagoService.TRANSFERENCIA.equals(metodoPago) && datosTransferencia.datos().isEmpty()) {
+            throw new BusinessRuleException("El pago por transferencia no está disponible en este momento");
         }
         if (request.getDetalles() == null || request.getDetalles().isEmpty()) {
             throw new BusinessRuleException("El pedido debe tener al menos un producto");
@@ -173,11 +181,13 @@ public class PedidoService {
 
         if (PagoService.MERCADO_PAGO.equals(metodoPago)) {
             pagoService.crearPagoConMP(pedido);
+        } else if (PagoService.TRANSFERENCIA.equals(metodoPago)) {
+            pagoService.crearPagoTransferencia(pedido);
         } else {
             pagoService.crearPagoEfectivo(pedido);
         }
         // After the payment exists: the alert listener needs the payment method (cash alerts now,
-        // Mercado Pago only once the payment is approved).
+        // Mercado Pago and transfers only once they are paid).
         estadoPedidoRegistro.registrar(pedido, null, EstadoPedido.PENDIENTE, null, null);
 
         return pedido;

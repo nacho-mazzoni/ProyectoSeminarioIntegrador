@@ -1,12 +1,14 @@
 package com.seminario.heladeria.controller;
 
 import com.seminario.heladeria.dto.request.PedidoRequest;
+import com.seminario.heladeria.dto.response.DatosTransferenciaResponse;
 import com.seminario.heladeria.dto.response.PedidoResponse;
 import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.entity.Usuario;
 import com.seminario.heladeria.exception.BusinessRuleException;
 import com.seminario.heladeria.notificacion.SseHub;
 import com.seminario.heladeria.service.ClienteService;
+import com.seminario.heladeria.service.DatosTransferencia;
 import com.seminario.heladeria.service.PagoService;
 import com.seminario.heladeria.service.PedidoService;
 import jakarta.validation.Valid;
@@ -29,15 +31,18 @@ public class PedidoController {
     private final ClienteService clienteService;
     private final PagoService pagoService;
     private final SseHub hub;
+    private final DatosTransferencia datosTransferencia;
 
     public PedidoController(PedidoService pedidoService,
                             ClienteService clienteService,
                             PagoService pagoService,
-                            SseHub hub) {
+                            SseHub hub,
+                            DatosTransferencia datosTransferencia) {
         this.pedidoService = pedidoService;
         this.clienteService = clienteService;
         this.pagoService = pagoService;
         this.hub = hub;
+        this.datosTransferencia = datosTransferencia;
     }
 
     /**
@@ -60,6 +65,12 @@ public class PedidoController {
                 .map(PedidoResponse::paraCliente)
                 .toList();
         return ResponseEntity.ok(responses);
+    }
+
+    /** The account to transfer to, or 204 when the store does not take transfers. */
+    @GetMapping("/transferencia")
+    public ResponseEntity<DatosTransferenciaResponse> transferencia() {
+        return datosTransferencia.datos().map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
     }
 
     @GetMapping("/{id}")

@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertCircle } from "lucide-react";
 import { api } from "@/services/api";
 import { Hero } from "@/components/home/Hero";
-import { Pizarra } from "@/components/home/Pizarra";
 import { StoreLocation } from "@/components/home/StoreLocation";
 import { Vitrina } from "@/components/home/Vitrina";
 import { PageContainer } from "@/components/shared/PageContainer";
@@ -55,7 +54,6 @@ export default function HomePage() {
               </PageContainer>
             </section>
           )}
-          <Pizarra products={tipos.flatMap((t) => t.productos)} />
         </>
       )}
 

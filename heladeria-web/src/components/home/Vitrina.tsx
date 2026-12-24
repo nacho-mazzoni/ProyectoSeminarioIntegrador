@@ -8,12 +8,17 @@ import { getSaborColor } from "@/lib/sabor-color";
 import { cn } from "@/lib/utils";
 import { api } from "@/services/api";
 
-/** The flavors on sale right now, as the tubs of the shop's display case. */
-export function Vitrina() {
-  const { data: sabores = [], isLoading } = useQuery({ queryKey: ["sabores"], queryFn: api.sabores.listar });
-  const disponibles = sabores.filter((s) => s.disponible);
+/** Two rows of seven on a desktop. */
+const CANTIDAD = 14;
 
-  if (!isLoading && disponibles.length === 0) return null;
+/** The most ordered flavors on sale right now, as the tubs of the shop's display case. */
+export function Vitrina() {
+  const { data: sabores = [], isLoading } = useQuery({
+    queryKey: ["sabores", "mas-pedidos", CANTIDAD],
+    queryFn: () => api.sabores.masPedidos(CANTIDAD),
+  });
+
+  if (!isLoading && sabores.length === 0) return null;
 
   return (
     <section aria-labelledby="vitrina-titulo" className="pt-6">
@@ -23,21 +28,22 @@ export function Vitrina() {
       </PageContainer>
       <div aria-hidden="true" className="toldo h-3" />
       {isLoading ? (
-        <Skeleton className="h-72 rounded-none md:h-60" />
+        <Skeleton className="h-[42rem] rounded-none lg:h-88" />
       ) : (
+        // The basis fits 7 per row (2 below lg); growing fills the row when fewer flavors are on sale.
         <ul className="flex flex-wrap">
-          {disponibles.map((s) => {
+          {sabores.map((s) => {
             const { fondo, oscuro } = getSaborColor(s);
             return (
               <li
                 key={s.idSabor}
                 style={{ backgroundColor: fondo }}
                 className={cn(
-                  "flex h-24 flex-[1_1_10rem] items-end p-4 md:h-60 md:flex-[1_1_13rem] md:p-6",
+                  "flex h-24 min-w-0 flex-[1_1_40%] items-end p-4 ring-1 ring-inset ring-crema/20 lg:h-44 lg:flex-[1_1_13%]",
                   oscuro ? "text-crema-claro" : "text-chocolate",
                 )}
               >
-                <span className="text-title">{s.nombre}</span>
+                <span className="font-display text-lg font-semibold leading-tight text-balance xl:text-xl">{s.nombre}</span>
               </li>
             );
           })}

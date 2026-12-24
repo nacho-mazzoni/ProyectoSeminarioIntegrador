@@ -44,6 +44,7 @@ export function resumenAviso(a: Pick<AvisoPedido, "idPedido" | "metodoEntrega" |
 /** How the order is paid, for the banner: cash still has to be charged. */
 export function pagoAviso(metodoPago?: string | null): string {
   if (metodoPago === "mercado_pago") return "Pagado con Mercado Pago";
+  if (metodoPago === "transferencia") return "Transferencia confirmada";
   if (metodoPago === "efectivo") return "Efectivo, a cobrar";
   return "Sin pago";
 }

@@ -13,6 +13,11 @@
 - **Qué necesito:** el número de WhatsApp de la heladería (con código de área).
 - **Dónde va:** `WHATSAPP_NUMERO_LOCAL` en `.env` (lo cargo yo).
 
+### 1.1.b Cuenta para transferencias
+- **Para qué:** ofrecer "Transferencia bancaria" en el checkout de la web.
+- **Qué necesito:** alias o CBU y titular de la cuenta (y el WhatsApp de 1.1: sin los dos, la opción no aparece).
+- **Dónde va:** `TRANSFERENCIA_ALIAS`, `TRANSFERENCIA_CBU` y `TRANSFERENCIA_TITULAR` en `.env`.
+
 ### 1.2 Botón "Tomar" en Telegram
 - **Para qué:** que el staff tome un pedido desde el celular, sin entrar al panel.
 - **Qué necesito:**
@@ -44,7 +49,7 @@ En Telegram, en el grupo de pedidos → **Notificaciones**:
       `/admin/facturas` avisa "ARCA sin configurar" con la factura pendiente. Con el certificado de homologación
       (2.6): la factura sale con CAE, "Imprimir factura" (`I`) imprime el ticket de 80 mm con QR, y el QR abre la
       página de ARCA. Probar también una Factura A con un CUIT y cancelar un pedido facturado (nota de crédito).
-- [ ] **Web solo Mercado Pago:** el checkout ya no ofrece efectivo.
+- [ ] **Pagos en la web:** el checkout ofrece Mercado Pago y transferencia, no efectivo.
 - [ ] **Fichaje:** "Empezar turno" y "Terminar turno" en la barra del cajero y del admin; en `/admin/personal`,
       ver las horas, corregir una jornada con motivo, cargar una a mano y bajar el CSV (abrirlo en Excel).
 

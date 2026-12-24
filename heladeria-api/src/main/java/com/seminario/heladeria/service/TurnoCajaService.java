@@ -78,8 +78,14 @@ public class TurnoCajaService {
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public TurnoCaja turnoAbiertoParaVenta() {
+        return turnoAbierto("Abrí la caja antes de registrar ventas");
+    }
+
+    /** Same, for any other income of the shift (a confirmed transfer), with its own message. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public TurnoCaja turnoAbierto(String mensajeSiEstaCerrada) {
         return turnoRepository.findAbiertoCompartido()
-                .orElseThrow(() -> new BusinessRuleException("Abrí la caja antes de registrar ventas"));
+                .orElseThrow(() -> new BusinessRuleException(mensajeSiEstaCerrada));
     }
 
     @Transactional

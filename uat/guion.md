@@ -15,7 +15,8 @@ Fecha: ____ · Probó: ____ · Versión (commit): ____
 | C5 | Pedir con envío y un código de promoción | Suma el costo de la zona y descuenta bien | |
 | C6 | Aprobar el pago | "Mis pedidos" lo muestra pagado y el carrito queda vacío | |
 | C7 | Hacer otro pedido y rechazar el pago | Queda rechazado, el stock vuelve y el carrito se conserva | |
-| C8 | Repetir C3 y C6 con la ventana angosta (celular) | Se puede comprar sin problemas | |
+| C8 | Hacer un pedido eligiendo "Transferencia bancaria" | Muestra el total, los datos de la cuenta y el botón de WhatsApp con el número de pedido; el carrito queda vacío | |
+| C9 | Repetir C3 y C6 con la ventana angosta (celular) | Se puede comprar sin problemas | |
 
 ## Cajero
 | # | Qué hacer | Tiene que pasar | Resultado |
@@ -24,8 +25,9 @@ Fecha: ____ · Probó: ____ · Versión (commit): ____
 | J2 | Vender en efectivo, sin factura | El vuelto es correcto | |
 | J3 | Vender con débito, crédito y transferencia | Cada venta aparece con su medio de pago | |
 | J4 | Cargar los gustos de una venta | Baja el stock de esos sabores | |
-| J5 | Tomar el pedido de C6, prepararlo y entregarlo | El cliente ve cada estado; llega el mail a la bandeja de prueba | |
-| J6 | Registrar un retiro y cerrar la caja contando el efectivo | La diferencia es la real; si no cuadra, pide una nota | |
+| J5 | Confirmar la transferencia de C8 desde Pedidos | Con la caja cerrada no deja; con la caja abierta pasa a pagado y suma a "Transferencia" en Caja | |
+| J6 | Tomar el pedido de C6, prepararlo y entregarlo | El cliente ve cada estado; llega el mail a la bandeja de prueba | |
+| J7 | Registrar un retiro y cerrar la caja contando el efectivo | La diferencia es la real; si no cuadra, pide una nota | |
 
 ## Administrador
 | # | Qué hacer | Tiene que pasar | Resultado |

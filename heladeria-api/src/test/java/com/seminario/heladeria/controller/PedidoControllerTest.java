@@ -36,6 +36,9 @@ class PedidoControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
+    private com.seminario.heladeria.service.DatosTransferencia datosTransferencia;
+
+    @MockitoBean
     private PedidoService pedidoService;
 
     @MockitoBean

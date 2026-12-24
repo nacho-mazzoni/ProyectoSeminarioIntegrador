@@ -186,7 +186,7 @@ sin arrancar: los logs lo dicen y el backup previo está en `~/backups-rumba`.
 - [ ] `https://DOMINIO` abre la tienda con candado; `http://` y `www.` redirigen.
 - [ ] Login del administrador y del cajero; el cajero entra al mostrador.
 - [ ] Venta de mostrador con turno de caja abierto, y el cierre de caja.
-- [ ] Un cliente se registra y compra con **Mercado Pago** real (monto chico; la web cobra solo con Mercado Pago):
+- [ ] Un cliente se registra y compra con **Mercado Pago** real (monto chico; la transferencia se prueba aparte):
       el pago queda aprobado solo, suena la banda en el backoffice y llega el Telegram.
 - [ ] Un pago rechazado o vencido no deja el pedido colgado (y devuelve el stock).
 - [ ] Tomar el pedido: al cliente le llega el mail y lo ve en vivo en "Mis pedidos".

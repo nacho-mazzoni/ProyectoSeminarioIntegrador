@@ -77,6 +77,16 @@ class ProductoControllerTest {
     }
 
     @Test
+    void saboresMasPedidos_esPublicoYPasaElLimite() throws Exception {
+        when(productoService.findSaboresMasPedidos(14)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/sabores/mas-pedidos?limite=14").with(user("test@test.com")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.size()").value(0));
+        org.mockito.Mockito.verify(productoService).findSaboresMasPedidos(14);
+    }
+
+    @Test
     void listarAdicionales_shouldReturnList() throws Exception {
         when(productoService.findAdicionalResponsesDisponibles()).thenReturn(List.of());
 

@@ -14,7 +14,7 @@
 
 ## Avisos de pedidos (pantalla + Telegram)
 
-- **Cuándo avisa:** pedido online en efectivo al crearse; Mercado Pago recién cuando se aprueba el pago (uno que nunca
+- **Cuándo avisa:** pedido online en efectivo al crearse; Mercado Pago recién cuando se aprueba el pago y transferencia cuando alguien la confirma (uno que nunca
   se paga no avisa). El mostrador nunca avisa. Reglas en `AvisoPedidoService.esPedidoNuevo/esPendiente`
   (`lib/pedidos-utils.ts → puedeTomar` las replica). Pedidos de más de 12 h no suenan (`app.avisos.ventana-horas`).
 - **Todo cambio de estado pasa por `EstadoPedidoRegistro`** (escribe `historial_estado` y publica

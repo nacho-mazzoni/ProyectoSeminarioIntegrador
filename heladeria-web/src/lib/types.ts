@@ -679,6 +679,15 @@ export interface AvisosClienteResponse {
   }[]
 }
 
+/** Cuenta del local para pagar un pedido web por transferencia (viene al menos el alias o el CBU). */
+export interface DatosTransferencia {
+  alias: string | null
+  cbu: string | null
+  titular: string | null
+  /** Donde el cliente manda el comprobante (E.164). */
+  whatsapp: string
+}
+
 /** Configuración pública de los avisos al cliente. */
 export interface AvisosConfig {
   /** Clave VAPID para suscribirse a las notificaciones; null = push apagado. */

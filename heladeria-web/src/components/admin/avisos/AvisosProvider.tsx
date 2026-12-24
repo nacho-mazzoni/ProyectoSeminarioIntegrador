@@ -201,6 +201,8 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
     onSuccess: (p) => {
       actualizarPedido(p);
       queryClient.invalidateQueries({ queryKey: CLAVE_PENDIENTES });
+      queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
+      queryClient.invalidateQueries({ queryKey: ["caja-resumen"] });
     },
     onError: (err) => toast.error(err instanceof Error ? err.message : "No se pudo cambiar el estado"),
   });

@@ -12,6 +12,8 @@ import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel } from "@/lib/mostrador-utils";
 import { OrderStatusBadge } from "./OrderStatusBadge";
 import { OrderTimeline } from "./OrderTimeline";
+import { TransferenciaPendiente } from "./TransferenciaPendiente";
+import { esperaTransferencia } from "@/lib/pedidos-utils";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
@@ -63,6 +65,7 @@ export function OrderCard({ order }: { order: PedidoResponse }) {
       </div>
 
       <OrderTimeline order={order} />
+      {esperaTransferencia(order) && <TransferenciaPendiente order={order} />}
       {order.aceptadoEn && (
         <p className="mt-1 text-xs text-muted-foreground">
           Aceptado a las {format(new Date(order.aceptadoEn), "HH:mm", { locale: es })}

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Loader2, MapPinPlus, MessageCircle, ShieldAlert } from "lucide-react";
+import { Check, CreditCard, Landmark, Loader2, MapPinPlus, MessageCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useCart } from "@/context/cart-context";
@@ -26,6 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useDatosTransferencia } from "@/hooks/use-datos-transferencia";
 import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
 import { guardarUltimoPedido, lineasCompradas } from "@/lib/ultimo-pedido";
@@ -53,8 +54,11 @@ export default function CheckoutPage() {
   }, [isReady, isAuthenticated, user, navigate]);
   const [addressId, setAddressId] = useState<number>();
   const [metodoEntrega, setMetodoEntrega] = useState("retiro");
-  // The web only charges with Mercado Pago (card, transfer or account money); cash is for the counter.
-  const metodoPago = "mercado_pago";
+  // Mercado Pago or a transfer confirmed by the shop; cash is for the counter.
+  const { data: datosTransferencia } = useDatosTransferencia(isReady && isAuthenticated && !esStaff);
+  const [pagoElegido, setPagoElegido] = useState("mercado_pago");
+  const metodoPago = datosTransferencia ? pagoElegido : "mercado_pago";
+  const porTransferencia = metodoPago === "transferencia";
   const [placing, setPlacing] = useState(false);
   const [addrOpen, setAddrOpen] = useState(false);
   const [addrCalle, setAddrCalle] = useState("");
@@ -144,6 +148,8 @@ export default function CheckoutPage() {
     shippingLabel = "Gratis (retiro en local)";
   }
 
+  const total = Math.max(0, subtotal - discount + (shippingCost ?? 0));
+
   if (items.length === 0) {
     return (
       <PageContainer className="py-20 text-center">
@@ -187,9 +193,9 @@ export default function CheckoutPage() {
         window.location.href = res.initPoint;
       } else {
         clear();
-        const estado = res.historial?.[res.historial.length - 1]?.estado ?? "PENDIENTE";
         guardarUltimoPedido({ order: res, paymentPending: false });
-        toast.success(`Pedido #${res.idPedido} confirmado · ${estado}`);
+        qc.invalidateQueries({ queryKey: ["orders"] });
+        toast.success(`Pedido #${res.idPedido} registrado`);
         navigate.push("/orders");
       }
     } catch (err) {
@@ -360,16 +366,39 @@ export default function CheckoutPage() {
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-semibold text-primary-foreground">2</span>
               <div>
                 <h2 className="text-title">Método de pago</h2>
-                <p className="text-sm text-muted-foreground">Pagás online, antes de que lo preparemos.</p>
+                <p className="text-sm text-muted-foreground">Empezamos a prepararlo cuando se acredita el pago.</p>
               </div>
             </header>
-            <div className="flex items-start gap-3 rounded-2xl border border-primary bg-secondary p-4 ring-1 ring-primary">
-              <CreditCard className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <div>
-                <p className="font-medium">Mercado Pago</p>
-                <p className="text-sm text-muted-foreground">Tarjeta, transferencia o dinero en cuenta. Te llevamos a Mercado Pago para terminar el pago.</p>
-              </div>
-            </div>
+            <RadioGroup value={metodoPago} onValueChange={setPagoElegido} aria-label="Método de pago" className="gap-3">
+              {[
+                { id: "mercado_pago", label: "Mercado Pago", Icono: CreditCard, detalle: "Tarjeta o dinero en cuenta. Te llevamos a Mercado Pago para terminar el pago." },
+                ...(datosTransferencia
+                  ? [{ id: "transferencia", label: "Transferencia bancaria", Icono: Landmark, detalle: "Transferís a nuestra cuenta y nos mandás el comprobante por WhatsApp." }]
+                  : []),
+              ].map(({ id, label, Icono, detalle }) => (
+                <Label
+                  key={id}
+                  htmlFor={`pago-${id}`}
+                  className={cn(
+                    "flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition-colors",
+                    metodoPago === id ? "border-primary bg-secondary ring-1 ring-primary" : "border-border hover:bg-secondary/60",
+                  )}
+                >
+                  <RadioGroupItem id={`pago-${id}`} value={id} className="mt-0.5" />
+                  <Icono className="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="space-y-1">
+                    <span className="block font-medium">{label}</span>
+                    <span className="block text-sm font-normal leading-snug text-muted-foreground">{detalle}</span>
+                  </span>
+                </Label>
+              ))}
+            </RadioGroup>
+            {porTransferencia && (
+              <p className="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm" role="status">
+                Vas a transferir <strong>{formatPrice(total)}</strong>. Al confirmar registramos tu pedido y te mostramos los datos
+                de la cuenta. Empezamos a prepararlo cuando recibamos el comprobante por WhatsApp.
+              </p>
+            )}
           </section>
 
           <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
@@ -437,7 +466,7 @@ export default function CheckoutPage() {
               disabled={placing || (metodoEntrega === "delivery" && (!selectedAddressId || !selectedZone))}
             >
               {placing && <Loader2 className="size-4 animate-spin" />}
-              {placing ? "Realizando pedido..." : "Confirmar y pagar"}
+              {placing ? "Realizando pedido..." : porTransferencia ? "Confirmar pedido" : "Confirmar y pagar"}
             </Button>
           </OrderSummary>
         </div>

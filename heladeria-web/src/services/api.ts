@@ -24,6 +24,7 @@ import type {
   RolResponse,
   UsuarioRequest,
   CheckoutResponse,
+  DatosTransferencia,
   ReporteDashboardResponse,
   ReporteIngresosResponse,
   CanalVenta,
@@ -89,7 +90,8 @@ async function handleError(res: Response): Promise<never> {
   }
   const err = await res.json().catch(() => ({}));
   const fieldErrors = err.errors && !Array.isArray(err.errors) && typeof err.errors === "object" ? err.errors : {};
-  const message = err.error ?? err.message ?? (Array.isArray(err.errors) ? err.errors.join(", ") : null) ?? res.statusText;
+  // ErrorResponse carries the reason in `message` ("error" is just "Bad Request"); some controllers only send `error`.
+  const message = err.message || err.error || (Array.isArray(err.errors) ? err.errors.join(", ") : null) || res.statusText;
   throw new ApiError(message || "Error de red", fieldErrors);
 }
 
@@ -179,6 +181,8 @@ export const api = {
   },
   sabores: {
     listar: () => getPublic<SaborResponse[]>("/sabores"),
+    /** Los disponibles, del más pedido al menos pedido. */
+    masPedidos: (limite: number) => getPublic<SaborResponse[]>(`/sabores/mas-pedidos?limite=${limite}`),
   },
   adicionales: {
     listar: () => getPublic<AdicionalResponse[]>("/adicionales"),
@@ -214,6 +218,8 @@ export const api = {
   },
   pedidos: {
     listar: () => getAuth<PedidoResponse[]>("/pedidos"),
+    /** Cuenta para transferir, o null si la tienda no recibe transferencias. */
+    transferencia: () => getAuthOrNull<DatosTransferencia>("/pedidos/transferencia"),
     crear: (data: {
       metodoEntrega: string
       idDireccion?: number
