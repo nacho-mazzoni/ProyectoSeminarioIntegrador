@@ -132,7 +132,7 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
   las replican: si cambia una, cambian las dos.
 - **Los importes de caja los tipea siempre la persona:** nada se autocompleta, ni en el front ni en el servidor.
 - **Nada se factura solo:** facturar o no lo decide siempre una persona; una factura pedida no vuelve atrás.
-- La web cobra **solo con Mercado Pago**; el mostrador, con efectivo, débito, crédito y transferencia.
+- La web cobra con **Mercado Pago o transferencia** (esta la confirma una persona, con la caja abierta); el mostrador, con efectivo, débito, crédito y transferencia.
 - Tokens, claves y certificados (`MP_*`, `TELEGRAM_*`, `MAIL_*`, `VAPID_*`, `WHATSAPP_*`, `ARCA_*`) van en `.env`,
   nunca en el repo ni en los logs.
 

@@ -76,6 +76,12 @@ public class PagoService {
                 .orElseGet(() -> pagoRepository.save(nuevoPago(pedido, EFECTIVO)));
     }
 
+    /** Web order paid by transfer: stays "pendiente" until a person confirms it ({@link TransferenciaService}). */
+    @Transactional
+    public Pago crearPagoTransferencia(Pedido pedido) {
+        return pagoRepository.save(nuevoPago(pedido, TRANSFERENCIA));
+    }
+
     /**
      * Creates the payment record and the Mercado Pago checkout preference (its link is stored
      * in {@code init_point}). If Mercado Pago fails a {@link BusinessRuleException} is thrown,
@@ -264,6 +270,26 @@ public class PagoService {
     public void marcarCancelado(Pago pago) {
         pago.setEstadoPago("cancelado");
         pagoRepository.save(pago);
+    }
+
+    /**
+     * Locks the payment until the transaction ends, so confirming a transfer and cancelling or rejecting its order
+     * never happen at the same time. Must run before reading the order's state.
+     */
+    @Transactional
+    public void bloquear(Long idPedido) {
+        pagoRepository.findForUpdateByPedidoIdPedido(idPedido);
+    }
+
+    /** The order ended without the transfer arriving: its payment is closed too. */
+    @Transactional
+    public void cerrarTransferenciaPendiente(Long idPedido, String estadoPago) {
+        pagoRepository.findByPedidoIdPedido(idPedido)
+                .filter(p -> TRANSFERENCIA.equals(p.getMetodoPago()) && "pendiente".equals(p.getEstadoPago()))
+                .ifPresent(p -> {
+                    p.setEstadoPago(estadoPago);
+                    pagoRepository.save(p);
+                });
     }
 
     /** Mercado Pago payments still waiting for the buyer after the preference expired. */

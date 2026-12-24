@@ -50,7 +50,8 @@ class PedidoServiceReglasTest {
                 promocionRepository, detallePedidoRepository, stockService);
         pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
                 historialEstadoRepository, pagoService, stockService, armadoPedido,
-                new EstadoPedidoRegistro(historialEstadoRepository, publisher));
+                new EstadoPedidoRegistro(historialEstadoRepository, publisher),
+                new DatosTransferencia("", "", "", ""));
         pedidoService.setEfectivoOnline(true);
 
         cliente = new Cliente();
@@ -66,6 +67,16 @@ class PedidoServiceReglasTest {
         producto.setStockEnvases(5);
         producto.setMaxSabores(3);
         producto.setCategoria(categoria);
+    }
+
+    @Test
+    void transferenciaSinCuentaConfigurada_seRechaza() {
+        PedidoRequest request = new PedidoRequest();
+        request.setMetodoEntrega("retiro");
+        request.setMetodoPago("transferencia");
+        assertThatThrownBy(() -> pedidoService.crear(cliente, request))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("no está disponible");
+        verifyNoInteractions(stockService);
     }
 
     // ---- pricing ---------------------------------------------------------

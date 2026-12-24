@@ -51,6 +51,7 @@ describe("seguimiento del pedido", () => {
     expect(fraseDelEstado(pedido(["PENDIENTE"], { metodoPago: "efectivo" }))).toBe("Recibimos tu pedido. En un ratito lo confirmamos.");
     expect(fraseDelEstado(pedido(["PENDIENTE"], { metodoPago: "efectivo", aceptadoEn: "x" }))).toContain("¡Aceptamos tu pedido!");
     expect(fraseDelEstado(pedido(["PENDIENTE"], { metodoPago: "mercado_pago", estadoPago: "pendiente" }))).toContain("Mercado Pago");
+    expect(fraseDelEstado(pedido(["PENDIENTE"], { metodoPago: "transferencia", estadoPago: "pendiente" }))).toContain("Esperamos tu transferencia");
     expect(fraseDelEstado(pedido(["LISTO_PARA_RETIRO"]))).toContain("pasá a buscarlo");
   });
 

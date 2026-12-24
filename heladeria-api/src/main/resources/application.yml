@@ -66,6 +66,12 @@ app:
     vapid-private-key: ${VAPID_PRIVATE_KEY:}
     # Contacto para el servicio de push del navegador (mailto: o https:).
     vapid-subject: ${VAPID_SUBJECT:mailto:avisos@rumbahabana.local}
+  # Pago por transferencia en la web: hace falta el alias o el CBU, y numero-local (abajo) para
+  # recibir el comprobante. Si falta algo, la tienda no lo ofrece.
+  transferencia:
+    alias: ${TRANSFERENCIA_ALIAS:}
+    cbu: ${TRANSFERENCIA_CBU:}
+    titular: ${TRANSFERENCIA_TITULAR:}
   # WhatsApp automático con la Cloud API de Meta (opcional, ver plan). Sin token o sin número no
   # hace nada. Las plantillas tienen que estar aprobadas en Meta con estos nombres.
   whatsapp:

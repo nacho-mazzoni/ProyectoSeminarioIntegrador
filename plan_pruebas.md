@@ -77,7 +77,7 @@ la caja.
 
 ### 4.3 Mercado Pago simulado
 
-La web cobra solo con Mercado Pago, y un pago real no se puede automatizar. En el perfil `e2e` (nunca junto con `prod`)
+La web cobra con Mercado Pago o transferencia, y un pago real con Mercado Pago no se puede automatizar. En el perfil `e2e` (nunca junto con `prod`)
 `MercadoPagoGatewaySimulado` reemplaza al gateway real:
 
 - el link de pago devuelve al comprador a `/orders?pago-simulado=<pedido>`;
@@ -103,6 +103,7 @@ Lo único que no se prueba así es la pantalla de Mercado Pago; queda en la list
 | CP-E2E-11 | Venta en efectivo con vuelto | Admin | `mostrador-caja.spec.ts` | Vuelto $200 sobre $1.000; sin elegir "Factura" o "Sin factura" no confirma; envase descontado |
 | CP-E2E-12 | Retiro y cierre de caja | Admin | `mostrador-caja.spec.ts` | Esperado = fondo + ventas − retiro; un conteo mal pide explicación y no deja cerrar; el correcto "Cuadra" y cierra |
 | CP-E2E-13 | Fichaje: empezar y terminar turno | Admin | `fichaje.spec.ts` | Terminar pide confirmación; "Seguir trabajando" no cierra |
+| CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Carrito vacío y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
 
 ## 5. Pruebas de carga y estrés (k6)
 
@@ -159,9 +160,10 @@ sección 8.
 | CP-06 | Catálogo | Productos, categorías, sabores y zonas públicos | Ctrl + Repo + E2E | `ProductoControllerTest`, `ZonaEnvioControllerTest`, `ProductoRepositoryTest`, CP-E2E-01/02 |
 | CP-07 | Carrito | Ítems con sabores y adicionales; límite de sabores | Unit + Front + E2E | `CarritoServiceTest`, `CarritoControllerTest`, `cart-utils.test.ts`, CP-E2E-08 |
 | CP-08 | Pedidos online | Armado, precios, promociones y validaciones (`ArmadoPedido`) | Unit | `PedidoServiceTest`, `PedidoServiceReglasTest` |
-| CP-09 | Pedidos online | La web cobra solo con Mercado Pago | Unit | `PedidoServiceReglasTest` |
+| CP-09 | Pedidos online | La web no acepta efectivo, ni transferencia sin cuenta configurada | Unit | `PedidoServiceReglasTest`, `DatosTransferenciaTest` |
 | CP-10 | Pagos | Aprobado → `PAGADO`; rechazado → `RECHAZADO` y repone stock; monto distinto no aprueba; notificación repetida ignorada | Unit + E2E | `PagoServiceNotificacionTest`, CP-E2E-08/09 |
 | CP-28 | Pagos | **Pedido que nunca se paga:** a los 35 min (30 del link de Mercado Pago + 5 de margen) se cancela solo y devuelve envases y gramos; dentro del plazo no se toca; uno pagado nunca se cancela; correrlo dos veces no repone dos veces; un pago que llega después de cancelado queda registrado para reembolso y no revive el pedido | Integ | `PagoVencidoIntegrationTest` |
+| CP-29 | Pagos | **Transferencia web:** no pasa por Mercado Pago; no se toma sin confirmar; confirmar exige la caja abierta y suma al turno una sola vez, sin tocar el efectivo esperado; cancelar repone el stock; la de ayer sigue en la cola | Integ + Front + E2E | `TransferenciaIntegrationTest`, `pedidos-utils.test.ts`, CP-E2E-14 |
 | CP-11 | Estados | Transiciones válidas del pedido (servidor y cliente) | Unit + Front | `EstadoPedidoTest`, `AdminServiceTest`, `pedidos-utils.test.ts` |
 | CP-12 | Cola de pedidos | Tomar (gana uno solo), avanzar, entregar | Integ + E2E | `AvisosIntegrationTest`, CP-E2E-08 |
 | CP-13 | Stock | Descuento atómico, sin sobreventa con ventas simultáneas | Unit + Integ + Carga | `StockServiceTest`, `StockServiceIntegrationTest`, `StockConcurrenciaTest`, CP-CARGA-02 |

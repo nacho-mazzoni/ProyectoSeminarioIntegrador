@@ -47,13 +47,14 @@ public class AvisoPedidoService {
 
     /**
      * An online order becomes "new" (ready to be prepared) when a cash order is placed or when a
-     * Mercado Pago payment is approved. A Mercado Pago order that is never paid never alerts.
+     * Mercado Pago payment is approved or a transfer is confirmed. An order that is never paid never alerts.
      */
     public static boolean esPedidoNuevo(EstadoPedido anterior, EstadoPedido nuevo, String metodoPago) {
         if (anterior == null && nuevo == EstadoPedido.PENDIENTE) {
             return PagoService.EFECTIVO.equals(metodoPago);
         }
-        return nuevo == EstadoPedido.PAGADO && PagoService.MERCADO_PAGO.equals(metodoPago);
+        return nuevo == EstadoPedido.PAGADO
+                && (PagoService.MERCADO_PAGO.equals(metodoPago) || PagoService.TRANSFERENCIA.equals(metodoPago));
     }
 
     /** True while the order waits for somebody: not taken, and paid (or cash, still to be charged). */

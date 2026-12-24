@@ -11,6 +11,7 @@ import { OrderCard } from "@/components/orders/OrderCard";
 import { AvisosClienteCard } from "@/components/orders/AvisosClienteCard";
 import { useMisPedidosEnVivo } from "@/hooks/use-mis-pedidos-en-vivo";
 import { pedidoActivo } from "@/lib/avisos-cliente";
+import { esperaTransferencia } from "@/lib/pedidos-utils";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Rumbin } from "@/components/brand/Rumbin";
 import { Button } from "@/components/ui/button";
@@ -42,6 +43,12 @@ export default function OrdersPage() {
   const lastOrderVivo = orders.find((o) => o.idPedido === lastOrder?.order.idPedido);
   const pagoPendiente = !!lastOrder?.paymentPending && (!lastOrderVivo || resultadoDelPago(lastOrderVivo) !== "pagado");
 
+  const faltaTransferir = !!lastOrder && esperaTransferencia(lastOrderVivo ?? lastOrder.order);
+  const titulo = faltaTransferir ? "¡Registramos tu pedido!"
+    : pagoPendiente ? "Pedido creado, pago pendiente" : "¡Listo, ya estamos con tu pedido!";
+  // A transfer order that was cancelled has nothing to confirm: its card already says so.
+  const mostrarConfirmacion = !!lastOrder && (lastOrder.paymentPending || !lastOrderVivo || resultadoDelPago(lastOrderVivo) !== "fallido");
+
   if (isStaff) {
     return (
       <PageContainer className="py-16">
@@ -60,11 +67,12 @@ export default function OrdersPage() {
       <PageContainer className="py-10">
         <h1 className="text-headline">Mis pedidos</h1>
         <p className="mt-2 text-muted-foreground">Seguí y revisá tus pedidos recientes.</p>
-        {lastOrder && <div className="mt-6 flex items-center gap-5 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
-          {!pagoPendiente && <Rumbin pose="festejando" alto={104} alt="Rumbín festeja tu pedido" className="hidden h-[104px] w-auto shrink-0 sm:block" />}
+        {lastOrder && mostrarConfirmacion && <div className="mt-6 flex items-center gap-5 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
+          {!pagoPendiente && !faltaTransferir && <Rumbin pose="festejando" alto={104} alt="Rumbín festeja tu pedido" className="hidden h-[104px] w-auto shrink-0 sm:block" />}
           <div>
-          <p className="font-display text-lg font-semibold">{pagoPendiente ? "Pedido creado, pago pendiente" : "¡Listo, ya estamos con tu pedido!"}</p>
+          <p className="font-display text-lg font-semibold">{titulo}</p>
           <p className="mt-1 text-sm text-muted-foreground">Pedido #{lastOrder.order.idPedido} · Seguimiento: <strong className="text-foreground">{lastOrder.order.numeroSeguimiento ?? `RH-${lastOrder.order.idPedido}`}</strong> · {formatPrice(lastOrder.order.total)}</p>
+          {faltaTransferir && <p className="mt-2 text-sm text-muted-foreground">Falta que transfieras y nos mandes el comprobante por WhatsApp. Los datos están abajo, en tu pedido.</p>}
           {pagoPendiente && <p className="mt-2 text-sm text-muted-foreground">Si Mercado Pago rechazó o canceló el pago, tu carrito sigue disponible para intentar nuevamente.</p>}
           <button type="button" className="mt-3 text-sm font-medium text-primary underline" onClick={() => { olvidarUltimoPedido(); setLastOrder(null); }}>Cerrar confirmación</button>
           </div>

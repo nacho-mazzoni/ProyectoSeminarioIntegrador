@@ -38,6 +38,10 @@ services:
       MP_ACCESS_TOKEN: e2e-simulado
       E2E_URL_RETORNO_PAGO: http://localhost:3100/orders
       TELEGRAM_POLLING: "false"
+      # Datos inventados (el número es de un rango reservado para ficción).
+      TRANSFERENCIA_ALIAS: ALIAS.DE.PRUEBA
+      TRANSFERENCIA_TITULAR: Cuenta de prueba
+      WHATSAPP_NUMERO_LOCAL: "+12025550123"
     depends_on:
       postgres:
         condition: service_healthy

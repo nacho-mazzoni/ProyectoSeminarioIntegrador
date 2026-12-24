@@ -38,6 +38,8 @@ public class AdminService {
     private final StockService stockService;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
     private final ApplicationEventPublisher eventPublisher;
+    private final PagoService pagoService;
+    private final TransferenciaService transferenciaService;
 
     public AdminService(ProductoRepository productoRepository,
                         PedidoRepository pedidoRepository,
@@ -51,7 +53,9 @@ public class AdminService {
                         PedidoService pedidoService,
                         StockService stockService,
                         EstadoPedidoRegistro estadoPedidoRegistro,
-                        ApplicationEventPublisher eventPublisher) {
+                        ApplicationEventPublisher eventPublisher,
+                        PagoService pagoService,
+                        TransferenciaService transferenciaService) {
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
@@ -65,6 +69,8 @@ public class AdminService {
         this.stockService = stockService;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.eventPublisher = eventPublisher;
+        this.pagoService = pagoService;
+        this.transferenciaService = transferenciaService;
     }
 
     @Transactional(readOnly = true)
@@ -124,6 +130,7 @@ public class AdminService {
     @Transactional
     public PedidoResponse cambiarEstadoPedido(Long id, CambioEstadoRequest request, Usuario operador) {
         Pedido pedido = pedidoService.findById(id);
+        pagoService.bloquear(id);
 
         String estadoActual = historialEstadoRepository
                 .findByPedidoIdPedidoOrderByFechaHoraAsc(id)
@@ -146,6 +153,12 @@ public class AdminService {
         if (nuevo == EstadoPedido.RECHAZADO) {
             // Same as a rejected Mercado Pago payment: the order will never be prepared.
             stockService.reponerPedido(pedido.getIdPedido(), operador);
+            pagoService.cerrarTransferenciaPendiente(id, "rechazado");
+        }
+
+        if (nuevo == EstadoPedido.PAGADO && PagoService.TRANSFERENCIA.equals(pedidoService.metodoPago(id))) {
+            transferenciaService.confirmar(pedido, operador);
+            return pedidoService.buildResponse(pedido);
         }
 
         estadoPedidoRegistro.registrar(pedido, actual, nuevo, request.getMotivo(), operador);
@@ -177,7 +190,9 @@ public class AdminService {
         EstadoPedido actual = EstadoPedido.parse(ultimoEstado(id));
         String metodoPago = pedidoService.metodoPago(id);
         if (actual == EstadoPedido.PENDIENTE && !PagoService.EFECTIVO.equals(metodoPago)) {
-            throw new BusinessRuleException("El pago con Mercado Pago todavía no se acreditó");
+            throw new BusinessRuleException(PagoService.TRANSFERENCIA.equals(metodoPago)
+                    ? "Primero confirmá que llegó la transferencia"
+                    : "El pago con Mercado Pago todavía no se acreditó");
         }
         if (actual != EstadoPedido.PENDIENTE && actual != EstadoPedido.PAGADO) {
             throw new BusinessRuleException("El pedido ya está " + actual.name().toLowerCase().replace('_', ' '));

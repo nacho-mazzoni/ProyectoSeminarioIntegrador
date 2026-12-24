@@ -201,7 +201,7 @@ export default function CajaPage() {
             {ventasQuery.isLoading ? (
               <div className="space-y-2 p-4">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8" />)}</div>
             ) : (ventasQuery.data?.ventas.length ?? 0) === 0 ? (
-              <EmptyState icon={ReceiptText} title="Sin ventas todavía" description="Las ventas del mostrador van a aparecer acá." />
+              <EmptyState icon={ReceiptText} title="Sin ventas todavía" description="Las ventas del mostrador y las transferencias de la web van a aparecer acá." />
             ) : (
               <Table>
                 <TableHeader>
@@ -221,7 +221,7 @@ export default function CajaPage() {
                       <TableCell className="text-sm text-muted-foreground tabular-nums">{hora(v.fecha)}</TableCell>
                       <TableCell className="max-w-72 truncate text-sm">{v.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</TableCell>
                       <TableCell className="text-sm">{metodoPagoLabel(v.metodoPago)}</TableCell>
-                      <TableCell className="text-sm text-muted-foreground">{v.vendedor ?? "—"}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">{v.vendedor ?? (v.canal === "ONLINE" ? "Web" : "—")}</TableCell>
                       <TableCell>
                         {v.facturacion ? (
                           <StatusBadge tono={FACTURACION_TONOS[v.facturacion]}>{FACTURACION_LABELS[v.facturacion]}</StatusBadge>

@@ -46,6 +46,11 @@ services:
       MP_ACCESS_TOKEN: uat-simulado
       E2E_URL_RETORNO_PAGO: http://localhost:3290/
       TELEGRAM_POLLING: "false"
+      # La cuenta y el WhatsApp del local salen del .env; si faltan, unos inventados.
+      TRANSFERENCIA_ALIAS: ${TRANSFERENCIA_ALIAS:-ALIAS.DE.PRUEBA}
+      TRANSFERENCIA_CBU: ${TRANSFERENCIA_CBU:-}
+      TRANSFERENCIA_TITULAR: ${TRANSFERENCIA_TITULAR:-Cuenta de prueba (no transferir)}
+      WHATSAPP_NUMERO_LOCAL: ${WHATSAPP_NUMERO_LOCAL:-+12025550123}
       MAIL_HOST: mailpit
       MAIL_PORT: 1025
       # Nunca producción: las facturas de la UAT no tienen validez fiscal.
