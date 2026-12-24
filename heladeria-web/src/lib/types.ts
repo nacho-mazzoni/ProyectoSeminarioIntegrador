@@ -47,7 +47,16 @@ export interface ProductoResponse {
   sabores?: SaborResponse[]
 }
 
-export interface SaborResponse {
+/** How a flavor looks in the store. Without a color, the name decides (lib/sabor-color.ts). */
+export interface AparienciaSabor {
+  /** #RRGGBB */
+  color: string | null
+  conChips: boolean
+  conVetas: boolean
+  conFruta: boolean
+}
+
+export interface SaborResponse extends AparienciaSabor {
   idSabor: number
   nombre: string
   stockGramos: number
@@ -328,7 +337,7 @@ export interface Producto {
   sabores?: Sabor[]
 }
 
-export interface Sabor {
+export interface Sabor extends AparienciaSabor {
   idSabor: number
   nombre: string
   stockGramos: number
@@ -441,7 +450,7 @@ export interface ProductoRequest {
 }
 
 /** Datos del sabor. El stock NO se edita acá: cambia con producción, ajustes, mermas y ventas. */
-export interface SaborRequest {
+export interface SaborRequest extends AparienciaSabor {
   nombre: string
   gramosPorBalde: number
   stockMinimoGramos: number
@@ -668,6 +677,15 @@ export interface AvisosClienteResponse {
     /** Email de quien lo mandó (solo los manuales). */
     operador: string | null
   }[]
+}
+
+/** Cuenta del local para pagar un pedido web por transferencia (viene al menos el alias o el CBU). */
+export interface DatosTransferencia {
+  alias: string | null
+  cbu: string | null
+  titular: string | null
+  /** Donde el cliente manda el comprobante (E.164). */
+  whatsapp: string
 }
 
 /** Configuración pública de los avisos al cliente. */

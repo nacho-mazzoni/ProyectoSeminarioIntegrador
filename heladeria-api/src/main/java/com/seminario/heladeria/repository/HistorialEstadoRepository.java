@@ -8,6 +8,9 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface HistorialEstadoRepository extends JpaRepository<HistorialEstado, Long> {
+
+    /** Of many orders in one query, for the lists. */
+    List<HistorialEstado> findByPedidoIdPedidoInOrderByFechaHoraAsc(java.util.Collection<Long> idsPedido);
     List<HistorialEstado> findByPedidoIdPedidoOrderByFechaHoraAsc(Long idPedido);
 
     /** Orders per current state; {@code canal} ("ONLINE"/"MOSTRADOR") is optional, null = all. */

@@ -45,9 +45,18 @@ empresas). Falta la Parte 5: certificado y punto de venta de producción.
 
 ## Pagos online
 
-- La web cobra **solo con Mercado Pago** (tarjeta, transferencia o dinero en cuenta). `PedidoService.crear` rechaza
-  el efectivo salvo `app.pagos.efectivo-online=true` (activado solo en los tests). Los pedidos en efectivo ya
-  abiertos siguen su curso; la columna "Esperando pago" de la cola solo aparece si hay pedidos sin pagar.
+- La web cobra con **Mercado Pago** o por **transferencia** a la cuenta del local. `PedidoService.crear` rechaza el
+  efectivo salvo `app.pagos.efectivo-online=true` (activado solo en los tests).
+- **Carrito:** con Mercado Pago se vacía recién cuando el pago se aprueba (`useVaciarCarritoPagado`, saca solo lo
+  comprado); si se rechaza o vence, se conserva. Con transferencia se vacía al registrar el pedido.
+- **Transferencia:** `DatosTransferencia` (`TRANSFERENCIA_ALIAS|CBU|TITULAR` + `WHATSAPP_NUMERO_LOCAL`); si falta la
+  cuenta o el WhatsApp, `GET /api/pedidos/transferencia` da 204 y la tienda no la ofrece. El pedido queda `PENDIENTE`,
+  con el stock reservado y sin vencimiento; el cliente ve los datos y el botón para mandar el comprobante
+  (`TransferenciaPendiente`). No suena ni se puede tomar hasta confirmarla.
+- **Confirmar** es pasar el pedido a `PAGADO` (`TransferenciaService`): exige la caja abierta, aprueba el pago y pone
+  `pedido.id_turno`, así suma a "Transferencia" del turno y no al efectivo esperado. `PagoService.bloquear` evita que
+  se confirme y se cancele a la vez. Las de días anteriores siguen en la cola hasta terminar (`findAdminPedidos`).
+- Cancelar un pedido con la transferencia ya confirmada no devuelve la plata ni la resta de la caja: se arregla a mano.
 - El mostrador sigue con efectivo, débito, crédito y transferencia.
 
 ---

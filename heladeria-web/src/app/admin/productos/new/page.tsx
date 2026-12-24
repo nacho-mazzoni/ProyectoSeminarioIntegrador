@@ -95,7 +95,11 @@ export default function NewProductPage() {
           <Label htmlFor="categoria">Categoría</Label>
           <Select
             value={String(idCategoria)}
-            onValueChange={(v) => form.setValue("idCategoria", Number(v))}
+            onValueChange={(v) => {
+              form.setValue("idCategoria", Number(v));
+              // The content fields depend on the category: don't send values typed for another one.
+              (["gramosPorUnidad", "maxBochas", "precioPorBocha", "gramosPorBocha"] as const).forEach((campo) => form.setValue(campo, undefined));
+            }}
           >
             <SelectTrigger id="categoria" className="h-11">
               <SelectValue placeholder="Seleccionar categoría" />
@@ -138,7 +142,7 @@ export default function NewProductPage() {
           )}
         </div>
 
-        <ProductoConsumoFields form={form} />
+        <ProductoConsumoFields form={form} categoria={categories.find((c) => c.idCategoria === idCategoria)?.nombre ?? ""} />
 
         <div className="flex gap-3 pt-2">
           <Button type="button" variant="outline" className="" onClick={() => router.back()}>

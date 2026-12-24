@@ -24,6 +24,7 @@ import type {
   RolResponse,
   UsuarioRequest,
   CheckoutResponse,
+  DatosTransferencia,
   ReporteDashboardResponse,
   ReporteIngresosResponse,
   CanalVenta,
@@ -89,7 +90,8 @@ async function handleError(res: Response): Promise<never> {
   }
   const err = await res.json().catch(() => ({}));
   const fieldErrors = err.errors && !Array.isArray(err.errors) && typeof err.errors === "object" ? err.errors : {};
-  const message = err.error ?? err.message ?? (Array.isArray(err.errors) ? err.errors.join(", ") : null) ?? res.statusText;
+  // ErrorResponse carries the reason in `message` ("error" is just "Bad Request"); some controllers only send `error`.
+  const message = err.message || err.error || (Array.isArray(err.errors) ? err.errors.join(", ") : null) || res.statusText;
   throw new ApiError(message || "Error de red", fieldErrors);
 }
 
@@ -113,6 +115,17 @@ function query(params: Record<string, string | number | undefined | null>): stri
 
 async function getAuth<T>(path: string): Promise<T> {
   const res = await http(`${API}${path}`, { headers: authHeaders() });
+  if (!res.ok) await handleError(res);
+  return res.json();
+}
+
+/** Login and sign-up: never send an old session, or the server rejects the request before looking at it. */
+async function postPublic<T>(path: string, body: unknown): Promise<T> {
+  const res = await http(`${API}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (!res.ok) await handleError(res);
   return res.json();
 }
@@ -165,9 +178,9 @@ async function patchAuth<T>(path: string, body?: unknown): Promise<T> {
 export const api = {
   auth: {
     login: (email: string, password: string) =>
-      postAuth<AuthResponse>("/auth/login", { email, password }),
+      postPublic<AuthResponse>("/auth/login", { email, password }),
     register: (data: { email: string; password: string; telefono?: string }) =>
-      postAuth<AuthResponse>("/auth/register", data),
+      postPublic<AuthResponse>("/auth/register", data),
     me: () => getAuth<UsuarioResponse>("/auth/me"),
   },
   productos: {
@@ -179,6 +192,8 @@ export const api = {
   },
   sabores: {
     listar: () => getPublic<SaborResponse[]>("/sabores"),
+    /** Los disponibles, del más pedido al menos pedido. */
+    masPedidos: (limite: number) => getPublic<SaborResponse[]>(`/sabores/mas-pedidos?limite=${limite}`),
   },
   adicionales: {
     listar: () => getPublic<AdicionalResponse[]>("/adicionales"),
@@ -197,8 +212,11 @@ export const api = {
     /** Suscripción Web Push de este navegador (PushSubscription.toJSON()). */
     suscribirPush: (suscripcion: PushSubscriptionJSON) => postAuthVoid("/clientes/push-suscripciones", suscripcion),
     desuscribirPush: (endpoint: string) => postAuthVoid("/clientes/push-suscripciones/baja", { endpoint }),
-    cambiarPassword: (data: { passwordActual: string; passwordNueva: string }) =>
-      putAuth<void>("/clientes/password", data),
+    /** The server closes every open session; the new token keeps this browser logged in. */
+    cambiarPassword: async (data: { passwordActual: string; passwordNueva: string }) => {
+      const { token } = await putAuth<{ token: string }>("/clientes/password", data);
+      localStorage.setItem("token", token);
+    },
     eliminarCuenta: () => delAuth("/clientes/cuenta"),
   },
   direcciones: {
@@ -214,6 +232,8 @@ export const api = {
   },
   pedidos: {
     listar: () => getAuth<PedidoResponse[]>("/pedidos"),
+    /** Cuenta para transferir, o null si la tienda no recibe transferencias. */
+    transferencia: () => getAuthOrNull<DatosTransferencia>("/pedidos/transferencia"),
     crear: (data: {
       metodoEntrega: string
       idDireccion?: number

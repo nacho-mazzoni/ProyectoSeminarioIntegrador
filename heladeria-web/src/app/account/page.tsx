@@ -62,7 +62,7 @@ export default function AccountPage() {
     setChangingPass(true);
     try {
       await api.clientes.cambiarPassword({ passwordActual: passActual, passwordNueva: passNueva });
-      toast.success("Contraseña actualizada");
+      toast.success("Contraseña actualizada. Cerramos tu sesión en los demás dispositivos.");
       setPassActual("");
       setPassNueva("");
     } catch (err) {

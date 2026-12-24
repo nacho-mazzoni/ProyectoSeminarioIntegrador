@@ -15,6 +15,10 @@ public class MPConfig {
     public void init() {
         if (accessToken != null && !accessToken.isBlank()) {
             MercadoPagoConfig.setAccessToken(accessToken);
+            // Creating an order waits for Mercado Pago with stock reserved: better to fail soon than to pile up.
+            MercadoPagoConfig.setConnectionTimeout(3000);
+            MercadoPagoConfig.setConnectionRequestTimeout(3000);
+            MercadoPagoConfig.setSocketTimeout(8000);
         }
     }
 }

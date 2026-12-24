@@ -170,12 +170,15 @@ class NotificacionServiceTest {
         assertThat(AvisoPedidoService.esPedidoNuevo(null, EstadoPedido.PENDIENTE, "efectivo")).isTrue();
         assertThat(AvisoPedidoService.esPedidoNuevo(null, EstadoPedido.PENDIENTE, "mercado_pago")).isFalse();
         assertThat(AvisoPedidoService.esPedidoNuevo(EstadoPedido.PENDIENTE, EstadoPedido.PAGADO, "mercado_pago")).isTrue();
+        assertThat(AvisoPedidoService.esPedidoNuevo(null, EstadoPedido.PENDIENTE, "transferencia")).isFalse();
+        assertThat(AvisoPedidoService.esPedidoNuevo(EstadoPedido.PENDIENTE, EstadoPedido.PAGADO, "transferencia")).isTrue();
         // A cash order confirmed by hand was already alerted when it was placed.
         assertThat(AvisoPedidoService.esPedidoNuevo(EstadoPedido.PENDIENTE, EstadoPedido.PAGADO, "efectivo")).isFalse();
         assertThat(AvisoPedidoService.esPedidoNuevo(EstadoPedido.PENDIENTE, EstadoPedido.RECHAZADO, "mercado_pago")).isFalse();
 
         assertThat(AvisoPedidoService.esPendiente(CanalVenta.ONLINE, "PENDIENTE", "efectivo", false)).isTrue();
         assertThat(AvisoPedidoService.esPendiente(CanalVenta.ONLINE, "PENDIENTE", "mercado_pago", false)).isFalse();
+        assertThat(AvisoPedidoService.esPendiente(CanalVenta.ONLINE, "PENDIENTE", "transferencia", false)).isFalse();
         assertThat(AvisoPedidoService.esPendiente(CanalVenta.ONLINE, "PAGADO", "mercado_pago", false)).isTrue();
         assertThat(AvisoPedidoService.esPendiente(CanalVenta.ONLINE, "PAGADO", "mercado_pago", true)).isFalse();
         assertThat(AvisoPedidoService.esPendiente(CanalVenta.ONLINE, "EN_PREPARACION", "efectivo", false)).isFalse();

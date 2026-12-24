@@ -81,6 +81,10 @@ services:
       WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
       WHATSAPP_IDIOMA: ${WHATSAPP_IDIOMA:-es_AR}
       WHATSAPP_NUMERO_LOCAL: ${WHATSAPP_NUMERO_LOCAL:-}
+      # Pago por transferencia en la web (necesita también WHATSAPP_NUMERO_LOCAL). Vacío = no se ofrece.
+      TRANSFERENCIA_ALIAS: ${TRANSFERENCIA_ALIAS:-}
+      TRANSFERENCIA_CBU: ${TRANSFERENCIA_CBU:-}
+      TRANSFERENCIA_TITULAR: ${TRANSFERENCIA_TITULAR:-}
       # Facturación electrónica con ARCA (opcional; sin CUIT/punto de venta/certificado no emite nada).
       # El certificado y la clave van como archivos en ./secretos/arca (fuera del repo).
       ARCA_AMBIENTE: ${ARCA_AMBIENTE:-homologacion}

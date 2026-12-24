@@ -99,6 +99,38 @@ public class ProductoService {
         producto.setGramosPorBocha(porBocha);
     }
 
+    /** Only scoop products (cones and cups) charge per extra scoop; a tub costs the same with one flavor or many. */
+    private void aplicarPrecioPorBocha(Producto producto, ProductoRequest request) {
+        if (request.getPrecioPorBocha() != null && producto.getMaxBochas() == null) {
+            throw new BusinessRuleException("Solo los cucuruchos y vasitos tienen precio por bocha extra");
+        }
+        producto.setPrecioPorBocha(request.getPrecioPorBocha());
+    }
+
+    /**
+     * How much ice cream a product holds is fixed once loaded: changing it would silently change what each sale
+     * takes from the flavor stock. A product that never had it loaded can still be completed. The request may omit
+     * the stored values; it is filled in with them.
+     */
+    private void conservarConsumo(Producto producto, ProductoRequest request) {
+        if (producto.getGramosPorUnidad() == null && producto.getGramosPorBocha() == null
+                && producto.getMaxBochas() == null) {
+            return;
+        }
+        if (cambia(request.getGramosPorUnidad(), producto.getGramosPorUnidad())
+                || cambia(request.getGramosPorBocha(), producto.getGramosPorBocha())
+                || cambia(request.getMaxBochas(), producto.getMaxBochas())) {
+            throw new BusinessRuleException("El contenido del producto no se puede modificar");
+        }
+        request.setGramosPorUnidad(producto.getGramosPorUnidad());
+        request.setGramosPorBocha(producto.getGramosPorBocha());
+        request.setMaxBochas(producto.getMaxBochas());
+    }
+
+    private static boolean cambia(Integer pedido, Integer guardado) {
+        return pedido != null && !pedido.equals(guardado);
+    }
+
     @Transactional
     public ProductoResponse crearProducto(ProductoRequest request) {
         Categoria categoria = categoriaRepository.findById(request.getIdCategoria())
@@ -110,7 +142,7 @@ public class ProductoService {
         producto.setPrecioBase(request.getPrecioBase());
         producto.setMaxSabores(request.getMaxSabores());
         producto.setMaxBochas(request.getMaxBochas());
-        producto.setPrecioPorBocha(request.getPrecioPorBocha());
+        aplicarPrecioPorBocha(producto, request);
         aplicarConsumoDeSabores(producto, request);
         producto.setCategoria(categoria);
 
@@ -140,8 +172,9 @@ public class ProductoService {
         producto.setStockEnvases(request.getStockEnvases());
         producto.setPrecioBase(request.getPrecioBase());
         producto.setMaxSabores(request.getMaxSabores());
+        conservarConsumo(producto, request);
         producto.setMaxBochas(request.getMaxBochas());
-        producto.setPrecioPorBocha(request.getPrecioPorBocha());
+        aplicarPrecioPorBocha(producto, request);
         aplicarConsumoDeSabores(producto, request);
         producto.setCategoria(categoria);
 
@@ -208,6 +241,13 @@ public class ProductoService {
     @Transactional(readOnly = true)
     public List<SaborResponse> findSaborResponsesDisponibles() {
         return saborRepository.findByDisponibleTrue().stream()
+                .map(SaborResponse::from)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<SaborResponse> findSaboresMasPedidos(int limite) {
+        return saborRepository.findMasPedidos(Math.max(1, Math.min(limite, 50))).stream()
                 .map(SaborResponse::from)
                 .toList();
     }

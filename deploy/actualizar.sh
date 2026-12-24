@@ -20,6 +20,9 @@ dc build
 echo "Reiniciando..."
 dc up -d --wait --wait-timeout 180
 
+echo "Preparando las pantallas..."
+dc exec -T frontend node - < deploy/calentar.js || true
+
 docker image prune -f > /dev/null
 dc ps
 echo "Actualización terminada."

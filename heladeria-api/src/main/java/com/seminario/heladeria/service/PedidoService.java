@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -32,11 +33,13 @@ public class PedidoService {
     private final StockService stockService;
     private final ArmadoPedido armadoPedido;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
+    private final DatosTransferencia datosTransferencia;
     /**
-     * Cash on delivery for online orders. Off: the web only charges with Mercado Pago (decision of
-     * 14 dic 2026). Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
+     * Cash on delivery for online orders. Off: the web charges with Mercado Pago or by transfer. Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
      */
     private boolean efectivoOnline;
+    /** Unpaid web orders one customer may hold at once. */
+    private int maxSinPagar = 5;
 
     public PedidoService(PedidoRepository pedidoRepository,
                          DetallePedidoRepository detallePedidoRepository,
@@ -45,7 +48,8 @@ public class PedidoService {
                          PagoService pagoService,
                          StockService stockService,
                          ArmadoPedido armadoPedido,
-                         EstadoPedidoRegistro estadoPedidoRegistro) {
+                         EstadoPedidoRegistro estadoPedidoRegistro,
+                         DatosTransferencia datosTransferencia) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.direccionService = direccionService;
@@ -54,11 +58,17 @@ public class PedidoService {
         this.stockService = stockService;
         this.armadoPedido = armadoPedido;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
+        this.datosTransferencia = datosTransferencia;
     }
 
     @org.springframework.beans.factory.annotation.Value("${app.pagos.efectivo-online:false}")
     public void setEfectivoOnline(boolean efectivoOnline) {
         this.efectivoOnline = efectivoOnline;
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${app.pedidos.max-sin-pagar:5}")
+    public void setMaxSinPagar(int maxSinPagar) {
+        this.maxSinPagar = maxSinPagar;
     }
 
     public List<Pedido> findByCliente(Long idCliente) {
@@ -93,6 +103,7 @@ public class PedidoService {
     /** Only PENDIENTE or EN_PREPARACION orders can be cancelled; stock is given back. */
     @Transactional
     public Pedido cancelar(Pedido pedido, String motivo, Usuario operador) {
+        pagoService.bloquear(pedido.getIdPedido());
         EstadoPedido estadoActual = EstadoPedido.parse(getUltimoEstado(pedido.getIdPedido()));
 
         if (estadoActual != EstadoPedido.PENDIENTE && estadoActual != EstadoPedido.EN_PREPARACION) {
@@ -101,6 +112,7 @@ public class PedidoService {
         }
 
         stockService.reponerPedido(pedido.getIdPedido(), operador);
+        pagoService.cerrarTransferenciaPendiente(pedido.getIdPedido(), "cancelado");
         estadoPedidoRegistro.registrar(pedido, estadoActual, EstadoPedido.CANCELADO, motivo, operador);
 
         return pedido;
@@ -143,14 +155,25 @@ public class PedidoService {
         if (!ENTREGA_RETIRO.equals(metodoEntrega) && !ENTREGA_DELIVERY.equals(metodoEntrega)) {
             throw new BusinessRuleException("Método de entrega inválido");
         }
-        if (!PagoService.EFECTIVO.equals(metodoPago) && !PagoService.MERCADO_PAGO.equals(metodoPago)) {
+        if (!PagoService.EFECTIVO.equals(metodoPago) && !PagoService.MERCADO_PAGO.equals(metodoPago)
+                && !PagoService.TRANSFERENCIA.equals(metodoPago)) {
             throw new BusinessRuleException("Método de pago inválido");
         }
         if (PagoService.EFECTIVO.equals(metodoPago) && !efectivoOnline) {
-            throw new BusinessRuleException("Desde la web solo se paga con Mercado Pago");
+            throw new BusinessRuleException("Desde la web se paga con Mercado Pago o por transferencia");
+        }
+        if (PagoService.TRANSFERENCIA.equals(metodoPago) && datosTransferencia.datos().isEmpty()) {
+            throw new BusinessRuleException("El pago por transferencia no está disponible en este momento");
         }
         if (request.getDetalles() == null || request.getDetalles().isEmpty()) {
             throw new BusinessRuleException("El pedido debe tener al menos un producto");
+        }
+
+        // Each unpaid order holds stock: without a limit one account could leave the shop with nothing to sell.
+        if (!PagoService.EFECTIVO.equals(metodoPago)
+                && pedidoRepository.countSinPagar(cliente.getIdUsuario()) >= maxSinPagar) {
+            throw new BusinessRuleException("Tenés " + maxSinPagar
+                    + " pedidos sin pagar: pagalos o cancelalos desde Mis pedidos antes de hacer otro");
         }
 
         Direccion direccion = resolverDireccion(metodoEntrega, request.getIdDireccion(), cliente);
@@ -173,11 +196,13 @@ public class PedidoService {
 
         if (PagoService.MERCADO_PAGO.equals(metodoPago)) {
             pagoService.crearPagoConMP(pedido);
+        } else if (PagoService.TRANSFERENCIA.equals(metodoPago)) {
+            pagoService.crearPagoTransferencia(pedido);
         } else {
             pagoService.crearPagoEfectivo(pedido);
         }
         // After the payment exists: the alert listener needs the payment method (cash alerts now,
-        // Mercado Pago only once the payment is approved).
+        // Mercado Pago and transfers only once they are paid).
         estadoPedidoRegistro.registrar(pedido, null, EstadoPedido.PENDIENTE, null, null);
 
         return pedido;
@@ -208,11 +233,36 @@ public class PedidoService {
     // ---------------------------------------------------------------------
 
     public PedidoResponse buildResponse(Pedido pedido) {
+        return armarResponse(pedido, pagoService.findByPedido(pedido.getIdPedido()).orElse(null),
+                detallePedidoRepository.findByPedidoIdPedido(pedido.getIdPedido()),
+                historialEstadoRepository.findByPedidoIdPedidoOrderByFechaHoraAsc(pedido.getIdPedido()));
+    }
+
+    /**
+     * Same as {@link #buildResponse} for a list, with a fixed number of queries instead of several per
+     * order. Use it for every list: the day's orders of a busy Saturday are hundreds.
+     */
+    @Transactional(readOnly = true)
+    public List<PedidoResponse> buildResponses(List<Pedido> pedidos) {
+        if (pedidos.isEmpty()) return List.of();
+        List<Long> ids = pedidos.stream().map(Pedido::getIdPedido).toList();
+        Map<Long, Pago> pagos = pagoService.findByPedidos(ids).stream()
+                .collect(Collectors.toMap(p -> p.getPedido().getIdPedido(), p -> p));
+        Map<Long, List<DetallePedido>> detalles = detallePedidoRepository.findByPedidoIdPedidoIn(ids).stream()
+                .collect(Collectors.groupingBy(d -> d.getPedido().getIdPedido()));
+        Map<Long, List<HistorialEstado>> historiales = historialEstadoRepository
+                .findByPedidoIdPedidoInOrderByFechaHoraAsc(ids).stream()
+                .collect(Collectors.groupingBy(h -> h.getPedido().getIdPedido()));
+        return pedidos.stream().map(p -> armarResponse(p, pagos.get(p.getIdPedido()),
+                detalles.getOrDefault(p.getIdPedido(), List.of()),
+                historiales.getOrDefault(p.getIdPedido(), List.of()))).toList();
+    }
+
+    private static PedidoResponse armarResponse(Pedido pedido, Pago pago, List<DetallePedido> detalles,
+                                                List<HistorialEstado> historial) {
         PedidoResponse response = PedidoResponse.from(pedido);
+        if (pago != null) response.setPago(pago);
 
-        pagoService.findByPedido(pedido.getIdPedido()).ifPresent(response::setPago);
-
-        List<DetallePedido> detalles = detallePedidoRepository.findByPedidoIdPedido(pedido.getIdPedido());
         List<PedidoResponse.DetallePedidoResponse> detalleResponses = new ArrayList<>();
         for (DetallePedido d : detalles) {
             PedidoResponse.DetallePedidoResponse dr = new PedidoResponse.DetallePedidoResponse();
@@ -233,8 +283,6 @@ public class PedidoService {
         }
         response.setDetalles(detalleResponses);
 
-        List<HistorialEstado> historial = historialEstadoRepository
-                .findByPedidoIdPedidoOrderByFechaHoraAsc(pedido.getIdPedido());
         response.setHistorial(historial.stream()
                 .map(PedidoResponse.HistorialResponse::from)
                 .toList());

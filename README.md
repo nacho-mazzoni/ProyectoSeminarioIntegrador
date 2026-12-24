@@ -1,368 +1,175 @@
-# Rumba Habana — Plataforma de E-commerce
+# Rumba Habana — Tienda online, mostrador y gestión
 
-Sistema completo de e-commerce para **Rumba Habana**, una heladería artesanal premium.
-Incluye catálogo de productos, carrito, checkout con envío por zonas, gestión de pedidos,
-panel de administración, autenticación con JWT e integración con Mercado Pago.
+Sistema completo para **Rumba Habana**, una heladería artesanal: tienda online, venta en mostrador, caja, stock de
+sabores, avisos de pedidos, facturación electrónica (ARCA) y fichaje del personal. Versión **1.0.0**.
 
-> **Requisito único:** tener instalados **Docker** y **Docker Compose**. No hace falta
-> instalar Java, Maven, Node.js, npm, PostgreSQL ni pgAdmin en la máquina.
+> **Para usarlo solo hace falta Docker** (con Docker Compose). No hay que instalar Java, Node ni PostgreSQL.
 
----
+| Si buscás… | Está en |
+|---|---|
+| Cómo se usa, sin tecnicismos (cliente, cajero, administrador) | [`docs/guia-de-uso.md`](docs/guia-de-uso.md) |
+| Publicarlo en Internet | [`deploy/README.md`](deploy/README.md) |
+| Qué falta configurar antes de publicar | [`pendientes_configuracion.md`](pendientes_configuracion.md) |
+| Resultados de velocidad y seguridad de esta versión | [`docs/auditoria-release-1.0.md`](docs/auditoria-release-1.0.md) |
+| Plan de pruebas | [`plan_pruebas.md`](plan_pruebas.md) |
+| Prueba de aceptación con el catálogo real | [`uat/README.md`](uat/README.md) |
+| Quién puede hacer qué | [`docs/matriz-permisos.md`](docs/matriz-permisos.md) |
+| Reglas para tocar el código, por módulo | [`AGENTS.md`](AGENTS.md) y [`docs/agentes/`](docs/agentes) |
 
-## Tabla de contenidos
+## Qué hace
 
-1. [Arquitectura](#arquitectura)
-2. [Puesta en marcha (primer arranque)](#puesta-en-marcha-primer-arranque)
-3. [Acceso a los servicios](#acceso-a-los-servicios)
-4. [Variables de entorno](#variables-de-entorno)
-5. [Credenciales de prueba](#credenciales-de-prueba)
-6. [Inicialización de la base de datos](#inicialización-de-la-base-de-datos)
-7. [Comandos útiles](#comandos-útiles)
-   - [Pruebas](#pruebas)
-8. [Desarrollo sin Docker](#desarrollo-sin-docker)
-9. [Estructura del proyecto](#estructura-del-proyecto)
-10. [Perfiles de configuración del backend](#perfiles-de-configuración-del-backend)
-11. [Solución de problemas](#solución-de-problemas)
-
----
+| Módulo | Resumen |
+|---|---|
+| **Tienda** (`/`) | Menú, sabores, armado de potes y cucuruchos, carrito, retiro o envío por zona, promociones |
+| **Pagos web** | Mercado Pago (se acredita solo) o transferencia (la confirma una persona, con la caja abierta) |
+| **Seguimiento** (`/orders`) | Estado en vivo y avisos por email, notificación del navegador y WhatsApp |
+| **Mostrador** (`/admin/mostrador`) | Venta rápida con teclado: efectivo, débito, crédito y transferencia |
+| **Caja** (`/admin/caja`) | Apertura, retiros y cierre con arqueo; un solo turno abierto a la vez |
+| **Pedidos** (`/admin/pedidos`) | Cola con sonido hasta que alguien toma el pedido; también por Telegram |
+| **Stock** | Envases y gramos por sabor, producción, ajustes y mermas; un sabor agotado se apaga solo |
+| **Facturas** (`/admin/facturas`) | Factura A/B y nota de crédito con ARCA, solo cuando una persona lo decide |
+| **Personal** (`/admin/personal`) | Horas trabajadas, correcciones con motivo y exportación a CSV |
+| **Dashboard** (`/admin`) | Ingresos, pedidos y rankings, por canal |
 
 ## Arquitectura
 
-El proyecto se orquesta con un único `docker-compose.yml` que levanta 4 contenedores:
-
 ```text
-                    +---------------------------+
-   Navegador        |  PostgreSQL 18 (:5432)    |
-      |             +------------+--------------+
-      |                          ^
-      |                          | red interna (servicio "postgres")
-      v                          |
-+-----+--------+     +-----------+-----------+
-| Next.js 16   |     | Spring Boot 3 / Java 21|
-| (:3000)      |     | (:8080)                |
-+-----+--------+     +-----------+-----------+
-      |                          ^
-      |  http://localhost:8080   |
-      +--------------------------+
-                    ^
-                    | red interna (servicio "backend")
-   pgAdmin (:5050) | (capa de administración de la DB)
+ Navegador ──► Next.js 16 (tienda y panel)
+     │
+     └──────► Spring Boot 3.5 / Java 21 (API REST + avisos en vivo) ──► PostgreSQL 18
+                    │
+                    └──► Mercado Pago · ARCA · email · Telegram · push · WhatsApp (todos opcionales)
 ```
 
-| Servicio  | Imagen / Base          | Puerto host | Descripción                              |
-|-----------|------------------------|-------------|-------------------------------------------|
-| `postgres`| `postgres:18`          | `5432`      | Base de datos (volumen persistente)       |
-| `pgadmin` | `dpage/pgadmin4`       | `5050`      | Administración gráfica de la base         |
-| `backend` | Maven 3.9 + Java 21    | `8080`      | API REST de Spring Boot (JWT + JPA)       |
-| `frontend`| Node 22 + Next.js 16   | `3000`      | Aplicación web (App Router)               |
+En producción se suma **Caddy** adelante: pone el HTTPS y reparte `/api/*` a la API y el resto a la tienda.
 
-El navegador accede al frontend y a la API a través de `localhost`; el backend se conecta
-a PostgreSQL por el nombre interno del servicio Docker `postgres`.
+| Capa | Tecnologías |
+|---|---|
+| Web | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, shadcn/ui, TanStack Query |
+| API | Spring Boot 3.5, Java 21, Spring Security (JWT), Spring Data JPA / Hibernate, Flyway |
+| Datos | PostgreSQL 18 |
+| Pruebas | JUnit 5, Mockito, Vitest, Playwright, k6 |
+| Infraestructura | Docker Compose, Caddy (producción), Mailpit y pgAdmin (desarrollo) |
 
----
-
-## Puesta en marcha (primer arranque)
-
-En una máquina nueva, con Docker instalado:
+## Puesta en marcha
 
 ```bash
-git clone <URL-del-repositorio> Proyecto
-cd Proyecto
-
-# 1. Crear el archivo de entorno a partir de la plantilla
-cp .env.example .env
-
-# 2. Completar las variables obligatorias (al menos POSTGRES_PASSWORD,
-#    PGADMIN_DEFAULT_PASSWORD y JWT_SECRET) en .env
-
-# 3. Construir y levantar todo el stack
-docker compose up --build
-```
-
-> El **primer build puede tardar varios minutos**: Maven descarga las dependencias de
-> Java y npm instala las del frontend. El resultado queda cacheado en volúmenes Docker,
-> por lo que los arranques posteriores son mucho más rápidos.
-
-Para ejecutarlo en segundo plano:
-
-```bash
+git clone <URL-del-repositorio> rumba && cd rumba
+cp .env.example .env       # completar POSTGRES_PASSWORD, PGADMIN_DEFAULT_PASSWORD y JWT_SECRET
 docker compose up -d --build
 ```
 
-Una vez levantado, el sistema queda disponible en:
+La primera vez tarda varios minutos. Después:
 
-- Frontend: <http://localhost:3000>
-- API: <http://localhost:8080/api>
-- pgAdmin: <http://localhost:5050>
+| Servicio | Dirección |
+|---|---|
+| Tienda y panel | <http://localhost:3000> |
+| API | <http://localhost:8080/api> |
+| Mails de prueba (Mailpit) | <http://localhost:8025> |
+| pgAdmin | <http://localhost:5050> (servidor `postgres`, puerto `5432`) |
 
----
+**Usuarios de demo** (solo en desarrollo; producción arranca vacía):
 
-## Acceso a los servicios
+| Rol | Email | Contraseña |
+|---|---|---|
+| Administrador | `admin@heladeria.com` | `admin123` |
+| Cliente | `cliente@test.com` | `password123` |
 
-### Frontend — http://localhost:3000
+El cajero se crea desde **Usuarios**. Los administradores no se crean desde el panel: en producción, con
+`deploy/crear-admin.sh`.
 
-La aplicación web. El home muestra el hero, las categorías y los productos destacados.
-Rutas principales: `/catalog`, `/products/[id]`, `/cart`, `/checkout`, `/login`,
-`/register`, `/account`, `/orders` y `/admin` (panel de administración).
-
-### API — http://localhost:8080/api
-
-Endpoints públicos de ejemplo:
-
-```bash
-curl http://localhost:8080/api/productos
-curl http://localhost:8080/api/categorias
-curl http://localhost:8080/api/sabores
-curl http://localhost:8080/api/zonas-envio
-```
-
-Login de prueba:
+### Comandos habituales
 
 ```bash
-curl -X POST http://localhost:8080/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@heladeria.com","password":"admin123"}'
+docker compose ps                         # estado
+docker compose logs -f backend            # registros
+docker compose up -d --build backend      # reconstruir un servicio después de cambiar código
+docker compose down                       # apagar (conserva los datos)
+docker compose down -v                    # apagar y BORRAR la base
 ```
 
-### pgAdmin — http://localhost:5050
+### Desarrollo sin Docker
 
-Ingresá con `PGADMIN_DEFAULT_EMAIL` / `PGADMIN_DEFAULT_PASSWORD` definidos en `.env`.
-Para conectar al servidor PostgreSQL dentro de pgAdmin:
+Con Java 21, Maven y Node 22; la base puede seguir en Docker (`docker compose up -d postgres`).
 
-| Campo        | Valor                |
-|--------------|----------------------|
-| Host         | `postgres`           |
-| Port         | `5432`               |
-| Database     | `heladeria`          |
-| Username     | `postgres`           |
-| Password     | `POSTGRES_PASSWORD`  |
-
-> Desde la máquina host también podés conectar al puerto publicado `localhost:5432`
-> con las mismas credenciales.
-
----
+```bash
+cd heladeria-api && mvn spring-boot:run                 # API en :8080 (necesita JWT_SECRET)
+cd heladeria-web && npm ci && npm run dev               # web en :3000
+```
 
 ## Variables de entorno
 
-Todos los secretos se administran desde `.env` (archivo local, ignorado por Git).
-`.env.example` es la plantilla versionada que se copia como `.env`.
+Van en `.env` (fuera del repo). La lista completa y comentada está en [`.env.example`](.env.example) y, para
+producción, en [`deploy/env.prod.example`](deploy/env.prod.example). Lo que queda vacío simplemente no se usa.
 
-| Variable                | Requerida (local) | Descripción                                                              |
-|-------------------------|-------------------|--------------------------------------------------------------------------|
-| `POSTGRES_DB`           | Si                | Nombre de la base de datos (`heladeria`)                                 |
-| `POSTGRES_USER`         | Si                | Usuario de PostgreSQL (`postgres`)                                       |
-| `POSTGRES_PASSWORD`     | **Si**            | Contraseña de PostgreSQL. Elegí una propia.                              |
-| `PGADMIN_DEFAULT_EMAIL` | Si                | Email de acceso a pgAdmin                                                |
-| `PGADMIN_DEFAULT_PASSWORD` | **Si**         | Contraseña de acceso a pgAdmin                                           |
-| `JWT_SECRET`            | **Si**            | Clave para firmar tokens JWT. Generar con `openssl rand -hex 32`.        |
-| `JWT_EXPIRATION`        | No                | Expiración del token en milisegundos (por defecto `86400000` = 1 día).   |
-| `MP_ACCESS_TOKEN`       | No*               | Access Token de Mercado Pago (solo para pagos con Mercado Pago).         |
-| `MP_NOTIFICATION_URL`   | No                | URL de notificaciones de pago de Mercado Pago.                           |
-| `MP_WEBHOOK_SECRET`     | Recomendada con MP | Secreto para validar la firma HMAC (`x-signature`) de las notificaciones. Sin él no se valida la firma, pero cada pago igual se verifica contra la API de Mercado Pago. |
-| `MP_PREFERENCE_TTL_MINUTES` | No            | Minutos para pagar con Mercado Pago antes de que el pedido se cancele y se reponga el stock (por defecto `30`). |
-| `APP_CORS_ALLOWED_ORIGINS` | No             | Orígenes del frontend permitidos, separados por coma (por defecto `http://localhost:3000`). |
-| `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | No | Solo para el perfil `prod` (producción).                   |
-
-\* Sin `MP_ACCESS_TOKEN` el sistema funciona con pagos en **efectivo**; la creación de
-preferencias de pago de Mercado Pago requiere un token válido.
-
----
-
-## Credenciales de prueba
-
-El script de seed carga datos de demostración (usuarios con contraseña encriptada BCrypt):
-
-| Rol          | Email                 | Contraseña     |
-|--------------|-----------------------|----------------|
-| Administrador| `admin@heladeria.com` | `admin123`     |
-| Cliente      | `cliente@test.com`    | `password123`  |
-
-El rol `Cajero` se crea en el seed y puede acceder al Backoffice de pedidos,
-productos y promociones. No tiene acceso a usuarios, roles, reportes ni al checkout.
-
----
-
-## Base de datos y migraciones (Flyway)
-
-El esquema lo maneja **Flyway** desde el backend: al arrancar, la API aplica las migraciones
-pendientes. Ya no hace falta correr scripts a mano.
-
-| Carpeta | Contenido | Perfiles |
+| Grupo | Variables | Sin configurar |
 |---|---|---|
-| `heladeria-api/src/main/resources/db/migration/` | Esquema (`V1__esquema_inicial.sql`) y cambios posteriores (`V2__...`, `V3__...`) | todos |
-| `heladeria-api/src/main/resources/db/seed/` | Datos de demo (`V1_1__datos_demo.sql`) | `local`, `docker` |
+| Base (obligatorias) | `POSTGRES_*`, `PGADMIN_*`, `JWT_SECRET` (`openssl rand -hex 32`) | No arranca |
+| Mercado Pago | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_PREFERENCE_TTL_MINUTES` | No se puede pagar con Mercado Pago |
+| Transferencia web | `TRANSFERENCIA_ALIAS` o `_CBU`, `_TITULAR` y `WHATSAPP_NUMERO_LOCAL` | La tienda no la ofrece |
+| Avisos al local | `TELEGRAM_*`, `PUBLIC_WEB_URL` | Avisa solo en pantalla |
+| Avisos al cliente | `MAIL_*`, `VAPID_*`, `WHATSAPP_*` | Ese canal queda apagado |
+| Facturación | `ARCA_*` y los archivos en `secretos/arca/` | Las facturas esperan en "pendiente" |
 
-Reglas:
+> La web necesita **Mercado Pago o la cuenta de transferencia** para poder vender: no acepta efectivo.
 
-- **Nunca editar una migración ya aplicada.** Todo cambio de esquema es un archivo nuevo
-  `V<n>__descripcion.sql` con el siguiente número libre.
-- Hibernate corre con `ddl-auto: validate`: si una entidad no coincide con la base, la API no arranca.
-- Una base que ya existía antes de Flyway se registra automáticamente como versión 1.1
-  (`baseline-on-migrate`) sin tocar sus datos.
-- Base de tests: crear la base vacía `heladeria_test`; Flyway arma el esquema al correr los tests.
+## Base de datos
 
-Para reiniciar la base de Docker desde cero (borra **todos** los datos del volumen):
+Flyway aplica el esquema al arrancar la API (`heladeria-api/src/main/resources/db/migration/`). Una migración aplicada
+**nunca se edita**: cada cambio es un `V<n>__descripcion.sql` nuevo. Los datos de demo (`db/seed/`) solo se cargan en
+desarrollo y pruebas. Si las tablas no coinciden con el código, la API no arranca.
 
-```bash
-docker compose down -v          # elimina contenedores y volúmenes
-docker compose up -d --build    # la API recrea el esquema y los datos de demo
-```
+| Perfil | Uso |
+|---|---|
+| `local` | API en la PC, base en `localhost:5432` |
+| `docker` | `docker-compose.yml` (desarrollo) |
+| `e2e` | Pruebas: Mercado Pago simulado. Nunca junto con `prod` |
+| `prod` | `docker-compose.prod.yml` |
 
----
-
-## Comandos útiles
-
-```bash
-# Levantar el stack (construyendo imágenes)
-docker compose up -d --build
-
-# Ver logs de un servicio
-docker compose logs -f backend
-docker compose logs -f frontend
-
-# Estado de los servicios
-docker compose ps
-
-# Detener el stack (conserva los volúmenes con los datos)
-docker compose down
-
-# Detener el stack y eliminar volúmenes (destructivo)
-docker compose down -v
-
-# Reconstruir solo un servicio
-docker compose up -d --build backend
-```
-
-### Pruebas
-
-El plan completo (niveles, casos y verificación manual) está en [`plan_pruebas.md`](plan_pruebas.md).
+## Pruebas
 
 ```bash
-# Backend (necesita la base vacía heladeria_test)
-cd heladeria-api && mvn test
+cd heladeria-api && mvn test              # servidor (necesita la base vacía heladeria_test)
+cd heladeria-web && npm test && npm run lint
 
-# Frontend: pruebas unitarias
-cd heladeria-web && npm test
-
-# De punta a punta con Playwright, en un entorno aparte (tienda :3100, API :8180, base nueva)
+# De punta a punta, en un entorno aparte con base nueva (tienda :3100, API :8180)
 cd heladeria-web
-npx playwright install chromium   # solo la primera vez
-npm run e2e:stack                 # levanta docker-compose.e2e.yml
-npm run e2e                       # corre las pruebas
-npm run e2e:report                # informe con capturas y trazas
-npm run e2e:down                  # apaga el entorno
+npx playwright install chromium           # solo la primera vez
+npm run e2e:stack && npm run e2e
+cd ..
+
+# Con ese mismo entorno levantado
+node pruebas-carga/latencia.mjs           # cada acción en menos de 500 ms
+node pruebas-seguridad/ataques.mjs        # intentos de ataque
+./pruebas-carga/correr.sh hora-pico       # carga: catalogo | pedidos-concurrentes | hora-pico | estres
+
+cd heladeria-web && npm run e2e:down      # apagar
 ```
 
-```bash
-# Carga y estrés con k6 (en Docker), sobre el mismo entorno E2E ya levantado
-./pruebas-carga/correr.sh catalogo              # también: pedidos-concurrentes, hora-pico, estres
-```
+**Nunca contra producción:** venden, abren la caja y crean cuentas.
 
-En el entorno E2E, Mercado Pago está simulado: ningún pago es real.
-
----
-
-## Desarrollo sin Docker
-
-Si preferís ejecutar la API y el frontend directamente en tu máquina (iteración más
-rápida), necesitás **Java 21 + Maven** para el backend y **Node 22 + npm** para el
-frontend. Para la base de datos podés usar el mismo contenedor de PostgreSQL:
-
-```bash
-# 1. Levantar solo PostgreSQL (y opcionalmente pgAdmin)
-docker compose up -d postgres
-```
-
-### Backend (Spring Boot)
-
-```bash
-cd heladeria-api
-export JWT_SECRET="una-clave-de-32-bytes-o-mas"
-export MP_ACCESS_TOKEN=""            # opcional
-mvn spring-boot:run
-```
-
-El perfil activo por defecto es `local`, que conecta a `jdbc:postgresql://localhost:5432/heladeria`
-con usuario `postgres` / `postgres`. La API queda en `http://localhost:8080`.
-
-### Frontend (Next.js)
-
-```bash
-cd heladeria-web
-npm ci
-npm run dev
-```
-
-El frontend queda en `http://localhost:3000` y apunta a la API vía
-`NEXT_PUBLIC_API_URL` (configurada en `heladeria-web/.env.local` como
-`http://localhost:8080/api`).
-
-Verificaciones disponibles:
-
-```bash
-npm run lint    # ESLint
-npm run build   # build de producción
-```
-
----
-
-## Estructura del proyecto
+## Estructura
 
 ```text
-Proyecto/
-├── docker-compose.yml          # Orquestación: postgres + pgadmin + backend + frontend
-├── .env.example                # Plantilla de variables de entorno (versionada)
-├── infra/
-│   └── postgres/init/          # Scripts de init de PostgreSQL (schema + seed)
-├── heladeria-api/              # Backend Spring Boot 3 (Java 21, JWT, JPA)
-│   ├── Dockerfile
-│   ├── pom.xml
-│   └── src/main/resources/     # application*.yml (perfiles local / docker / prod)
-└── heladeria-web/              # Frontend Next.js 16 (App Router, shadcn/ui, Tailwind)
-    ├── Dockerfile
-    ├── package.json
-    └── src/
-        ├── app/                # Rutas (home, catálogo, carrito, checkout, admin…)
-        ├── components/         # Componentes UI y de dominio
-        ├── context/            # Auth y carrito (React Context)
-        ├── services/           # Cliente HTTP de la API (JWT Bearer)
-        └── lib/                # Tipos, utilidades y helpers
+├── heladeria-api/          API (Spring Boot): controller → service → repository
+├── heladeria-web/          Web (Next.js): src/app (pantallas), components, services, lib; e2e/
+├── deploy/                 Publicación: Caddy, copias de seguridad, crear administrador
+├── docs/                   Guía de uso, permisos, auditoría y detalle por módulo
+├── pruebas-carga/          k6, medición de latencia y datos de volumen
+├── pruebas-seguridad/      Intentos de ataque automatizados
+├── uat/                    Prueba de aceptación con el catálogo real
+└── docker-compose*.yml     Desarrollo, e2e, uat y prod
 ```
 
-Diagramas de referencia (no editables a mano): `DER SI.drawio.svg`, `Diagrama de Clase.png`, `DCU.png`.
+Diagramas: `DER SI.drawio.svg` (editar solo en draw.io), `Diagrama de Clase.png`, `DCU.png`.
 
----
+## Problemas frecuentes
 
-## Perfiles de configuración del backend
-
-| Perfil  | Cuándo se usa        | Base de datos                     | Observaciones                              |
-|---------|----------------------|-----------------------------------|--------------------------------------------|
-| `local` | Desarrollo en el host| `localhost:5432/heladeria`        | Credenciales `postgres/postgres`, `ddl-auto: none` |
-| `docker`| Dentro de Docker     | `postgres:5432/heladeria`         | Credenciales desde variables de entorno, `ddl-auto: none` |
-| `prod`  | Producción           | `DB_URL` / `DB_USERNAME` / `DB_PASSWORD` | `ddl-auto: validate`                |
-
-El perfil activo se define con `SPRING_PROFILES_ACTIVE` (por defecto `local`).
-Docker Compose lo fija en `docker` para el contenedor `backend`.
-
----
-
-## Solución de problemas
-
-| Problema                                  | Solución                                                                                          |
-|-------------------------------------------|---------------------------------------------------------------------------------------------------|
-| `permission denied ... docker.sock`       | Agregá tu usuario al grupo `docker`: `sudo usermod -aG docker $USER` y volvé a iniciar sesión.     |
-| Puerto 5432/8080/3000/5050 ocupado        | Detené el proceso que lo usa o cambiá el mapeo de puertos en `docker-compose.yml`.                 |
-| El backend no arranca y muestra `Could not resolve placeholder ... JWT_SECRET` | `JWT_SECRET` está vacío en `.env`; cargá una clave válida.                          |
-| `WeakKeyException` al iniciar el backend  | `JWT_SECRET` debe tener al menos 32 bytes; generala con `openssl rand -hex 32`.                    |
-| La base no tiene datos de demostración    | El volumen ya existía y los scripts de init no se ejecutaron. Usá `docker compose down -v` y volvé a levantar. |
-| El frontend no encuentra la API           | Verificá que `NEXT_PUBLIC_API_URL` apunte a `http://localhost:8080/api` (desde el navegador, no `backend`). |
-| `npm ci` falla al construir el frontend   | Confirmá que `package-lock.json` esté actualizado y que usás npm (no pnpm).                       |
-
----
-
-## Notas finales
-
-- Los secretos **nunca** se versionan: `.env`, `.env.local`, `.next/` y `node_modules/`
-  están ignorados por Git. Solo `.env.example` (sin valores reales) se entrega.
-- El proyecto no depende de servicios externos para funcionar con pagos en efectivo;
-  Mercado Pago solo se usa si se configura un `MP_ACCESS_TOKEN`.
+| Problema | Solución |
+|---|---|
+| `Could not resolve placeholder 'JWT_SECRET'` o `WeakKeyException` | Falta la clave o tiene menos de 32 bytes: `openssl rand -hex 32` |
+| Puerto ocupado (3000, 5432, 8080…) | Cerrar el programa que lo usa o cambiar el puerto en `docker-compose.yml` |
+| Cambié código y no se ve | Las imágenes no leen la carpeta: `docker compose up -d --build <servicio>` |
+| La web no encuentra la API | `NEXT_PUBLIC_API_URL` se fija al compilar: reconstruir `frontend` |
+| La tienda dice que hay muchos pedidos sin pagar | Cada cliente puede tener 5 a la vez: pagarlos o cancelarlos (`app.pedidos.max-sin-pagar`) |
+| "Demasiados intentos" al entrar | Esperar un minuto (5 por cuenta y 30 por conexión) |

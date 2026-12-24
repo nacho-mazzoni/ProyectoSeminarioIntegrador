@@ -43,6 +43,10 @@ const sabor = (idSabor: number, nombre: string): SaborResponse => ({
   bajoMinimo: false,
   disponible: true,
   agotadoAuto: false,
+  color: null,
+  conChips: false,
+  conVetas: false,
+  conFruta: false,
 });
 
 describe("gustos del mostrador", () => {

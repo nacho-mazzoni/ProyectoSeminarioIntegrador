@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel, CONSUMIDOR_FINAL, etiquetaBochas } from "@/lib/mostrador-utils";
-import { puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { esperaTransferencia, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import { nombreCorto } from "@/lib/avisos-utils";
 import type { PedidoResponse } from "@/lib/types";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
@@ -38,10 +38,12 @@ export function PedidoPanel({ pedido, procesando, onClose, onCambiarEstado, onTo
 function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<PedidoPanelProps, "onClose" | "pedido"> & { pedido: PedidoResponse }) {
   const [cancelando, setCancelando] = useState(false);
   const [motivo, setMotivo] = useState("");
+  const [confirmandoPago, setConfirmandoPago] = useState(false);
   const estado = ultimoEstado(pedido);
   const tomable = !!onTomar && puedeTomar(pedido);
   // Taking a paid order already moves it to "en preparación": one button instead of two.
   const accion = tomable && estado === "PAGADO" ? null : siguienteAccion(pedido);
+  const transferencia = esperaTransferencia(pedido);
   const delivery = pedido.metodoEntrega.toLowerCase() === "delivery";
 
   return (
@@ -141,8 +143,24 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
               </Button>
             </div>
           </div>
+        ) : transferencia && confirmandoPago ? (
+          <div className="space-y-3">
+            <p className="text-sm">
+              ¿Ya viste los <strong className="tabular-nums">{formatPrice(pedido.total)}</strong> en la cuenta? El pedido pasa a pagado y el
+              importe se suma a la caja abierta. No se puede deshacer.
+            </p>
+            <div className="flex gap-2">
+              <Button variant="outline" className="flex-1" disabled={procesando} onClick={() => setConfirmandoPago(false)}>Volver</Button>
+              <Button className="flex-1" loading={procesando} onClick={() => onCambiarEstado(pedido, "PAGADO")}>Sí, llegó</Button>
+            </div>
+          </div>
         ) : (
           <>
+            {transferencia && (
+              <Button size="lg" className="h-12 w-full text-base" disabled={procesando} onClick={() => setConfirmandoPago(true)}>
+                Confirmar transferencia
+              </Button>
+            )}
             {tomable && (
               <Button size="lg" className="h-12 w-full text-base" loading={procesando} onClick={() => onTomar!(pedido)}>
                 {estado === "PAGADO" ? "Tomar y preparar" : "Tomar pedido"}
@@ -154,7 +172,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 {accion.etiqueta}
               </Button>
             )}
-            {estado === "PENDIENTE" && (
+            {estado === "PENDIENTE" && !transferencia && (
               <Button variant="outline" className="w-full" disabled={procesando} onClick={() => onCambiarEstado(pedido, "PAGADO")}>
                 Confirmar pago manualmente
               </Button>

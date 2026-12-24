@@ -43,6 +43,8 @@ public class PagoService {
     private final String notificationUrl;
     private final String accessToken;
     private final int preferenceTtlMinutes;
+    /** This bean through its proxy, so calls to its own @Transactional methods open the transaction. */
+    private PagoService self = this;
 
     public PagoService(PagoRepository pagoRepository,
                        HistorialEstadoRepository historialEstadoRepository,
@@ -62,6 +64,11 @@ public class PagoService {
         this.preferenceTtlMinutes = preferenceTtlMinutes;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    void setSelf(@org.springframework.context.annotation.Lazy PagoService self) {
+        this.self = self;
+    }
+
     public int getPreferenceTtlMinutes() {
         return preferenceTtlMinutes;
     }
@@ -74,6 +81,12 @@ public class PagoService {
     public Pago crearPagoEfectivo(Pedido pedido) {
         return pagoRepository.findByPedidoIdPedido(pedido.getIdPedido())
                 .orElseGet(() -> pagoRepository.save(nuevoPago(pedido, EFECTIVO)));
+    }
+
+    /** Web order paid by transfer: stays "pendiente" until a person confirms it ({@link TransferenciaService}). */
+    @Transactional
+    public Pago crearPagoTransferencia(Pedido pedido) {
+        return pagoRepository.save(nuevoPago(pedido, TRANSFERENCIA));
     }
 
     /**
@@ -153,10 +166,15 @@ public class PagoService {
      * <p>Order flow (spec): PENDIENTE -> PAGADO when approved, PENDIENTE -> RECHAZADO when
      * rejected (stock is released). Repeated notifications are ignored.</p>
      */
-    @Transactional
     public void procesarNotificacionMP(Long paymentId) throws MPException, MPApiException {
+        // Outside the transaction: a slow Mercado Pago must not keep a database connection busy.
         MercadoPagoGateway.PagoMP pagoMP = mercadoPagoGateway.obtenerPago(paymentId);
+        self.aplicarPagoMP(paymentId, pagoMP);
+    }
 
+    /** Second half of {@link #procesarNotificacionMP}: public only so that its transaction applies. */
+    @Transactional
+    public void aplicarPagoMP(Long paymentId, MercadoPagoGateway.PagoMP pagoMP) {
         if (pagoMP.externalReference() == null || pagoMP.externalReference().isBlank()) {
             log.warn("Pago MP {} sin external_reference, se ignora", paymentId);
             return;
@@ -266,6 +284,26 @@ public class PagoService {
         pagoRepository.save(pago);
     }
 
+    /**
+     * Locks the payment until the transaction ends, so confirming a transfer and cancelling or rejecting its order
+     * never happen at the same time. Must run before reading the order's state.
+     */
+    @Transactional
+    public void bloquear(Long idPedido) {
+        pagoRepository.findForUpdateByPedidoIdPedido(idPedido);
+    }
+
+    /** The order ended without the transfer arriving: its payment is closed too. */
+    @Transactional
+    public void cerrarTransferenciaPendiente(Long idPedido, String estadoPago) {
+        pagoRepository.findByPedidoIdPedido(idPedido)
+                .filter(p -> TRANSFERENCIA.equals(p.getMetodoPago()) && "pendiente".equals(p.getEstadoPago()))
+                .ifPresent(p -> {
+                    p.setEstadoPago(estadoPago);
+                    pagoRepository.save(p);
+                });
+    }
+
     /** Mercado Pago payments still waiting for the buyer after the preference expired. */
     @Transactional(readOnly = true)
     public List<Pago> findPagosMPVencidos(Instant limite) {
@@ -275,6 +313,11 @@ public class PagoService {
 
     public Optional<Pago> findByPedido(Long idPedido) {
         return pagoRepository.findByPedidoIdPedido(idPedido);
+    }
+
+    /** Payments of many orders in one query. */
+    public List<Pago> findByPedidos(List<Long> idsPedido) {
+        return pagoRepository.findByPedidoIdPedidoIn(idsPedido);
     }
 
     public String getInitPoint(Long idPedido) {

@@ -1,4 +1,5 @@
 import type { PedidoResponse, TipoAvisoCliente } from "@/lib/types";
+import { formatPrice } from "@/lib/cart-utils";
 import { ultimoEstado } from "@/lib/pedidos-utils";
 
 /** One step of the order timeline the customer sees in /orders. */
@@ -54,6 +55,7 @@ export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn
   switch (e) {
     case "PENDIENTE":
       if (p.metodoPago === "mercado_pago" && p.estadoPago !== "aprobado") return "Esperamos la confirmación de Mercado Pago.";
+      if (p.metodoPago === "transferencia") return "Registramos tu pedido. Esperamos tu transferencia.";
       return estaAceptado(p) ? "¡Aceptamos tu pedido! Lo estamos preparando." : "Recibimos tu pedido. En un ratito lo confirmamos.";
     case "PAGADO":
       return estaAceptado(p) ? "¡Aceptamos tu pedido! Lo estamos preparando." : "Pago recibido. En un ratito lo confirmamos.";
@@ -149,6 +151,12 @@ export function textoWhatsapp(tipo: TipoAvisoCliente, p: Pick<PedidoResponse, "i
       return `¡Hola! Te escribimos de Rumba Habana. Tuvimos que cancelar tu pedido ${n}${motivo ? `: ${motivo}` : "."} Disculpá las molestias.`;
     }
   }
+}
+
+/** What the customer sends to the shop along with the receipt of the transfer. */
+export function textoComprobante(p: Pick<PedidoResponse, "idPedido" | "numeroSeguimiento" | "total">): string {
+  const seguimiento = p.numeroSeguimiento ? ` (${p.numeroSeguimiento})` : "";
+  return `¡Hola! Les mando el comprobante de la transferencia de ${formatPrice(p.total)} por mi pedido #${p.idPedido}${seguimiento}.`;
 }
 
 /** wa.me link with the text already written (WhatsApp wants the number without "+"). */

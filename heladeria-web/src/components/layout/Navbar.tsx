@@ -24,6 +24,7 @@ import { PageContainer } from "@/components/shared/PageContainer";
 const navLinks = [
   { href: "/", label: "Inicio" },
   { href: "/catalog", label: "Menú" },
+  { href: "/sabores", label: "Sabores" },
 ] as const;
 
 export function Navbar() {

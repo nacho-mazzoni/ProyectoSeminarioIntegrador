@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es-AR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pago simulado (UAT)</title>
+<style>
+  body { margin: 0; min-height: 100dvh; display: grid; place-items: center; background: #EBDCC2; color: #573522; font: 16px/1.5 system-ui, sans-serif; }
+  main { width: min(26rem, calc(100% - 2.5rem)); }
+  h1 { margin: 0 0 .5rem; font-size: 1.75rem; line-height: 1.2; }
+  button { display: block; width: 100%; margin-top: .75rem; padding: .85rem; border: 1px solid #573522; border-radius: .6rem; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+  #aprobar { margin-top: 1.5rem; background: #573522; color: #F6EFE0; }
+  button:disabled { opacity: .6; cursor: default; }
+  button:focus-visible { outline: 3px solid #BD8B5A; outline-offset: 2px; }
+  #estado { min-height: 1.5em; color: #9C4429; }
+</style>
+<main>
+  <h1>Pago simulado</h1>
+  <p id="texto">Esta pantalla ocupa el lugar de Mercado Pago durante las pruebas. No se cobra nada.</p>
+  <button id="aprobar">Aprobar el pago</button>
+  <button id="rechazar">Rechazar el pago</button>
+  <button id="volver">Volver sin pagar</button>
+  <p id="estado" role="status"></p>
+</main>
+<script>
+  const TIENDA = "http://localhost:3200/orders";
+  const API = "http://localhost:8280/api/pagos/notificacion";
+  const pedido = new URLSearchParams(location.search).get("pago-simulado") ?? "";
+  const valido = /^\d+$/.test(pedido);
+  const $ = (id) => document.getElementById(id);
+  const estado = (t) => { $("estado").textContent = t; };
+  const botones = [$("aprobar"), $("rechazar")];
+
+  if (valido) document.querySelector("h1").textContent = `Pago simulado del pedido #${pedido}`;
+  else { botones.forEach((b) => { b.disabled = true; }); estado("Falta el número de pedido. Volvé a la tienda y pagá desde ahí."); }
+
+  // The simulated gateway reads payment id N as "order N approved" and -N as "order N rejected".
+  async function notificar(id) {
+    botones.forEach((b) => { b.disabled = true; });
+    try {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type: "payment", data: { id } }),
+      });
+      if (!res.ok) throw new Error(`la API respondió ${res.status}`);
+      location.href = TIENDA;
+    } catch (e) {
+      estado(`No se pudo avisar el pago: ${e.message}. Probá de nuevo.`);
+      botones.forEach((b) => { b.disabled = false; });
+    }
+  }
+  $("aprobar").onclick = () => notificar(pedido);
+  $("rechazar").onclick = () => notificar(`-${pedido}`);
+  $("volver").onclick = () => { location.href = TIENDA; };
+</script>
+</html>

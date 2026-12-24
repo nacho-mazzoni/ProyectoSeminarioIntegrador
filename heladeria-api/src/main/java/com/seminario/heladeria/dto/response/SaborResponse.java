@@ -17,6 +17,11 @@ public class SaborResponse {
     private Boolean bajoMinimo;
     private Boolean disponible;
     private Boolean agotadoAuto;
+    /** #RRGGBB, o null si el color lo decide el nombre. */
+    private String color;
+    private Boolean conChips;
+    private Boolean conVetas;
+    private Boolean conFruta;
 
     public SaborResponse() {}
 
@@ -32,6 +37,10 @@ public class SaborResponse {
         r.bajoMinimo = s.isBajoMinimo();
         r.disponible = s.getDisponible();
         r.agotadoAuto = s.getAgotadoAuto();
+        r.color = s.getColor();
+        r.conChips = s.getConChips();
+        r.conVetas = s.getConVetas();
+        r.conFruta = s.getConFruta();
         return r;
     }
 
@@ -44,4 +53,8 @@ public class SaborResponse {
     public Boolean getBajoMinimo() { return bajoMinimo; }
     public Boolean getDisponible() { return disponible; }
     public Boolean getAgotadoAuto() { return agotadoAuto; }
+    public String getColor() { return color; }
+    public Boolean getConChips() { return conChips; }
+    public Boolean getConVetas() { return conVetas; }
+    public Boolean getConFruta() { return conFruta; }
 }

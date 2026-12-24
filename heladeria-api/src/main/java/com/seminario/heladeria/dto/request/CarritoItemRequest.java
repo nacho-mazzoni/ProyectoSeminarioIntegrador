@@ -1,5 +1,8 @@
 package com.seminario.heladeria.dto.request;
 
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotNull;
 import java.util.List;
 
@@ -9,9 +12,12 @@ public class CarritoItemRequest {
     private Long idProducto;
 
     @NotNull(message = "La cantidad es obligatoria")
+    @Positive(message = "La cantidad debe ser positiva") @Max(value = 1000, message = "Cantidad demasiado grande")
     private Integer cantidad;
 
+    @Size(max = 50, message = "Demasiados sabores")
     private List<Long> idsSabor;
+    @Size(max = 50, message = "Demasiados adicionales")
     private List<Long> idsAdicional;
 
     public Long getIdProducto() { return idProducto; }

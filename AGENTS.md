@@ -9,6 +9,7 @@ mostrador (POS), caja, facturación ARCA y fichaje. `heladeria-api/` (Spring Boo
 - `DER SI.drawio.svg`: diagrama entidad-relación, **editar solo en draw.io**.
 - `secretos/arca/`: certificado y clave de ARCA, fuera del repo (montado en `/arca`).
 - `heladeria-web/public/brand/`, `src/app/icon.png` y `src/lib/brand-assets.generated.ts` los genera `npm run brand`.
+- Guía de uso no técnica: `docs/guia-de-uso.md`. Auditoría de la versión 1.0: `docs/auditoria-release-1.0.md`.
 - Planes por fase en `plan_*.md` (el de pruebas: `plan_pruebas.md`); detalle por módulo en `docs/agentes/`
   (ver "Reglas por módulo").
 
@@ -79,6 +80,10 @@ circulares, escribe `public/brand/*.webp`, `src/app/icon.png`, `src/app/apple-ic
 - **Rumbín** (la mascota): `components/brand/Rumbin.tsx` (poses y expresiones, no se recolorea ni se estira) y
   `components/brand/Logo.tsx` (horizontal/vertical/isotipo/texto, `sobreOscuro`). Aparece en el hero, estados vacíos
   de la tienda (`EmptyState rumbin="…"`), confirmación de pedido, 404 y login.
+- **Vitrina del inicio:** los 14 sabores disponibles más pedidos (`GET /api/sabores/mas-pedidos`), 2 filas de 7 en escritorio; sin ventas van por nombre.
+- **Colores de sabores** (`sabor.color` elegido en el panel o, si es NULL, `--sabor-*` por nombre en `lib/sabor-color.ts`): solo para representar un sabor (vitrina, `/sabores`, tarjetas), nunca en la interfaz.
+- **Nombres de categorías en la tienda:** `lib/tipos-helado.ts` las renombra y agrupa (Individuales / Para compartir) solo en el front; el panel y la base conservan los originales. Se reconocen por palabras del nombre.
+- **Sabores** (`/sabores`): mosaico continuo desde 768 px (`SaboresMosaico`) y lista de nombres por categoría en el celular (`SaboresLista`). Las imágenes son texturas generadas con `npm run sabores` y se registran en `lib/sabor-images.ts` (ahí se cambian por fotos reales); un sabor sin imagen usa la textura neutra teñida con su color. Desde el panel se elige color y agregados (vetas, fruta, chips); si hay algo elegido, manda sobre el nombre y la imagen (`SaborFondo`).
 - **Trama "Toldo"** (`.toldo`, rayas caramelo/crema): recurso de sección (banda sobre el footer).
 - **Estilo:** cálido, premium, minimalista, artesanal. Sin neones, sin degradés ni sombras sobre el logo.
 - Faltan las fotos propias de producto (`public/assets/productos/*.webp`).
@@ -129,9 +134,27 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
   las replican: si cambia una, cambian las dos.
 - **Los importes de caja los tipea siempre la persona:** nada se autocompleta, ni en el front ni en el servidor.
 - **Nada se factura solo:** facturar o no lo decide siempre una persona; una factura pedida no vuelve atrás.
-- La web cobra **solo con Mercado Pago**; el mostrador, con efectivo, débito, crédito y transferencia.
+- La web cobra con **Mercado Pago o transferencia** (esta la confirma una persona, con la caja abierta); el mostrador, con efectivo, débito, crédito y transferencia.
 - Tokens, claves y certificados (`MP_*`, `TELEGRAM_*`, `MAIL_*`, `VAPID_*`, `WHATSAPP_*`, `ARCA_*`) van en `.env`,
   nunca en el repo ni en los logs.
+
+---
+
+## Velocidad y seguridad (reglas de la auditoría 1.0)
+
+- **Toda acción responde en menos de 500 ms** con un volumen de temporada: `pruebas-carga/latencia.mjs`.
+- **Listas de pedidos:** `PedidoService.buildResponses(lista)`, nunca `buildResponse` en un bucle (una consulta por fila).
+- **Nada externo dentro de una transacción nueva:** el webhook consulta a Mercado Pago antes de abrirla
+  (`PagoService.procesarNotificacionMP` → `aplicarPagoMP`). Crear un pedido todavía llama a Mercado Pago adentro, con
+  tiempo máximo (`MPConfig`).
+- **Sesiones:** el token lleva `usuario.version_sesion`; cambiar la contraseña la sube y cierra las demás sesiones.
+- **Límites:** login 5 por cuenta y 30 por IP por minuto, 20 cuentas nuevas por IP por minuto (`LoginRateLimiter`),
+  5 pedidos web sin pagar por cliente (`app.pedidos.max-sin-pagar`), 100 líneas y 1.000 unidades por pedido
+  (`ArmadoPedido`), 10 avisos en vivo por cliente (`SseHub`).
+- **Todo DTO nuevo** lleva `@Size`/`@Max` acordes a la columna. Un pedido mal formado responde 4xx, nunca 500
+  (`GlobalExceptionHandler`), y sin detalles internos.
+- **El panel no da el rol Administrador**, ni al crear ni al editar.
+- **CSP** en `next.config.ts` (solo en producción): si la web tiene que conectarse a otro dominio, se agrega ahí.
 
 ---
 
@@ -147,12 +170,18 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 - **Mercado Pago simulado** en el perfil `e2e` (`MercadoPagoGatewaySimulado`, nunca junto con `prod`): el link de pago
   vuelve a `/orders?pago-simulado=<pedido>` y la prueba llama al webhook real con el id de pago `N` (aprobado) o `-N`
   (rechazado).
+- **UAT (`uat/README.md`):** `node uat/uat.mjs levantar|cargar|guardar|volver|bajar` (`docker-compose.uat.yml`, proyecto
+  `rumba-uat`, tienda en `:3200`): base propia que persiste, sin `db/seed`, con el catálogo real cargado por la API desde
+  `uat/datos/*.csv` (fuera del repo). Pago simulado a mano (perfil `e2e`). Guion: `uat/guion.md`. Si cambian las
+  validaciones de `ProductoService`, revisar `uat/planillas.mjs` (`node --test uat/planillas.test.mjs`).
 - Las E2E usan los datos de demo (`admin@heladeria.com`, `cliente@test.com`, Pote 1/2 Kg, Palito de Crema,
   Chocolate/Vainilla/Frutilla): si cambia `db/seed`, revisar `e2e/`. Las sesiones quedan en `e2e/.auth/` (fuera del repo).
 - Selectores por rol y texto visible (`getByRole`/`getByLabel`): cambiar un texto de botón puede romper una E2E.
 - **Carga y estrés (k6, `pruebas-carga/`):** `./pruebas-carga/correr.sh catalogo|pedidos-concurrentes|hora-pico|estres`
   con el entorno E2E levantado. k6 corre en Docker dentro de la red `rumba-e2e_default`; cada escenario repone el
   stock que tocó y cierra la caja si la abrió. Resultados de referencia en `plan_pruebas.md` (sección 5).
+- **Latencia y ataques** (con el entorno E2E levantado): cargar `pruebas-carga/volumen.sql` (comando en su encabezado),
+  `node pruebas-carga/latencia.mjs` y, al final, `node pruebas-seguridad/ataques.mjs` (bloquea la IP por un minuto).
 - La API pública responde 404 a un producto sin stock: para leer stock en una prueba, usar `/api/admin/productos`.
 
 ---
@@ -160,13 +189,14 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
-- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas**.
-- Datos de demo: `db/seed/V1_1__datos_demo.sql`, solo en perfiles `local` y `docker`.
+- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores** · **V19 índice del último estado y `usuario.version_sesion`**.
+- Datos de demo: `db/seed/` (V1_1, V8_1 y V18_1), solo en perfiles `local`, `docker` y `e2e`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
   Única excepción (14 dic 2026, aprobada): a V1 se le quitó `detalle_pedido.cantidad_bochas` (la agrega V9); con ella
   una base vacía no migraba. Desarrollo arranca en 1.1 (no aplica V1) y `heladeria_test` se recreó.
 - Hibernate usa `ddl-auto: validate` (si entidad y tabla no coinciden, la API no arranca).
 - Bases previas a Flyway se registran como versión 1.1 (`baseline-on-migrate`) sin tocar datos.
+- **Los ids cambian entre bases:** en una base nueva el rol 2 es Cajero, no Cliente. Los roles se buscan siempre por nombre.
 - Tests: base vacía `heladeria_test`; Flyway crea el esquema y `test-seed.sql` carga los datos.
 
 ---

@@ -11,27 +11,23 @@ import { OrderCard } from "@/components/orders/OrderCard";
 import { AvisosClienteCard } from "@/components/orders/AvisosClienteCard";
 import { useMisPedidosEnVivo } from "@/hooks/use-mis-pedidos-en-vivo";
 import { pedidoActivo } from "@/lib/avisos-cliente";
+import { esperaTransferencia } from "@/lib/pedidos-utils";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Rumbin } from "@/components/brand/Rumbin";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/auth-context";
-import type { PedidoResponse } from "@/lib/types";
 import { formatPrice } from "@/lib/cart-utils";
+import { leerUltimoPedido, olvidarUltimoPedido, resultadoDelPago, type UltimoPedido } from "@/lib/ultimo-pedido";
 
 export default function OrdersPage() {
   const { user, isAuthenticated, isReady } = useAuth();
   const isStaff = user?.rol === "ADMINISTRADOR" || user?.rol === "CAJERO";
-  const [lastOrder, setLastOrder] = useState<{ order: PedidoResponse; paymentPending: boolean } | null>(null);
+  const [lastOrder, setLastOrder] = useState<UltimoPedido | null>(null);
   useEffect(() => {
-    const stored = localStorage.getItem("rumba-habana-last-order");
-    if (stored) {
-      try {
-        // La lectura ocurre solo en cliente para evitar diferencias de hidratación.
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setLastOrder(JSON.parse(stored));
-      } catch { localStorage.removeItem("rumba-habana-last-order"); }
-    }
+    // La lectura ocurre solo en cliente para evitar diferencias de hidratación.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setLastOrder(leerUltimoPedido());
   }, []);
   const habilitado = isReady && isAuthenticated && !isStaff;
   const conectado = useMisPedidosEnVivo(habilitado);
@@ -43,6 +39,15 @@ export default function OrdersPage() {
     refetchInterval: (q) => (q.state.data?.some(pedidoActivo) ? 30_000 : false),
   });
   const activo = orders.find(pedidoActivo);
+  // The saved copy is from before paying: the live order says whether the payment went through.
+  const lastOrderVivo = orders.find((o) => o.idPedido === lastOrder?.order.idPedido);
+  const pagoPendiente = !!lastOrder?.paymentPending && (!lastOrderVivo || resultadoDelPago(lastOrderVivo) !== "pagado");
+
+  const faltaTransferir = !!lastOrder && esperaTransferencia(lastOrderVivo ?? lastOrder.order);
+  const titulo = faltaTransferir ? "¡Registramos tu pedido!"
+    : pagoPendiente ? "Pedido creado, pago pendiente" : "¡Listo, ya estamos con tu pedido!";
+  // A transfer order that was cancelled has nothing to confirm: its card already says so.
+  const mostrarConfirmacion = !!lastOrder && (lastOrder.paymentPending || !lastOrderVivo || resultadoDelPago(lastOrderVivo) !== "fallido");
 
   if (isStaff) {
     return (
@@ -62,13 +67,14 @@ export default function OrdersPage() {
       <PageContainer className="py-10">
         <h1 className="text-headline">Mis pedidos</h1>
         <p className="mt-2 text-muted-foreground">Seguí y revisá tus pedidos recientes.</p>
-        {lastOrder && <div className="mt-6 flex items-center gap-5 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
-          {!lastOrder.paymentPending && <Rumbin pose="festejando" alto={104} alt="Rumbín festeja tu pedido" className="hidden h-[104px] w-auto shrink-0 sm:block" />}
+        {lastOrder && mostrarConfirmacion && <div className="mt-6 flex items-center gap-5 rounded-2xl border border-primary/30 bg-card p-5 shadow-soft">
+          {!pagoPendiente && !faltaTransferir && <Rumbin pose="festejando" alto={104} alt="Rumbín festeja tu pedido" className="hidden h-[104px] w-auto shrink-0 sm:block" />}
           <div>
-          <p className="font-display text-lg font-semibold">{lastOrder.paymentPending ? "Pedido creado, pago pendiente" : "¡Listo, ya estamos con tu pedido!"}</p>
+          <p className="font-display text-lg font-semibold">{titulo}</p>
           <p className="mt-1 text-sm text-muted-foreground">Pedido #{lastOrder.order.idPedido} · Seguimiento: <strong className="text-foreground">{lastOrder.order.numeroSeguimiento ?? `RH-${lastOrder.order.idPedido}`}</strong> · {formatPrice(lastOrder.order.total)}</p>
-          {lastOrder.paymentPending && <p className="mt-2 text-sm text-muted-foreground">Si Mercado Pago rechazó o canceló el pago, tu carrito sigue disponible para intentar nuevamente.</p>}
-          <button type="button" className="mt-3 text-sm font-medium text-primary underline" onClick={() => { localStorage.removeItem("rumba-habana-last-order"); setLastOrder(null); }}>Cerrar confirmación</button>
+          {faltaTransferir && <p className="mt-2 text-sm text-muted-foreground">Falta que transfieras y nos mandes el comprobante por WhatsApp. Los datos están abajo, en tu pedido.</p>}
+          {pagoPendiente && <p className="mt-2 text-sm text-muted-foreground">Si Mercado Pago rechazó o canceló el pago, tu carrito sigue disponible para intentar nuevamente.</p>}
+          <button type="button" className="mt-3 text-sm font-medium text-primary underline" onClick={() => { olvidarUltimoPedido(); setLastOrder(null); }}>Cerrar confirmación</button>
           </div>
         </div>}
 

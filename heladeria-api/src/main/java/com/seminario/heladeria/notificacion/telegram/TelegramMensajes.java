@@ -73,6 +73,7 @@ public final class TelegramMensajes {
 
     static String pago(AvisoPedidoResponse a) {
         if ("mercado_pago".equals(a.metodoPago())) return "Mercado Pago, <b>pagado</b>";
+        if ("transferencia".equals(a.metodoPago())) return "Transferencia, <b>confirmada</b>";
         if ("efectivo".equals(a.metodoPago())) return "Efectivo, <b>a cobrar</b>";
         return a.metodoPago() == null ? "sin pago" : esc(a.metodoPago());
     }

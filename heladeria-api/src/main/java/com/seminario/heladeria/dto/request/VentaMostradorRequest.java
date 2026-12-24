@@ -1,5 +1,6 @@
 package com.seminario.heladeria.dto.request;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;
@@ -30,6 +31,7 @@ public class VentaMostradorRequest {
     private ReceptorRequest receptor;
 
     @NotEmpty(message = "La venta debe tener al menos un producto") @Valid
+    @Size(max = 100, message = "La venta admite hasta 100 productos distintos")
     private List<PedidoRequest.DetalleRequest> detalles;
 
     public String getMetodoPago() { return metodoPago; }

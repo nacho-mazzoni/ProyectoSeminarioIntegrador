@@ -11,6 +11,9 @@ import java.time.Instant;
 import java.util.List;
 
 public interface DetallePedidoRepository extends JpaRepository<DetallePedido, Long> {
+
+    /** Of many orders in one query, for the lists. */
+    List<DetallePedido> findByPedidoIdPedidoIn(java.util.Collection<Long> idsPedido);
     List<DetallePedido> findByPedidoIdPedido(Long idPedido);
     void deleteByPedidoIdPedido(Long idPedido);
 

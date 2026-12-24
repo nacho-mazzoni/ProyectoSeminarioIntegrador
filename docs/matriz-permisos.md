@@ -1,17 +1,25 @@
-# Matriz de Permisos
+# Matriz de permisos
 
-| Módulo/acción | Cliente | Cajero | Administrador |
-|---|---:|---:|---:|
-| Catálogo público | Sí | Sí | Sí |
-| Carrito y checkout | Sí | No | No |
-| Mis pedidos y direcciones | Sí | No | No |
-| Crear/cancelar pedidos propios | Sí | No | No |
-| Gestionar estados de pedidos | No | Sí | Sí |
-| Gestionar productos | No | Sí | Sí |
-| Gestionar promociones | No | Sí | Sí |
-| Gestionar sabores y adicionales | No | No | Sí |
-| Gestionar categorías y zonas | No | No | Sí |
-| Gestionar usuarios y roles | No | No | Sí |
-| Dashboard y reportes | No | No | Sí |
+| Módulo / acción | Visitante | Cliente | Cajero | Administrador |
+|---|:-:|:-:|:-:|:-:|
+| Ver menú, sabores y precios | Sí | Sí | Sí | Sí |
+| Carrito, compra, direcciones y "Mis pedidos" | No | Sí | No | No |
+| Cancelar un pedido propio | No | Sí | No | No |
+| Mostrador, gustos y venta | No | No | Sí | Sí |
+| Abrir caja, retiros y cierre | No | No | Sí | Sí |
+| Historial de cajas cerradas | No | No | No | Sí |
+| Tomar, avanzar y cancelar pedidos; confirmar transferencias | No | No | Sí | Sí |
+| Decidir si una venta se factura | No | No | Sí | Sí |
+| Bandeja de facturas y reintentos | No | No | No | Sí |
+| Marcar entrada y salida propias | No | No | Sí | Sí |
+| Ver y corregir horas de todos | No | No | No | Sí |
+| Productos y promociones | No | No | Sí (*) | Sí |
+| Sabores, stock, adicionales, categorías y zonas | No | No | No | Sí |
+| Usuarios (cajeros y clientes) | No | No | No | Sí |
+| Crear administradores | No | No | No | No: `deploy/crear-admin.sh` |
+| Dashboard y reportes | No | No | No | Sí |
 
-Las restricciones se aplican en backend mediante las reglas de Spring Security y en frontend mediante `AdminGate` y la navegación por rol. La autorización del backend es la fuente efectiva de seguridad.
+(*) La API se lo permite, pero el menú del cajero solo muestra Mostrador, Caja y Pedidos.
+
+La autorización que vale es la del servidor (`SecurityConfig`); el menú por rol y `AdminGate` solo acomodan la pantalla.
+Nadie puede cambiar su propio rol ni desactivarse. Cambiar una contraseña cierra las sesiones abiertas de esa cuenta.

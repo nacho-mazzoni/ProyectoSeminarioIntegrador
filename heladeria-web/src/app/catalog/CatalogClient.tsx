@@ -12,21 +12,17 @@ import { ProductGrid } from "@/components/products/ProductGrid";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { agruparPorTipo, getTipo, GRUPOS } from "@/lib/tipos-helado";
 import { cn } from "@/lib/utils";
 
 export function CatalogClient() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const { isAuthenticated } = useAuth();
-  const categoriaParam = searchParams.get("categoria");
+  const tipoParam = searchParams.get("tipo");
   const [term, setTerm] = useState("");
   // Typing stays instant; the grid re-filters at low priority.
   const deferredTerm = useDeferredValue(term);
-
-  const { data: categories = [] } = useQuery({
-    queryKey: ["categories"],
-    queryFn: api.categorias.listar,
-  });
 
   const { data: products = [], isLoading, error } = useQuery({
     queryKey: ["products"],
@@ -35,20 +31,29 @@ export function CatalogClient() {
 
   const filtered = useMemo(() => {
     return products.filter((p) => {
-      const matchesCat = !categoriaParam || p.categoria.idCategoria === Number(categoriaParam);
+      const matchesTipo = !tipoParam || getTipo(p.categoria.nombre).id === tipoParam;
       const matchesTerm =
         !deferredTerm.trim() ||
         p.nombre.toLowerCase().includes(deferredTerm.toLowerCase());
-      return matchesCat && matchesTerm;
+      return matchesTipo && matchesTerm;
     });
-  }, [products, categoriaParam, deferredTerm]);
+  }, [products, tipoParam, deferredTerm]);
 
-  const setCategory = (id?: string) => {
+  const tipos = useMemo(() => agruparPorTipo(products), [products]);
+  const grupos = useMemo(() => {
+    const visibles = agruparPorTipo(filtered);
+    return GRUPOS.map((g) => ({
+      ...g,
+      productos: visibles.filter((t) => t.grupo === g.id).flatMap((t) => t.productos),
+    })).filter((g) => g.productos.length > 0);
+  }, [filtered]);
+
+  const setTipo = (id?: string) => {
     const params = new URLSearchParams(searchParams.toString());
     if (id) {
-      params.set("categoria", id);
+      params.set("tipo", id);
     } else {
-      params.delete("categoria");
+      params.delete("tipo");
     }
     const qs = params.toString();
     router.replace(qs ? `/catalog?${qs}` : "/catalog", { scroll: false });
@@ -67,9 +72,10 @@ export function CatalogClient() {
       )}
 
       <div className="max-w-2xl space-y-3 animate-fade-up">
-        <p className="eyebrow eyebrow-rule">Menú</p>
         <h1 className="text-headline">Nuestro menú</h1>
-        <p className="text-muted-foreground">Cada sabor es elaborado fresco, en pequeños lotes.</p>
+        <p className="text-muted-foreground">Elegí un producto y combiná los sabores en el paso siguiente.{" "}
+          <Link href="/sabores" className="font-medium text-foreground underline underline-offset-4">Ver los sabores</Link>
+        </p>
       </div>
 
       <div className="sticky top-16 z-20 -mx-5 mt-8 bg-background/90 px-5 py-4 backdrop-blur md:top-18">
@@ -78,8 +84,8 @@ export function CatalogClient() {
           <Input
             value={term}
             onChange={(e) => setTerm(e.target.value)}
-            placeholder="Buscar sabores..."
-            aria-label="Buscar sabores"
+            placeholder="Buscar en el menú"
+            aria-label="Buscar en el menú"
             className="h-11 rounded-full pl-11 pr-10"
           />
           {term && (
@@ -95,12 +101,12 @@ export function CatalogClient() {
         </div>
 
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar por categoría">
-          <FilterPill active={!categoriaParam} onClick={() => setCategory(undefined)}>
+          <FilterPill active={!tipoParam} onClick={() => setTipo(undefined)}>
             Todos
           </FilterPill>
-          {categories.map((c) => (
-            <FilterPill key={c.idCategoria} active={categoriaParam === String(c.idCategoria)} onClick={() => setCategory(String(c.idCategoria))}>
-              {c.nombre}
+          {tipos.map((t) => (
+            <FilterPill key={t.id} active={tipoParam === t.id} onClick={() => setTipo(t.id)}>
+              {t.nombre}
             </FilterPill>
           ))}
         </div>
@@ -112,22 +118,34 @@ export function CatalogClient() {
         ) : !isLoading && filtered.length === 0 ? (
           <EmptyState
             icon={IceCreamCone}
-            title="No se encontraron sabores"
+            title="No encontramos eso en el menú"
             description="Probá con otra búsqueda o categoría."
             action={
               <Button
                 variant="outline"
                 onClick={() => {
                   setTerm("");
-                  setCategory(undefined);
+                  setTipo(undefined);
                 }}
               >
                 Limpiar filtros
               </Button>
             }
           />
+        ) : isLoading ? (
+          <ProductGrid products={[]} loading />
         ) : (
-          <ProductGrid products={filtered} loading={isLoading} priorityCount={4} />
+          <div className="space-y-14">
+            {grupos.map((g, i) => (
+              <section key={g.id} aria-labelledby={`grupo-${g.id}`} className="space-y-6">
+                <div className="space-y-1">
+                  <h2 id={`grupo-${g.id}`} className="font-display text-3xl font-semibold">{g.nombre}</h2>
+                  {!tipoParam && g.descripcion && <p className="text-muted-foreground">{g.descripcion}</p>}
+                </div>
+                <ProductGrid products={g.productos} priorityCount={i === 0 ? 4 : 0} />
+              </section>
+            ))}
+          </div>
         )}
       </div>
     </PageContainer>

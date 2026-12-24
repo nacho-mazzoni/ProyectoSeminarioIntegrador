@@ -7,6 +7,8 @@ import com.seminario.heladeria.entity.Pedido;
 import com.seminario.heladeria.exception.BusinessRuleException;
 import com.seminario.heladeria.repository.PedidoRepository;
 import com.seminario.heladeria.repository.ProductoRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.validation.Validator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,6 +30,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 @Sql("/test-seed.sql")
 class AdminServiceTest {
+
+    @Autowired private EntityManager entityManager;
+    @Autowired private Validator validator;
 
     @Autowired
     private AdminService adminService;
@@ -186,6 +191,37 @@ class AdminServiceTest {
 
         assertThat(r.getDisponible()).isFalse();
         assertThat(r.getAgotadoAuto()).isFalse();
+    }
+
+    @Test
+    void sabor_laAparienciaSeGuardaYSePuedeVolverAAutomatica() {
+        SaborRequest conColor = saborRequest("Uva", true);
+        conColor.setColor("#6b3fa0");
+        conColor.setConFruta(true);
+        var creado = adminService.crearSabor(conColor);
+
+        assertThat(creado.getColor()).isEqualTo("#6B3FA0");
+        assertThat(creado.getConFruta()).isTrue();
+        assertThat(creado.getConChips()).isFalse();
+        assertThat(creado.getConVetas()).isFalse();
+
+        // El flush valida la fila contra el CHECK de la base.
+        entityManager.flush();
+
+        var automatico = adminService.actualizarSabor(creado.getIdSabor(), saborRequest("Uva", false));
+        assertThat(automatico.getColor()).isNull();
+        assertThat(automatico.getConFruta()).isFalse();
+    }
+
+    @Test
+    void saborRequest_rechazaUnColorQueNoEsHexadecimal() {
+        SaborRequest r = saborRequest("Uva", true);
+        for (String malo : new String[] {"", "rojo", "#FFF", "#12345G", "#6B3FA0;"}) {
+            r.setColor(malo);
+            assertThat(validator.validate(r)).as(malo).extracting(v -> v.getPropertyPath().toString()).containsExactly("color");
+        }
+        r.setColor("#6B3FA0");
+        assertThat(validator.validate(r)).isEmpty();
     }
 
     @Test

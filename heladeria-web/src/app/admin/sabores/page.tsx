@@ -11,6 +11,7 @@ import { useAuth } from "@/context/auth-context";
 import { ApiError, api } from "@/services/api";
 import type { SaborResponse } from "@/lib/types";
 import { baldesAGramos, formatBaldes, formatGramos, gramosABaldes } from "@/lib/stock-utils";
+import { getSaborColor } from "@/lib/sabor-color";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,6 +21,7 @@ import { DataTable, type Columna } from "@/components/admin/DataTable";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { ProduccionDialog } from "@/components/admin/sabores/ProduccionDialog";
+import { AparienciaFields } from "@/components/admin/sabores/AparienciaFields";
 import { AjusteDialog } from "@/components/admin/sabores/AjusteDialog";
 import { HistorialDialog } from "@/components/admin/sabores/HistorialDialog";
 import {
@@ -35,11 +37,15 @@ const schema = z.object({
   gramosPorBalde: z.coerce.number().int("Debe ser un número entero").positive("Debe ser un valor positivo"),
   minimoBaldes: z.coerce.number().nonnegative("No puede ser negativo"),
   disponible: z.boolean(),
+  color: z.string().nullable(),
+  conChips: z.boolean(),
+  conVetas: z.boolean(),
+  conFruta: z.boolean(),
 });
 
 type FormData = z.infer<typeof schema>;
 
-/** Nombre, tamaño del balde y stock mínimo. El stock en sí solo cambia con producción, ajustes y ventas. */
+/** Nombre, tamaño del balde, stock mínimo y apariencia en la tienda. El stock en sí solo cambia con producción, ajustes y ventas. */
 function SaborFormDialog({
   open, onOpenChange, sabor, onSuccess,
 }: {
@@ -55,8 +61,13 @@ function SaborFormDialog({
       gramosPorBalde: sabor.gramosPorBalde,
       minimoBaldes: Number(gramosABaldes(sabor.stockMinimoGramos, sabor.gramosPorBalde).toFixed(2)),
       disponible: sabor.disponible,
+      color: sabor.color,
+      conChips: sabor.conChips,
+      conVetas: sabor.conVetas,
+      conFruta: sabor.conFruta,
     } : {
       nombre: "", gramosPorBalde: 5000, minimoBaldes: 0, disponible: true,
+      color: null, conChips: false, conVetas: false, conFruta: false,
     },
   });
 
@@ -67,6 +78,10 @@ function SaborFormDialog({
         gramosPorBalde: data.gramosPorBalde,
         stockMinimoGramos: baldesAGramos(data.minimoBaldes, data.gramosPorBalde),
         disponible: data.disponible,
+        color: data.color,
+        conChips: data.conChips,
+        conVetas: data.conVetas,
+        conFruta: data.conFruta,
       };
       return sabor ? api.admin.sabores.actualizar(sabor.idSabor, body) : api.admin.sabores.crear(body);
     },
@@ -80,12 +95,12 @@ function SaborFormDialog({
   });
 
   // eslint-disable-next-line react-hooks/incompatible-library
-  const disponible = form.watch("disponible");
+  const { disponible, nombre, color, conChips, conVetas, conFruta } = form.watch();
   const sinStock = !sabor || sabor.stockGramos <= 0;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[92dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{sabor ? "Editar sabor" : "Nuevo sabor"}</DialogTitle>
           <DialogDescription>
@@ -121,6 +136,11 @@ function SaborFormDialog({
           <p className="-mt-2 text-xs text-muted-foreground">
             Por debajo del mínimo aparece una alerta en el panel. Con 0 no se alerta.
           </p>
+          <AparienciaFields
+            nombre={nombre}
+            value={{ color, conChips, conVetas, conFruta }}
+            onChange={(apariencia) => form.reset({ ...form.getValues(), ...apariencia }, { keepErrors: true, keepDirty: true })}
+          />
           {sabor && (
             <div className="space-y-1">
               <div className="flex items-center gap-3">
@@ -227,7 +247,12 @@ export default function AdminSaboresPage() {
   const openEdit = (s: SaborResponse) => abrir(() => { setEditing(s); setDialogOpen(true); });
 
   const columnas: Columna<SaborResponse>[] = [
-    { id: "nombre", header: "Sabor", cell: (s) => <span className="font-medium">{s.nombre}</span>, orden: (s) => s.nombre.toLowerCase() },
+    { id: "nombre", header: "Sabor", cell: (s) => (
+      <span className="flex items-center gap-2 font-medium">
+        <span aria-hidden="true" style={{ backgroundColor: getSaborColor(s).fondo }} className="size-3.5 shrink-0 rounded-full ring-1 ring-chocolate/25" />
+        {s.nombre}
+      </span>
+    ), orden: (s) => s.nombre.toLowerCase() },
     {
       id: "stock",
       header: "Stock",

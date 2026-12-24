@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparCola, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { agruparCola, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import type { PedidoResponse } from "@/lib/types";
 
 function pedido(estados: string[], metodoEntrega = "retiro", fecha = "2026-12-05T10:00:00Z", id = 1): PedidoResponse {
@@ -40,6 +40,16 @@ describe("pedidos", () => {
     expect(puedeTomar({ ...pedido(["PAGADO"]), canal: "ONLINE", metodoPago: "efectivo", tomadoPor: "a@b.com" })).toBe(false);
     expect(puedeTomar({ ...pedido(["EN_PREPARACION"]), canal: "ONLINE", metodoPago: "efectivo" })).toBe(false);
     expect(puedeTomar({ ...pedido(["ENTREGADO"]), canal: "MOSTRADOR", metodoPago: "efectivo" })).toBe(false);
+  });
+
+  it("a web transfer waits for a person to confirm it before anybody can take it", () => {
+    const transferencia = { ...pedido(["PENDIENTE"]), canal: "ONLINE" as const, metodoPago: "transferencia" };
+    expect(esperaTransferencia(transferencia)).toBe(true);
+    expect(puedeTomar(transferencia)).toBe(false);
+    const confirmada = { ...transferencia, ...pedido(["PENDIENTE", "PAGADO"]) };
+    expect(esperaTransferencia(confirmada)).toBe(false);
+    expect(puedeTomar(confirmada)).toBe(true);
+    expect(esperaTransferencia({ ...transferencia, metodoPago: "mercado_pago" })).toBe(false);
   });
 
   it("groups the queue oldest first and drops cancelled orders", () => {

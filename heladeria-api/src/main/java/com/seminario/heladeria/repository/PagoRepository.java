@@ -12,6 +12,9 @@ import java.util.Optional;
 
 public interface PagoRepository extends JpaRepository<Pago, Long> {
 
+    /** Of many orders in one query, for the lists. */
+    List<Pago> findByPedidoIdPedidoIn(Collection<Long> idsPedido);
+
     /** Plain read, usable outside a transaction (responses, listings). */
     Optional<Pago> findByPedidoIdPedido(Long idPedido);
 

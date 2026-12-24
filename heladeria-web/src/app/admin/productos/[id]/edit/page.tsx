@@ -15,7 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/context/auth-context";
 import { productoSchema, type ProductoFormData } from "@/lib/product-form";
-import { ProductoConsumoFields } from "@/components/admin/ProductoConsumoFields";
+import { ProductoConsumoFijo } from "@/components/admin/ProductoConsumoFields";
 
 type FormData = ProductoFormData;
 
@@ -27,8 +27,10 @@ export default function EditProductPage() {
   const { isReady, isAuthenticated } = useAuth();
 
   const { data: product, isLoading: prodLoading } = useQuery({
-    queryKey: ["product", productId],
-    queryFn: () => api.productos.obtener(productId),
+    // The public endpoint hides paused and out-of-stock products, and those also need editing.
+    queryKey: ["admin-products"],
+    queryFn: api.admin.productos.listar,
+    select: (lista) => lista.find((p) => p.idProducto === productId),
     enabled: isReady && isAuthenticated && !isNaN(productId),
   });
 
@@ -142,15 +144,18 @@ export default function EditProductPage() {
           </div>
         </div>
 
-        <div className="space-y-2">
-          <Label htmlFor="maxSabores">Máximo de sabores</Label>
-          <Input id="maxSabores" type="number" min="0" {...form.register("maxSabores")} className="h-11" />
-          {form.formState.errors.maxSabores && (
-            <p className="text-xs text-destructive">{form.formState.errors.maxSabores.message}</p>
-          )}
-        </div>
+        {/* Scoop products take one flavor per scoop, so their maximum is part of the fixed content. */}
+        {product.maxBochas == null && (
+          <div className="space-y-2">
+            <Label htmlFor="maxSabores">Máximo de sabores</Label>
+            <Input id="maxSabores" type="number" min="0" {...form.register("maxSabores")} className="h-11" />
+            {form.formState.errors.maxSabores && (
+              <p className="text-xs text-destructive">{form.formState.errors.maxSabores.message}</p>
+            )}
+          </div>
+        )}
 
-        <ProductoConsumoFields form={form} />
+        <ProductoConsumoFijo form={form} product={product} />
 
         <div className="flex gap-3 pt-2">
           <Button type="button" variant="outline" className="" onClick={() => router.back()}>

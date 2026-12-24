@@ -18,7 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
 
 @Slf4j
 @Service
@@ -37,6 +37,8 @@ public class AdminService {
     private final StockService stockService;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
     private final ApplicationEventPublisher eventPublisher;
+    private final PagoService pagoService;
+    private final TransferenciaService transferenciaService;
 
     public AdminService(ProductoRepository productoRepository,
                         PedidoRepository pedidoRepository,
@@ -50,7 +52,9 @@ public class AdminService {
                         PedidoService pedidoService,
                         StockService stockService,
                         EstadoPedidoRegistro estadoPedidoRegistro,
-                        ApplicationEventPublisher eventPublisher) {
+                        ApplicationEventPublisher eventPublisher,
+                        PagoService pagoService,
+                        TransferenciaService transferenciaService) {
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
@@ -64,6 +68,8 @@ public class AdminService {
         this.stockService = stockService;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.eventPublisher = eventPublisher;
+        this.pagoService = pagoService;
+        this.transferenciaService = transferenciaService;
     }
 
     @Transactional(readOnly = true)
@@ -72,11 +78,10 @@ public class AdminService {
         DashboardStatsResponse stats = new DashboardStatsResponse();
 
         stats.setTotalProductos(productoRepository.count());
-        stats.setTotalPedidos(pedidoRepository.countPedidosEntregados(filtroCanal));
-        stats.setPedidosPendientes(historialEstadoRepository.countByUltimoEstado("PENDIENTE", filtroCanal));
         stats.setTotalUsuarios(usuarioRepository.count());
         stats.setIngresosMes(pedidoRepository.sumIngresosMesActual(filtroCanal));
 
+        // One pass over the history gives every count.
         List<DashboardStatsResponse.EstadoCount> pedidosPorEstado = new ArrayList<>();
         for (Object[] row : historialEstadoRepository.countPedidosByUltimoEstado(filtroCanal)) {
             pedidosPorEstado.add(new DashboardStatsResponse.EstadoCount(
@@ -85,6 +90,8 @@ public class AdminService {
             ));
         }
         stats.setPedidosPorEstado(pedidosPorEstado);
+        stats.setTotalPedidos(contar(pedidosPorEstado, "ENTREGADO"));
+        stats.setPedidosPendientes(contar(pedidosPorEstado, "PENDIENTE"));
 
         List<DashboardStatsResponse.ProductoVendido> productosMasVendidos = new ArrayList<>();
         for (Object[] row : pedidoRepository.findProductosMasVendidos(filtroCanal)) {
@@ -103,15 +110,19 @@ public class AdminService {
         return stats;
     }
 
+    private static long contar(List<DashboardStatsResponse.EstadoCount> porEstado, String estado) {
+        return porEstado.stream().filter(e -> estado.equals(e.getEstado()))
+                .mapToLong(DashboardStatsResponse.EstadoCount::getCantidad).sum();
+    }
+
     @Transactional(readOnly = true)
     public List<PedidoResponse> listarPedidos(String estado, CanalVenta canal) {
         LocalDate hoy = LocalDate.now();
         Instant desde = hoy.atStartOfDay(ZoneId.systemDefault()).toInstant();
         Instant hasta = hoy.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
         String filtro = estado == null || estado.isBlank() ? null : EstadoPedido.parse(estado).name();
-        return pedidoRepository.findAdminPedidos(desde, hasta, filtro, CanalVenta.nombreOrNull(canal)).stream()
-                .map(pedidoService::buildResponse)
-                .toList();
+        return pedidoService.buildResponses(
+                pedidoRepository.findAdminPedidos(desde, hasta, filtro, CanalVenta.nombreOrNull(canal)));
     }
 
     @Transactional(readOnly = true)
@@ -123,6 +134,7 @@ public class AdminService {
     @Transactional
     public PedidoResponse cambiarEstadoPedido(Long id, CambioEstadoRequest request, Usuario operador) {
         Pedido pedido = pedidoService.findById(id);
+        pagoService.bloquear(id);
 
         String estadoActual = historialEstadoRepository
                 .findByPedidoIdPedidoOrderByFechaHoraAsc(id)
@@ -145,6 +157,12 @@ public class AdminService {
         if (nuevo == EstadoPedido.RECHAZADO) {
             // Same as a rejected Mercado Pago payment: the order will never be prepared.
             stockService.reponerPedido(pedido.getIdPedido(), operador);
+            pagoService.cerrarTransferenciaPendiente(id, "rechazado");
+        }
+
+        if (nuevo == EstadoPedido.PAGADO && PagoService.TRANSFERENCIA.equals(pedidoService.metodoPago(id))) {
+            transferenciaService.confirmar(pedido, operador);
+            return pedidoService.buildResponse(pedido);
         }
 
         estadoPedidoRegistro.registrar(pedido, actual, nuevo, request.getMotivo(), operador);
@@ -176,7 +194,9 @@ public class AdminService {
         EstadoPedido actual = EstadoPedido.parse(ultimoEstado(id));
         String metodoPago = pedidoService.metodoPago(id);
         if (actual == EstadoPedido.PENDIENTE && !PagoService.EFECTIVO.equals(metodoPago)) {
-            throw new BusinessRuleException("El pago con Mercado Pago todavía no se acreditó");
+            throw new BusinessRuleException(PagoService.TRANSFERENCIA.equals(metodoPago)
+                    ? "Primero confirmá que llegó la transferencia"
+                    : "El pago con Mercado Pago todavía no se acreditó");
         }
         if (actual != EstadoPedido.PENDIENTE && actual != EstadoPedido.PAGADO) {
             throw new BusinessRuleException("El pedido ya está " + actual.name().toLowerCase().replace('_', ' '));
@@ -276,6 +296,7 @@ public class AdminService {
         sabor.setNombre(request.getNombre());
         sabor.setGramosPorBalde(request.getGramosPorBalde());
         sabor.setStockMinimoGramos(request.getStockMinimoGramos());
+        aplicarApariencia(sabor, request);
         sabor.setStockGramos(0);
         sabor.setDisponible(false);
         sabor.setAgotadoAuto(Boolean.TRUE.equals(request.getDisponible()));
@@ -294,6 +315,7 @@ public class AdminService {
         sabor.setNombre(request.getNombre());
         sabor.setGramosPorBalde(request.getGramosPorBalde());
         sabor.setStockMinimoGramos(request.getStockMinimoGramos());
+        aplicarApariencia(sabor, request);
 
         boolean disponible = Boolean.TRUE.equals(request.getDisponible());
         if (disponible != Boolean.TRUE.equals(sabor.getDisponible())) {
@@ -304,6 +326,14 @@ public class AdminService {
             sabor.setAgotadoAuto(false);
         }
         return SaborResponse.from(saborRepository.save(sabor));
+    }
+
+    private static void aplicarApariencia(Sabor sabor, SaborRequest request) {
+        String color = request.getColor();
+        sabor.setColor(color == null ? null : color.toUpperCase(Locale.ROOT));
+        sabor.setConChips(request.isConChips());
+        sabor.setConVetas(request.isConVetas());
+        sabor.setConFruta(request.isConFruta());
     }
 
     @Transactional
@@ -412,10 +442,11 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<UsuarioResponse> listarUsuarios() {
         List<Usuario> usuarios = usuarioRepository.findAll();
-        return usuarios.stream().map(u -> {
-            Optional<Cliente> optCliente = clienteRepository.findByIdUsuario(u.getIdUsuario());
-            return optCliente.map(UsuarioResponse::fromCliente)
-                    .orElseGet(() -> UsuarioResponse.from(u));
-        }).collect(java.util.stream.Collectors.toList());
+        java.util.Map<Long, Cliente> clientes = clienteRepository.findAll().stream()
+                .collect(java.util.stream.Collectors.toMap(Cliente::getIdUsuario, c -> c));
+        return usuarios.stream()
+                .map(u -> clientes.containsKey(u.getIdUsuario())
+                        ? UsuarioResponse.fromCliente(clientes.get(u.getIdUsuario())) : UsuarioResponse.from(u))
+                .toList();
     }
 }

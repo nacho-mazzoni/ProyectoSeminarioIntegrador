@@ -32,6 +32,19 @@ public class Sabor {
     @Column(name = "agotado_auto", nullable = false)
     private Boolean agotadoAuto = false;
 
+    /** Color en la tienda (#RRGGBB en mayusculas); NULL = automatico, segun el nombre. */
+    @Column(length = 7)
+    private String color;
+
+    @Column(name = "con_chips", nullable = false)
+    private Boolean conChips = false;
+
+    @Column(name = "con_vetas", nullable = false)
+    private Boolean conVetas = false;
+
+    @Column(name = "con_fruta", nullable = false)
+    private Boolean conFruta = false;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -71,6 +84,18 @@ public class Sabor {
 
     public Boolean getAgotadoAuto() { return agotadoAuto; }
     public void setAgotadoAuto(Boolean agotadoAuto) { this.agotadoAuto = agotadoAuto; }
+
+    public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
+
+    public Boolean getConChips() { return conChips; }
+    public void setConChips(Boolean conChips) { this.conChips = conChips; }
+
+    public Boolean getConVetas() { return conVetas; }
+    public void setConVetas(Boolean conVetas) { this.conVetas = conVetas; }
+
+    public Boolean getConFruta() { return conFruta; }
+    public void setConFruta(Boolean conFruta) { this.conFruta = conFruta; }
 
     public boolean isBajoMinimo() {
         return stockMinimoGramos > 0 && stockGramos < stockMinimoGramos;

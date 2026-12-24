@@ -18,6 +18,28 @@ public interface SaborRepository extends JpaRepository<Sabor, Long> {
     List<Sabor> findByDisponibleTrue();
 
     /**
+     * Available flavours by units ordered, both channels, without unpaid, rejected or cancelled orders.
+     * Flavours nobody ordered yet go last, by name, so a new shop also fills its display.
+     */
+    @Query(value = """
+            SELECT s.* FROM sabor s
+              LEFT JOIN (
+                SELECT ds.id_sabor, SUM(dp.cantidad) AS unidades
+                  FROM detalle_pedido_sabor ds
+                  JOIN detalle_pedido dp ON dp.id_detalle = ds.id_detalle
+                  JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado
+                          FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
+                    ON h.id_pedido = dp.id_pedido
+                 WHERE h.estado NOT IN ('PENDIENTE', 'RECHAZADO', 'CANCELADO')
+                 GROUP BY ds.id_sabor
+              ) v ON v.id_sabor = s.id_sabor
+             WHERE s.disponible = true
+             ORDER BY COALESCE(v.unidades, 0) DESC, s.nombre
+             LIMIT :limite
+            """, nativeQuery = true)
+    List<Sabor> findMasPedidos(@Param("limite") int limite);
+
+    /**
      * Descuenta gramos por una venta, solo si el sabor está disponible y alcanza el stock
      * (devuelve 0 si no). Si queda en 0, lo marca como no disponible (agotado por el sistema).
      */
