@@ -1,5 +1,6 @@
 package com.seminario.heladeria.dto.request;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.DecimalMin;
@@ -10,8 +11,10 @@ import java.time.Instant;
 public class PromocionRequest {
 
     @NotBlank(message = "El código es obligatorio")
+    @Size(max = 50, message = "El código admite hasta 50 caracteres")
     private String codigo;
 
+    @Size(max = 300, message = "La descripción admite hasta 300 caracteres")
     private String descripcion;
 
     @NotNull(message = "El porcentaje de descuento es obligatorio")

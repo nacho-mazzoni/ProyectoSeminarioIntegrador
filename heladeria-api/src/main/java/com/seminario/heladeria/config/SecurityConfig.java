@@ -49,6 +49,7 @@ public class SecurityConfig {
                 // The async dispatch of an SSE stream (on timeout/close) carries no token: the
                 // original request was already authorized.
                 .dispatcherTypeMatchers(DispatcherType.ASYNC).permitAll()
+                .requestMatchers("/api/auth/me").authenticated()
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/productos/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/categorias/**").permitAll()
@@ -76,6 +77,7 @@ public class SecurityConfig {
                 .anyRequest().hasAnyRole("CLIENTE", "CAJERO", "ADMINISTRADOR")
             )
             .oauth2ResourceServer(oauth2 -> oauth2
+                .authenticationEntryPoint(securityErrorHandler)
                 .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtConverter))
             )
             .exceptionHandling(ex -> ex

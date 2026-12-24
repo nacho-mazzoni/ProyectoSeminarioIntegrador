@@ -130,7 +130,7 @@ public class VentaMostradorService {
         List<Pedido> pedidos = idTurno != null
                 ? pedidoRepository.findByTurnoIdTurnoOrderByFechaDesc(idTurno)
                 : pedidoRepository.findByCanalAndFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(CanalVenta.MOSTRADOR, desde, hasta);
-        List<PedidoResponse> ventas = pedidos.stream().map(pedidoService::buildResponse).toList();
+        List<PedidoResponse> ventas = pedidoService.buildResponses(pedidos);
 
         Map<String, long[]> cantidades = new LinkedHashMap<>();
         Map<String, BigDecimal> totales = new LinkedHashMap<>();

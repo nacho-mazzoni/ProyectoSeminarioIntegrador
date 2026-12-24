@@ -9,6 +9,7 @@ mostrador (POS), caja, facturación ARCA y fichaje. `heladeria-api/` (Spring Boo
 - `DER SI.drawio.svg`: diagrama entidad-relación, **editar solo en draw.io**.
 - `secretos/arca/`: certificado y clave de ARCA, fuera del repo (montado en `/arca`).
 - `heladeria-web/public/brand/`, `src/app/icon.png` y `src/lib/brand-assets.generated.ts` los genera `npm run brand`.
+- Guía de uso no técnica: `docs/guia-de-uso.md`. Auditoría de la versión 1.0: `docs/auditoria-release-1.0.md`.
 - Planes por fase en `plan_*.md` (el de pruebas: `plan_pruebas.md`); detalle por módulo en `docs/agentes/`
   (ver "Reglas por módulo").
 
@@ -139,6 +140,24 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
 
 ---
 
+## Velocidad y seguridad (reglas de la auditoría 1.0)
+
+- **Toda acción responde en menos de 500 ms** con un volumen de temporada: `pruebas-carga/latencia.mjs`.
+- **Listas de pedidos:** `PedidoService.buildResponses(lista)`, nunca `buildResponse` en un bucle (una consulta por fila).
+- **Nada externo dentro de una transacción nueva:** el webhook consulta a Mercado Pago antes de abrirla
+  (`PagoService.procesarNotificacionMP` → `aplicarPagoMP`). Crear un pedido todavía llama a Mercado Pago adentro, con
+  tiempo máximo (`MPConfig`).
+- **Sesiones:** el token lleva `usuario.version_sesion`; cambiar la contraseña la sube y cierra las demás sesiones.
+- **Límites:** login 5 por cuenta y 30 por IP por minuto, 20 cuentas nuevas por IP por minuto (`LoginRateLimiter`),
+  5 pedidos web sin pagar por cliente (`app.pedidos.max-sin-pagar`), 100 líneas y 1.000 unidades por pedido
+  (`ArmadoPedido`), 10 avisos en vivo por cliente (`SseHub`).
+- **Todo DTO nuevo** lleva `@Size`/`@Max` acordes a la columna. Un pedido mal formado responde 4xx, nunca 500
+  (`GlobalExceptionHandler`), y sin detalles internos.
+- **El panel no da el rol Administrador**, ni al crear ni al editar.
+- **CSP** en `next.config.ts` (solo en producción): si la web tiene que conectarse a otro dominio, se agrega ahí.
+
+---
+
 ## Pruebas
 
 Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, verificación manual y criterios de entrega).
@@ -161,6 +180,8 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 - **Carga y estrés (k6, `pruebas-carga/`):** `./pruebas-carga/correr.sh catalogo|pedidos-concurrentes|hora-pico|estres`
   con el entorno E2E levantado. k6 corre en Docker dentro de la red `rumba-e2e_default`; cada escenario repone el
   stock que tocó y cierra la caja si la abrió. Resultados de referencia en `plan_pruebas.md` (sección 5).
+- **Latencia y ataques** (con el entorno E2E levantado): cargar `pruebas-carga/volumen.sql` (comando en su encabezado),
+  `node pruebas-carga/latencia.mjs` y, al final, `node pruebas-seguridad/ataques.mjs` (bloquea la IP por un minuto).
 - La API pública responde 404 a un producto sin stock: para leer stock en una prueba, usar `/api/admin/productos`.
 
 ---
@@ -168,8 +189,8 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
-- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores**.
-- Datos de demo: `db/seed/V1_1__datos_demo.sql`, solo en perfiles `local` y `docker`.
+- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores** · **V19 índice del último estado y `usuario.version_sesion`**.
+- Datos de demo: `db/seed/` (V1_1, V8_1 y V18_1), solo en perfiles `local`, `docker` y `e2e`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
   Única excepción (14 dic 2026, aprobada): a V1 se le quitó `detalle_pedido.cantidad_bochas` (la agrega V9); con ella
   una base vacía no migraba. Desarrollo arranca en 1.1 (no aplica V1) y `heladeria_test` se recreó.

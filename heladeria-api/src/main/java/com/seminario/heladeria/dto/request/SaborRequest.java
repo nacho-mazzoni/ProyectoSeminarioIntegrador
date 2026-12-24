@@ -1,5 +1,6 @@
 package com.seminario.heladeria.dto.request;
 
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -10,6 +11,7 @@ import jakarta.validation.constraints.PositiveOrZero;
 public class SaborRequest {
 
     @NotBlank(message = "El nombre es obligatorio")
+    @Size(max = 150, message = "El nombre admite hasta 150 caracteres")
     private String nombre;
 
     @NotNull(message = "Indicá los gramos por balde") @Positive(message = "Debe ser un valor positivo")

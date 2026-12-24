@@ -1,5 +1,7 @@
 package com.seminario.heladeria.dto.request;
 
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -20,6 +22,7 @@ public class PedidoRequest {
     private String metodoPago;
 
     @NotEmpty(message = "El pedido debe tener al menos un producto") @Valid
+    @Size(max = 100, message = "El pedido admite hasta 100 productos distintos")
     private List<DetalleRequest> detalles;
 
     public String getMetodoEntrega() { return metodoEntrega; }
@@ -44,9 +47,12 @@ public class PedidoRequest {
 
         @NotNull(message = "La cantidad es obligatoria")
         @Positive(message = "La cantidad debe ser positiva")
+        @Max(value = 1000, message = "Se pueden pedir hasta 1000 unidades por producto")
         private Integer cantidad;
 
+        @Size(max = 50, message = "Demasiados sabores")
         private List<Long> idsSabor;
+        @Size(max = 50, message = "Demasiados adicionales")
         private List<Long> idsAdicional;
 
         /**

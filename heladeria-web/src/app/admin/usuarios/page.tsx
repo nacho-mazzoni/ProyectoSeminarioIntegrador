@@ -18,6 +18,8 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Label } from "@/components/ui/label";
 import type { UsuarioResponse } from "@/lib/types";
 
+/** Administrators are only created on the server (deploy/crear-admin.sh): the panel does not offer the role. */
+const esAdmin = (rol?: string) => rol?.trim().toUpperCase() === "ADMINISTRADOR";
 const roleLabels: Record<string, string> = { CLIENTE: "Cliente", CAJERO: "Cajero", ADMINISTRADOR: "Administrador" };
 /** The API sends the user role as ADMINISTRADOR but the role list as "Administrador": compare ignoring case. */
 const sameRole = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
@@ -72,7 +74,7 @@ export default function AdminUsuariosPage() {
   const openNew = () => {
     setEditingId(null);
     setFieldErrors({});
-    setForm({ email: "", password: "", idRol: roles[0] ? String(roles[0].idRol) : "" });
+    setForm({ email: "", password: "", idRol: String(roles.find((r) => sameRole(r.nombreRol, "Cajero"))?.idRol ?? "") });
     setDialogOpen(true);
   };
   const openEdit = (usuario: typeof usuarios[number]) => {
@@ -99,7 +101,7 @@ export default function AdminUsuariosPage() {
           disabled={roleMutation.isPending || u.idUsuario === user?.idUsuario}
         >
           <SelectTrigger className="h-8 w-44" aria-label={`Rol de ${u.email}`}><SelectValue /></SelectTrigger>
-          <SelectContent>{roles.map((role) => <SelectItem key={role.idRol} value={role.nombreRol}>{roleLabels[role.nombreRol.toUpperCase()] ?? role.nombreRol}</SelectItem>)}</SelectContent>
+          <SelectContent>{roles.filter((role) => !esAdmin(role.nombreRol) || esAdmin(u.rol)).map((role) => <SelectItem key={role.idRol} value={role.nombreRol}>{roleLabels[role.nombreRol.toUpperCase()] ?? role.nombreRol}</SelectItem>)}</SelectContent>
         </Select>
       ),
     },
@@ -155,7 +157,7 @@ export default function AdminUsuariosPage() {
         />
       )}
       <p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4" /> Por seguridad, no podés modificar tu propio rol ni desactivar tu cuenta.</p>
-       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent><DialogHeader><DialogTitle>{editingId === null ? "Nuevo usuario" : "Editar usuario"}</DialogTitle><DialogDescription>La contraseña se envía al servidor y nunca se muestra en texto plano después de guardar.</DialogDescription></DialogHeader><div className="space-y-4"><div className="space-y-2"><Label htmlFor="usuario-email">Email</Label><Input id="usuario-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required aria-invalid={!!fieldErrors.email} />{fieldErrors.email && <p className="text-xs text-destructive">{fieldErrors.email}</p>}</div><div className="space-y-2"><Label htmlFor="usuario-password">Contraseña temporal</Label><Input id="usuario-password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={editingId === null ? "Mínimo 8 caracteres, letras y números" : "Dejar vacío para conservarla"} required={editingId === null} aria-invalid={!!fieldErrors.password} />{fieldErrors.password && <p className="text-xs text-destructive">{fieldErrors.password}</p>}</div><div className="space-y-2"><Label>Rol</Label><Select value={form.idRol} onValueChange={(idRol) => setForm({ ...form, idRol })}><SelectTrigger aria-invalid={!!fieldErrors.idRol}><SelectValue placeholder="Seleccionar rol" /></SelectTrigger><SelectContent>{roles.map((role) => <SelectItem key={role.idRol} value={String(role.idRol)}>{roleLabels[role.nombreRol] ?? role.nombreRol}</SelectItem>)}</SelectContent></Select>{fieldErrors.idRol && <p className="text-xs text-destructive">{fieldErrors.idRol}</p>}</div></div><DialogFooter><Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !form.email || (editingId === null && !form.password) || !form.idRol} >{saveMutation.isPending ? "Guardando..." : "Guardar usuario"}</Button></DialogFooter></DialogContent></Dialog>
+       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}><DialogContent><DialogHeader><DialogTitle>{editingId === null ? "Nuevo usuario" : "Editar usuario"}</DialogTitle><DialogDescription>La contraseña se envía al servidor y nunca se muestra en texto plano después de guardar.</DialogDescription></DialogHeader><div className="space-y-4"><div className="space-y-2"><Label htmlFor="usuario-email">Email</Label><Input id="usuario-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} required aria-invalid={!!fieldErrors.email} />{fieldErrors.email && <p className="text-xs text-destructive">{fieldErrors.email}</p>}</div><div className="space-y-2"><Label htmlFor="usuario-password">Contraseña temporal</Label><Input id="usuario-password" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder={editingId === null ? "Mínimo 8 caracteres, letras y números" : "Dejar vacío para conservarla"} required={editingId === null} aria-invalid={!!fieldErrors.password} />{fieldErrors.password && <p className="text-xs text-destructive">{fieldErrors.password}</p>}</div><div className="space-y-2"><Label>Rol</Label><Select value={form.idRol} onValueChange={(idRol) => setForm({ ...form, idRol })}><SelectTrigger aria-invalid={!!fieldErrors.idRol}><SelectValue placeholder="Seleccionar rol" /></SelectTrigger><SelectContent>{roles.filter((role) => !esAdmin(role.nombreRol) || esAdmin(usuarios.find((u) => u.idUsuario === editingId)?.rol)).map((role) => <SelectItem key={role.idRol} value={String(role.idRol)}>{roleLabels[role.nombreRol] ?? role.nombreRol}</SelectItem>)}</SelectContent></Select>{fieldErrors.idRol && <p className="text-xs text-destructive">{fieldErrors.idRol}</p>}</div></div><DialogFooter><Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !form.email || (editingId === null && !form.password) || !form.idRol} >{saveMutation.isPending ? "Guardando..." : "Guardar usuario"}</Button></DialogFooter></DialogContent></Dialog>
     </div>
   );
 }

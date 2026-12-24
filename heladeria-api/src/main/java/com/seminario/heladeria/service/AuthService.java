@@ -28,6 +28,7 @@ public class AuthService {
     private final RolRepository rolRepository;
     private final JwtTokenProvider tokenProvider;
     private final PasswordEncoder passwordEncoder;
+    private final String claveFicticia;
 
     public AuthService(UsuarioRepository usuarioRepository,
                        ClienteRepository clienteRepository,
@@ -39,12 +40,15 @@ public class AuthService {
         this.rolRepository = rolRepository;
         this.tokenProvider = tokenProvider;
         this.passwordEncoder = passwordEncoder;
+        this.claveFicticia = passwordEncoder.encode("sin-usuario");
     }
 
     public AuthResponse login(LoginRequest request) {
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(() -> {
+                    // Same work as a wrong password: the response time must not tell which e-mails exist.
+                    passwordEncoder.matches(request.getPassword(), claveFicticia);
                     log.error("Intento de login con email no registrado: {}", request.getEmail());
                     return new BusinessRuleException("Credenciales inválidas");
                 });
@@ -106,6 +110,7 @@ public class AuthService {
                 .orElseGet(() -> UsuarioResponse.from(usuario));
     }
 
+    /** Changes the password and closes the sessions open everywhere else (see {@link #nuevoToken}). */
     @Transactional
     public void cambiarPassword(Usuario usuario, String passwordActual, String passwordNueva) {
         if (!passwordEncoder.matches(passwordActual, usuario.getClave())) {
@@ -113,7 +118,13 @@ public class AuthService {
             throw new BusinessRuleException("La contraseña actual no es correcta");
         }
         usuario.setClave(passwordEncoder.encode(passwordNueva));
+        usuario.cerrarSesiones();
         usuarioRepository.save(usuario);
+    }
+
+    /** A token for this browser, so the person who just changed the password stays logged in. */
+    public String nuevoToken(Usuario usuario) {
+        return tokenProvider.generateToken(usuario);
     }
 
     @Transactional

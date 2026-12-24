@@ -60,8 +60,7 @@ public class PedidoController {
             @AuthenticationPrincipal Usuario usuario) {
         var cliente = clienteService.findById(usuario.getIdUsuario());
         var pedidos = pedidoService.findByCliente(cliente.getIdUsuario());
-        var responses = pedidos.stream()
-                .map(pedidoService::buildResponse)
+        var responses = pedidoService.buildResponses(pedidos).stream()
                 .map(PedidoResponse::paraCliente)
                 .toList();
         return ResponseEntity.ok(responses);

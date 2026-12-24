@@ -19,7 +19,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 
 @Slf4j
 @Service
@@ -79,11 +78,10 @@ public class AdminService {
         DashboardStatsResponse stats = new DashboardStatsResponse();
 
         stats.setTotalProductos(productoRepository.count());
-        stats.setTotalPedidos(pedidoRepository.countPedidosEntregados(filtroCanal));
-        stats.setPedidosPendientes(historialEstadoRepository.countByUltimoEstado("PENDIENTE", filtroCanal));
         stats.setTotalUsuarios(usuarioRepository.count());
         stats.setIngresosMes(pedidoRepository.sumIngresosMesActual(filtroCanal));
 
+        // One pass over the history gives every count.
         List<DashboardStatsResponse.EstadoCount> pedidosPorEstado = new ArrayList<>();
         for (Object[] row : historialEstadoRepository.countPedidosByUltimoEstado(filtroCanal)) {
             pedidosPorEstado.add(new DashboardStatsResponse.EstadoCount(
@@ -92,6 +90,8 @@ public class AdminService {
             ));
         }
         stats.setPedidosPorEstado(pedidosPorEstado);
+        stats.setTotalPedidos(contar(pedidosPorEstado, "ENTREGADO"));
+        stats.setPedidosPendientes(contar(pedidosPorEstado, "PENDIENTE"));
 
         List<DashboardStatsResponse.ProductoVendido> productosMasVendidos = new ArrayList<>();
         for (Object[] row : pedidoRepository.findProductosMasVendidos(filtroCanal)) {
@@ -110,15 +110,19 @@ public class AdminService {
         return stats;
     }
 
+    private static long contar(List<DashboardStatsResponse.EstadoCount> porEstado, String estado) {
+        return porEstado.stream().filter(e -> estado.equals(e.getEstado()))
+                .mapToLong(DashboardStatsResponse.EstadoCount::getCantidad).sum();
+    }
+
     @Transactional(readOnly = true)
     public List<PedidoResponse> listarPedidos(String estado, CanalVenta canal) {
         LocalDate hoy = LocalDate.now();
         Instant desde = hoy.atStartOfDay(ZoneId.systemDefault()).toInstant();
         Instant hasta = hoy.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
         String filtro = estado == null || estado.isBlank() ? null : EstadoPedido.parse(estado).name();
-        return pedidoRepository.findAdminPedidos(desde, hasta, filtro, CanalVenta.nombreOrNull(canal)).stream()
-                .map(pedidoService::buildResponse)
-                .toList();
+        return pedidoService.buildResponses(
+                pedidoRepository.findAdminPedidos(desde, hasta, filtro, CanalVenta.nombreOrNull(canal)));
     }
 
     @Transactional(readOnly = true)
@@ -438,10 +442,11 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<UsuarioResponse> listarUsuarios() {
         List<Usuario> usuarios = usuarioRepository.findAll();
-        return usuarios.stream().map(u -> {
-            Optional<Cliente> optCliente = clienteRepository.findByIdUsuario(u.getIdUsuario());
-            return optCliente.map(UsuarioResponse::fromCliente)
-                    .orElseGet(() -> UsuarioResponse.from(u));
-        }).collect(java.util.stream.Collectors.toList());
+        java.util.Map<Long, Cliente> clientes = clienteRepository.findAll().stream()
+                .collect(java.util.stream.Collectors.toMap(Cliente::getIdUsuario, c -> c));
+        return usuarios.stream()
+                .map(u -> clientes.containsKey(u.getIdUsuario())
+                        ? UsuarioResponse.fromCliente(clientes.get(u.getIdUsuario())) : UsuarioResponse.from(u))
+                .toList();
     }
 }

@@ -1,6 +1,5 @@
 package com.seminario.heladeria.repository;
 
-import com.seminario.heladeria.dto.response.DashboardResponse;
 import com.seminario.heladeria.dto.response.ReporteIngresosResponse;
 import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.Pedido;
@@ -17,6 +16,8 @@ import java.util.List;
 /**
  * Report and dashboard queries take an optional {@code canal} filter ("ONLINE" / "MOSTRADOR"
  * for native queries, {@link CanalVenta} for JPQL): null means every channel.
+ * <p>ENTREGADO is a final state ({@code AdminService.validarTransicion}), so a delivered order is one with that row in
+ * its history: reports read it through {@code idx_historial_entregado} (V19) and never sort the whole history.
  */
 public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findByClienteIdUsuarioOrderByFechaDesc(Long idUsuario);
@@ -32,8 +33,8 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
      */
     @Query(value = """
         SELECT p.* FROM pedido p
-        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
-          ON h.id_pedido = p.id_pedido
+        JOIN LATERAL (SELECT e.estado FROM historial_estado e WHERE e.id_pedido = p.id_pedido
+                      ORDER BY e.fecha_hora DESC, e.id_hist DESC LIMIT 1) h ON true
         WHERE ((p.fecha >= :desde AND p.fecha < :hasta)
             OR (p.fecha < :desde AND p.canal = 'ONLINE' AND h.estado NOT IN ('ENTREGADO', 'CANCELADO', 'RECHAZADO')
                 AND EXISTS (SELECT 1 FROM pago pg WHERE pg.id_pedido = p.id_pedido AND pg.metodo_pago = 'transferencia')))
@@ -49,14 +50,24 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
      */
     @Query(value = """
         SELECT p.* FROM pedido p
-        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
-          ON h.id_pedido = p.id_pedido
+        JOIN LATERAL (SELECT e.estado FROM historial_estado e WHERE e.id_pedido = p.id_pedido
+                      ORDER BY e.fecha_hora DESC, e.id_hist DESC LIMIT 1) h ON true
         JOIN pago pg ON pg.id_pedido = p.id_pedido
         WHERE p.canal = 'ONLINE' AND p.id_tomado_por IS NULL AND p.fecha >= :desde
           AND (h.estado = 'PAGADO' OR (h.estado = 'PENDIENTE' AND pg.metodo_pago = 'efectivo'))
         ORDER BY p.fecha
         """, nativeQuery = true)
     List<Pedido> findAvisosPendientes(@Param("desde") Instant desde);
+
+    /** Web orders of a customer that still wait for the money and hold stock meanwhile. */
+    @Query(value = """
+        SELECT COUNT(*) FROM pedido p JOIN pago pg ON pg.id_pedido = p.id_pedido
+        WHERE p.id_cliente = :idCliente AND pg.estado_pago = 'pendiente'
+          AND pg.metodo_pago IN ('mercado_pago', 'transferencia')
+          AND (SELECT h.estado FROM historial_estado h WHERE h.id_pedido = p.id_pedido
+                ORDER BY h.fecha_hora DESC, h.id_hist DESC LIMIT 1) = 'PENDIENTE'
+        """, nativeQuery = true)
+    long countSinPagar(@Param("idCliente") Long idCliente);
 
     /** Takes an online order only if nobody took it yet: returns 1 for the winner, 0 otherwise. */
     @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true, clearAutomatically = false)
@@ -90,17 +101,13 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query(value = """
         SELECT p.* FROM pedido p
-        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-              FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
-          ON h.id_pedido = p.id_pedido
+        JOIN historial_estado h ON h.id_pedido = p.id_pedido
         WHERE h.estado = 'ENTREGADO' AND h.fecha_hora BETWEEN :desde AND :hasta
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         ORDER BY p.fecha DESC
         """, countQuery = """
         SELECT COUNT(*) FROM pedido p
-        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-              FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
-          ON h.id_pedido = p.id_pedido
+        JOIN historial_estado h ON h.id_pedido = p.id_pedido
         WHERE h.estado = 'ENTREGADO' AND h.fecha_hora BETWEEN :desde AND :hasta
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         """, nativeQuery = true)
@@ -109,29 +116,15 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query(value = """
         SELECT COALESCE(SUM(p.total), 0) FROM pedido p
-        WHERE p.id_pedido IN (
-          SELECT latest.id_pedido FROM (
-            SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-            FROM historial_estado
-            ORDER BY id_pedido, fecha_hora DESC, id_hist DESC
-          ) latest
-          WHERE latest.estado = 'ENTREGADO'
-        )
-          AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
+        JOIN historial_estado h ON h.id_pedido = p.id_pedido AND h.estado = 'ENTREGADO'
+        WHERE CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar)
         """, nativeQuery = true)
     BigDecimal sumIngresosSinCancelados(@Param("canal") String canal);
 
     @Query(value = """
         SELECT COALESCE(SUM(p.total), 0) FROM pedido p
-        WHERE p.id_pedido IN (
-          SELECT latest.id_pedido FROM (
-            SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-            FROM historial_estado
-            ORDER BY id_pedido, fecha_hora DESC, id_hist DESC
-          ) latest
-          WHERE latest.estado = 'ENTREGADO'
-            AND latest.fecha_hora BETWEEN :desde AND :hasta
-        )
+        JOIN historial_estado h ON h.id_pedido = p.id_pedido AND h.estado = 'ENTREGADO'
+        WHERE h.fecha_hora BETWEEN :desde AND :hasta
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         """, nativeQuery = true)
     BigDecimal sumIngresosByFechaBetween(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
@@ -139,11 +132,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query(value = """
         SELECT COUNT(*) FROM pedido p
-        JOIN (
-          SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-          FROM historial_estado
-          ORDER BY id_pedido, fecha_hora DESC, id_hist DESC
-        ) latest ON latest.id_pedido = p.id_pedido
+        JOIN historial_estado latest ON latest.id_pedido = p.id_pedido
         WHERE latest.estado = 'ENTREGADO'
           AND latest.fecha_hora BETWEEN :desde AND :hasta
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
@@ -156,11 +145,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                COALESCE(SUM(p.total), 0) AS total,
                COUNT(p.id_pedido) AS cantidad
         FROM pedido p
-        JOIN (
-          SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-          FROM historial_estado
-          ORDER BY id_pedido, fecha_hora DESC, id_hist DESC
-        ) latest ON latest.id_pedido = p.id_pedido AND latest.estado = 'ENTREGADO'
+        JOIN historial_estado latest ON latest.id_pedido = p.id_pedido AND latest.estado = 'ENTREGADO'
         WHERE latest.fecha_hora BETWEEN :desde AND :hasta
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         GROUP BY to_char(latest.fecha_hora, 'YYYY-MM-DD')
@@ -170,20 +155,30 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                                                                           @Param("hasta") Instant hasta,
                                                                           @Param("canal") String canal);
 
-    @Query("SELECT new com.seminario.heladeria.dto.response.DashboardResponse$TopProducto(" +
-           "pr.nombre, COALESCE(SUM(dp.cantidad), 0)) " +
-           "FROM DetallePedido dp JOIN dp.producto pr JOIN dp.pedido pe " +
-           "WHERE EXISTS (SELECT h.idHist FROM HistorialEstado h WHERE h.pedido = pe AND h.estado = 'ENTREGADO' AND h.fechaHora = (SELECT MAX(h2.fechaHora) FROM HistorialEstado h2 WHERE h2.pedido = pe)) " +
-           "AND (:canal IS NULL OR pe.canal = :canal) " +
-           "GROUP BY pr.idProducto, pr.nombre ORDER BY SUM(dp.cantidad) DESC")
-    List<DashboardResponse.TopProducto> findTopProductos(@Param("canal") CanalVenta canal, Pageable pageable);
+    /** Rows of [name, units] of delivered orders, best sellers first. */
+    @Query(value = """
+        SELECT pr.nombre, SUM(dp.cantidad)
+        FROM detalle_pedido dp
+        JOIN producto pr ON pr.id_producto = dp.id_producto
+        JOIN pedido p ON p.id_pedido = dp.id_pedido
+        JOIN historial_estado h ON h.id_pedido = dp.id_pedido AND h.estado = 'ENTREGADO'
+        WHERE CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar)
+        GROUP BY pr.id_producto, pr.nombre ORDER BY SUM(dp.cantidad) DESC
+        """, nativeQuery = true)
+    List<Object[]> findTopProductos(@Param("canal") String canal, Pageable pageable);
 
-    @Query("SELECT new com.seminario.heladeria.dto.response.DashboardResponse$TopSabor(" +
-           "s.nombre, SUM(dps.bochas)) FROM DetallePedidoSabor dps JOIN dps.sabor s JOIN dps.detallePedido dp JOIN dp.pedido pe " +
-           "WHERE EXISTS (SELECT h.idHist FROM HistorialEstado h WHERE h.pedido = pe AND h.estado = 'ENTREGADO' AND h.fechaHora = (SELECT MAX(h2.fechaHora) FROM HistorialEstado h2 WHERE h2.pedido = pe)) " +
-           "AND (:canal IS NULL OR pe.canal = :canal) " +
-           "GROUP BY s.idSabor, s.nombre ORDER BY SUM(dps.bochas) DESC")
-    List<DashboardResponse.TopSabor> findTopSabores(@Param("canal") CanalVenta canal, Pageable pageable);
+    /** Rows of [name, scoops] of delivered orders, most chosen first. */
+    @Query(value = """
+        SELECT s.nombre, SUM(dps.bochas)
+        FROM detalle_pedido_sabor dps
+        JOIN sabor s ON s.id_sabor = dps.id_sabor
+        JOIN detalle_pedido dp ON dp.id_detalle = dps.id_detalle
+        JOIN pedido p ON p.id_pedido = dp.id_pedido
+        JOIN historial_estado h ON h.id_pedido = dp.id_pedido AND h.estado = 'ENTREGADO'
+        WHERE CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar)
+        GROUP BY s.id_sabor, s.nombre ORDER BY SUM(dps.bochas) DESC
+        """, nativeQuery = true)
+    List<Object[]> findTopSabores(@Param("canal") String canal, Pageable pageable);
 
     boolean existsByDireccionIdDireccion(Long idDireccion);
 
@@ -191,9 +186,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query(value = """
         SELECT COUNT(*) FROM pedido p
-        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado
-              FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
-          ON h.id_pedido = p.id_pedido
+        JOIN historial_estado h ON h.id_pedido = p.id_pedido
         WHERE h.estado = 'ENTREGADO'
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         """, nativeQuery = true)
@@ -201,15 +194,9 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
 
     @Query(value = """
         SELECT COALESCE(SUM(p.total), 0) FROM pedido p
-        WHERE p.id_pedido IN (
-          SELECT latest.id_pedido FROM (
-            SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-            FROM historial_estado
-            ORDER BY id_pedido, fecha_hora DESC, id_hist DESC
-          ) latest
-          WHERE latest.estado = 'ENTREGADO'
-            AND date_trunc('month', latest.fecha_hora) = date_trunc('month', CURRENT_DATE)
-        )
+        JOIN historial_estado h ON h.id_pedido = p.id_pedido AND h.estado = 'ENTREGADO'
+        WHERE h.fecha_hora >= date_trunc('month', CURRENT_DATE)
+          AND h.fecha_hora < date_trunc('month', CURRENT_DATE) + interval '1 month'
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         """, nativeQuery = true)
     BigDecimal sumIngresosMesActual(@Param("canal") String canal);
@@ -229,11 +216,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         LEFT JOIN (
           SELECT p.id_pedido, p.total, latest.fecha_hora AS entrega
           FROM pedido p
-          JOIN (
-            SELECT DISTINCT ON (id_pedido) id_pedido, estado, fecha_hora
-            FROM historial_estado
-            ORDER BY id_pedido, fecha_hora DESC, id_hist DESC
-          ) latest ON latest.id_pedido = p.id_pedido AND latest.estado = 'ENTREGADO'
+          JOIN historial_estado latest ON latest.id_pedido = p.id_pedido AND latest.estado = 'ENTREGADO'
           WHERE CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar)
         ) p ON date_trunc('month', p.entrega) = m.mes
         GROUP BY m.mes
@@ -246,9 +229,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         SELECT pr.nombre, SUM(dp.cantidad) FROM detalle_pedido dp
         JOIN producto pr ON dp.id_producto = pr.id_producto
         JOIN pedido p ON p.id_pedido = dp.id_pedido
-        JOIN (SELECT DISTINCT ON (id_pedido) id_pedido, estado
-              FROM historial_estado ORDER BY id_pedido, fecha_hora DESC, id_hist DESC) h
-          ON h.id_pedido = dp.id_pedido AND h.estado = 'ENTREGADO'
+        JOIN historial_estado h ON h.id_pedido = dp.id_pedido AND h.estado = 'ENTREGADO'
         WHERE CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar)
         GROUP BY pr.nombre ORDER BY SUM(dp.cantidad) DESC LIMIT 5
         """, nativeQuery = true)

@@ -1,6 +1,6 @@
 # Plan de pruebas — Rumba Habana
 
-> Estado: **vigente** (18 dic 2026). Pruebas unitarias y de integración del backend y del frontend en marcha;
+> Estado: **vigente** (24 dic 2026, versión 1.0.0; resultados en `docs/auditoria-release-1.0.md`). Pruebas unitarias y de integración del backend y del frontend en marcha;
 > pruebas de punta a punta (E2E) con Playwright y pruebas de carga y estrés con k6 agregadas en esta versión.
 > Falta la integración continua (sección 10).
 
@@ -11,7 +11,7 @@ entrega, con foco en lo que cuesta plata o confianza si falla: **cobros, stock, 
 
 | Dentro del alcance | Fuera del alcance (por ahora) |
 |---|---|
-| API Spring Boot (`heladeria-api`): reglas de negocio, persistencia, seguridad, integraciones simuladas | Carga sobre la infraestructura real de producción (se mide en local; ver 5.4) |
+| API Spring Boot (`heladeria-api`): reglas de negocio, persistencia, seguridad, integraciones simuladas | Carga sobre la infraestructura real de producción (se mide en local; ver 5.5) |
 | Web Next.js (`heladeria-web`): lógica de `lib/` y recorridos completos en el navegador | Pagos reales con Mercado Pago (se simula; ver 4.3) |
 | Migraciones Flyway sobre una base vacía | ARCA en producción (Parte 5 del plan de facturación) |
 | Recorridos de cliente, cajero y administrador | Compatibilidad con Safari/Firefox (solo Chromium) |
@@ -22,18 +22,20 @@ entrega, con foco en lo que cuesta plata o confianza si falla: **cobros, stock, 
 
 La base es ancha (muchas pruebas rápidas de reglas) y la punta angosta (pocos recorridos E2E, los críticos).
 
-| Nivel | Herramienta | Qué prueba | Dónde | Cantidad (18 dic 2026) |
+| Nivel | Herramienta | Qué prueba | Dónde | Cantidad (24 dic 2026) |
 |---|---|---|---|---|
 | Unitarias backend | JUnit 5 + Mockito | Servicios aislados: reglas de pedidos, stock, caja, avisos, receptor de factura, JWT | `heladeria-api/src/test/.../service`, `security`, `notificacion` | ~190 casos |
 | Repositorio | `@DataJpaTest` + PostgreSQL | Consultas, UPDATE condicionales, restricciones de la base | `.../repository` (16 clases) | 51 casos |
 | Controladores | MockMvc | Códigos HTTP, validaciones, permisos por rol | `.../controller` (9 clases) | 38 casos |
 | Integración backend | `@SpringBootTest` + `heladeria_test` | Flujos con base real: venta de mostrador, turnos, gustos, avisos, emisión ARCA simulada, concurrencia de stock | `*IntegrationTest`, `StockConcurrenciaTest` (21 clases) | incluidas arriba |
-| Unitarias frontend | Vitest | Reglas replicadas en el cliente: carrito, caja, cola, facturación, fichaje, stock | `heladeria-web/src/lib/*.test.ts` (11 archivos) | 55 casos |
-| **Punta a punta** | **Playwright** (Chromium) | Recorridos reales en el navegador contra la app completa en Docker | `heladeria-web/e2e/` | 13 casos |
+| Unitarias frontend | Vitest | Reglas replicadas en el cliente: carrito, caja, cola, facturación, fichaje, stock | `heladeria-web/src/lib/*.test.ts` (16 archivos) | 82 casos |
+| **Punta a punta** | **Playwright** (Chromium) | Recorridos reales en el navegador contra la app completa en Docker | `heladeria-web/e2e/` | 14 casos |
 | **Carga y estrés** | **k6** (en Docker) | Tiempos de respuesta, sobreventa bajo concurrencia, hora pico y punto de saturación | `pruebas-carga/` | 4 escenarios |
+| **Latencia** | Node (`latencia.mjs`) | 93 acciones en menos de 500 ms con volumen de temporada | `pruebas-carga/` | 93 acciones |
+| **Seguridad** | Node (`ataques.mjs`) + JUnit (`AtaquesIntegrationTest`) | Lo que intentaría un usuario malicioso | `pruebas-seguridad/` | 101 intentos |
 | Manuales | Lista de verificación (sección 8) | Impresión 80 mm, sonido, push, Telegram, ARCA homologación, celular | este documento | 14 ítems |
 
-Total automatizado: **419 casos de backend (última corrida de `mvn test`) + 55 de frontend + 13 E2E + 4 escenarios de carga**.
+Total automatizado: **452 casos de backend (1 salteado) + 82 de frontend + 14 E2E + 4 escenarios de carga + 93 acciones medidas + 101 ataques**.
 
 ## 3. Entornos
 
@@ -127,16 +129,29 @@ nunca sale de la máquina ni toca la base de desarrollo. El resumen queda en `pr
 | CP-CARGA-03 | **Hora pico**: tienda, pedidos online pagados y mostrador a la vez | `hora-pico.js` | 30 navegando + 2 pedidos/s (con su pago) + 1 venta de mostrador/s, 3 min | p95 navegación < 500 ms, pedido < 1 s, webhook < 1 s, venta < 800 ms; errores < 1 %; ninguna llegada sin atender |
 | CP-CARGA-04 | **Estrés**: subir hasta que se degrade | `estres.js` | 80 % navegación y 20 % pedidos, de 10 a 400 iteraciones/s en 5 min | Se corta solo si p95 > 3 s o errores > 5 %; el resultado es el punto de saturación |
 
-### 5.3 Resultados (18 dic 2026, notebook de desarrollo con todo en Docker)
+### 5.3 Resultados (24 dic 2026, notebook de desarrollo con todo en Docker)
 
 | Escenario | Resultado |
 |---|---|
-| CP-CARGA-01 | ✅ 12.276 peticiones, 0 errores; p95 `GET /productos` 18 ms, detalle 8 ms, páginas 11 ms |
-| CP-CARGA-02 | ✅ 20 aceptados, 40 rechazados por falta de stock, 0 errores 5xx, stock final 0; p95 del pedido 1,7 s (los pedidos esperan su turno sobre la misma fila: es lo que evita la sobreventa) |
-| CP-CARGA-03 | ✅ 360 pedidos online pagados y 180 ventas de mostrador con 30 personas navegando: 11.713 peticiones, 0 errores; p95 pedido 58 ms, venta 55 ms, webhook 24 ms, navegación 9 ms |
-| CP-CARGA-04 | ✅ sin errores (119.229 peticiones, 0 fallas, p95 total 1,3 s), pero **se satura en el último tramo (200 → 400 iteraciones/s)**: las respuestas llegan a 6,8 s y k6 no pudo lanzar 7.747 iteraciones (19 %) porque los 600 usuarios virtuales estaban esperando. En esta máquina el sistema degrada sin romperse: se vuelve lento, no devuelve errores |
+| CP-CARGA-01 | ✅ 12.246 peticiones, 0 errores; p95 `GET /productos` 13 ms, detalle 10 ms, páginas 10 ms |
+| CP-CARGA-02 | ✅ 20 aceptados, 40 rechazados por falta de stock, 0 errores 5xx, stock final 0; p95 del pedido 0,9 s (2,5 s con la API recién prendida): los pedidos esperan su turno sobre la misma fila, es lo que evita la sobreventa |
+| CP-CARGA-03 | ✅ 11.775 peticiones con 30 personas navegando, pedidos pagados y ventas de mostrador a la vez, 0 errores; p95 pedido 54 ms, venta 40 ms, webhook 18 ms, navegación 6 ms |
+| CP-CARGA-04 | ✅ 135.611 peticiones, 0 fallas, p95 total 0,8 s. **Se satura en el último tramo (200 → 400 iteraciones/s)**: alguna respuesta llega a 4,7 s y k6 no pudo lanzar 3.070 iteraciones. Se vuelve lento, no devuelve errores |
 
-### 5.4 Cómo leerlos
+### 5.4 Latencia y seguridad
+
+Con el entorno E2E recién levantado:
+
+```bash
+docker exec -i rumba-e2e-postgres-1 psql -v ON_ERROR_STOP=1 -q -U e2e heladeria < pruebas-carga/volumen.sql
+docker compose -f docker-compose.e2e.yml exec -T frontend node - < deploy/calentar.js
+node pruebas-carga/latencia.mjs       # falla si una acción pasa de 500 ms (LIMITE_MS)
+node pruebas-seguridad/ataques.mjs    # al final: bloquea la conexión por un minuto
+```
+
+`latencia.mjs` mide a una persona por vez; la simultaneidad la cubre k6. Correr de a una: compiten por la misma máquina.
+
+### 5.5 Cómo leerlos
 
 - La heladería real espera, como mucho, decenas de pedidos por hora: la hora pico probada (2 pedidos por segundo)
   ya es más de 100 veces eso. El margen es amplio.
@@ -181,7 +196,8 @@ sección 8.
 | CP-25 | Clientes | Perfil, direcciones con zona, baja de cuenta | Unit + Ctrl | `ClienteServiceTest`, `ClienteControllerTest`, `DireccionServiceTest`, `DireccionControllerTest` |
 | CP-26 | Reportes | Ventas por canal, rankings (solo gustos cargados), dashboard | Unit | `ReporteServiceTest` |
 | CP-27 | Base de datos | Las migraciones corren desde una base vacía y coinciden con las entidades | Integ | `HeladeriaApplicationTests` (Flyway + `ddl-auto: validate`) |
-| CP-29 | Rendimiento | Tiempos de respuesta en carga normal y en hora pico; degradación sin errores al saturarse | Carga | CP-CARGA-01/03/04 |
+| CP-31 | Seguridad | Sesiones, permisos, límites y datos mal formados: un ataque nunca da un error interno ni un acceso | Integ + Script | `AtaquesIntegrationTest`, `ataques.mjs` |
+| CP-30 | Rendimiento | Tiempos de respuesta en carga normal y en hora pico; degradación sin errores al saturarse | Carga + Script | CP-CARGA-01/03/04, `latencia.mjs` |
 
 ## 7. Datos de prueba
 
@@ -223,10 +239,11 @@ corren sobre una base vacía.
 
 1. `mvn test`: todo en verde.
 2. `npm test` y `npm run lint`: todo en verde.
-3. `npm run e2e`: los 13 casos en verde sobre un entorno recién levantado.
+3. `npm run e2e`: los 14 casos en verde sobre un entorno recién levantado.
 4. Si la entrega toca pedidos, stock, caja o consultas: `pedidos-concurrentes` y `hora-pico` en verde (sección 5).
-5. Lista manual (sección 8) revisada para lo que tocó la entrega; M-01 a M-04 siempre antes de producción.
-6. Ningún defecto abierto de severidad **crítica** o **alta**.
+5. Antes de publicar una versión: `latencia.mjs` sin acciones lentas y `ataques.mjs` sin fallas.
+6. Lista manual (sección 8) revisada para lo que tocó la entrega; M-01 a M-04 siempre antes de producción.
+7. Ningún defecto abierto de severidad **crítica** o **alta**.
 
 | Severidad | Ejemplos | ¿Bloquea la entrega? |
 |---|---|---|

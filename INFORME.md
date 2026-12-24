@@ -9,7 +9,7 @@
 
 Rumba Habana es una plataforma de e-commerce completa diseñada para una heladería artesanal. El sistema permite a los clientes navegar un catálogo de productos, personalizar sus pedidos con sabores y adicionales, gestionar un carrito de compras, y realizar pedidos con entrega a domicilio o retiro en local.
 
-La plataforma incluye un panel de administración integral que permite gestionar productos, sabores, adicionales, categorías, zonas de envío, pedidos y usuarios. El sistema implementa autenticación segura con JWT, control de acceso basado en roles (cliente/administrador), y un flujo de estados de pedido con historial completo.
+La plataforma incluye un panel de administración integral que permite gestionar productos, sabores, adicionales, categorías, zonas de envío, pedidos y usuarios. El local cuenta además con venta en mostrador, turnos de caja con arqueo, stock de sabores por gramos, avisos de pedidos en vivo, facturación electrónica y fichaje del personal. El sistema implementa autenticación con JWT, control de acceso basado en roles (cliente, cajero y administrador), y un flujo de estados de pedido con historial completo.
 
 El proyecto fue desarrollado con una arquitectura moderna de tres capas (frontend, API REST, base de datos) orquestada completamente con Docker, garantizando portabilidad y facilidad de despliegue.
 
@@ -55,7 +55,7 @@ El sistema sigue una arquitectura de **tres capas** desacopladas:
                            ▼
 ┌─────────────────────────────────────────────────────────────┐
 │              BASE DE DATOS (PostgreSQL 18)                  │
-│     16 tablas · Relaciones · Constraints · Triggers         │
+│     29 tablas · Relaciones · Constraints · Triggers         │
 └─────────────────────────────────────────────────────────────┘
 ```
 
@@ -78,7 +78,7 @@ El sistema sigue una arquitectura de **tres capas** desacopladas:
 | **Frontend** | shadcn/ui | Componentes UI accesibles y personalizables |
 | **Frontend** | TanStack Query | Gestión de estado del servidor y caché |
 | **Frontend** | React Context | Estado global del cliente (auth, carrito) |
-| **Backend** | Spring Boot 3.4 | Framework Java para API REST |
+| **Backend** | Spring Boot 3.5 | Framework Java para API REST |
 | **Backend** | Java 21 | LTS con mejoras de rendimiento |
 | **Backend** | Spring Security | Autenticación y autorización |
 | **Backend** | JWT (jjwt 0.12) | Tokens de autenticación stateless |
@@ -86,28 +86,36 @@ El sistema sigue una arquitectura de **tres capas** desacopladas:
 | **Backend** | Hibernate | Implementación JPA / ORM |
 | **Backend** | PostgreSQL 18 | Base de datos relacional |
 | **Infraestructura** | Docker + Docker Compose | Orquestación de contenedores |
-| **Infraestructura** | pgAdmin 4 | Administración gráfica de la BD |
-| **Pagos** | Mercado Pago | Integración de pagos (opcional) |
+| **Infraestructura** | Caddy | HTTPS automático en producción |
+| **Infraestructura** | pgAdmin 4 y Mailpit | Base de datos y mails de prueba (solo desarrollo) |
+| **Base de datos** | Flyway | Versionado del esquema |
+| **Pagos** | Mercado Pago y transferencia | Cobro de los pedidos web |
+| **Facturación** | ARCA (WSFE) | Factura A/B y nota de crédito |
+| **Avisos** | SSE, Telegram, email, push, WhatsApp | Local y cliente |
+| **Pruebas** | JUnit 5, Vitest, Playwright, k6 | Unitarias, integración, punta a punta y carga |
 
 ---
 
 ## 4. Infraestructura de Despliegue
 
-El sistema se despliega con **Docker Compose** en 4 contenedores interconectados:
+En desarrollo, el sistema se levanta con **Docker Compose** en 5 contenedores interconectados:
 
 | Servicio | Imagen | Puerto Host | Descripción |
 |----------|--------|-------------|-------------|
 | `postgres` | `postgres:18` | 5432 | Base de datos principal con volumen persistente |
 | `pgadmin` | `dpage/pgadmin4` | 5050 | Interfaz web de administración de la BD |
-| `backend` | Maven 3.9 + Java 21 | 8080 | API REST Spring Boot |
+| `mailpit` | `axllent/mailpit` | 8025 | Bandeja de mails de prueba |
+| `backend` | Java 21 | 8080 | API REST Spring Boot |
 | `frontend` | Node 22 + Next.js 16 | 3000 | Aplicación web Next.js |
+
+En producción (`docker-compose.prod.yml`) son cuatro: `postgres`, `backend`, `frontend` y **Caddy**, el único que publica puertos y el que pone el HTTPS. No incluye pgAdmin ni Mailpit.
 
 **Características de la infraestructura:**
 - **Red interna Docker**: los servicios se comunican por nombres de servicio (`postgres`, `backend`)
-- **Volúmenes persistentes**: `postgres_data`, `maven_cache`, `frontend_node_modules`, `frontend_next`
+- **Volúmenes persistentes**: `postgres_data` (y los certificados de Caddy en producción)
 - **Health checks**: PostgreSQL verifica su salud antes de que backend/frontend se inicien
 - **Dependencias ordenadas**: `pgadmin` y `backend` esperan a que `postgres` esté saludable; `frontend` espera a `backend`
-- **Perfiles de configuración**: el backend soporta perfiles `local`, `docker` y `prod` para diferentes entornos
+- **Perfiles de configuración**: el backend soporta perfiles `local`, `docker`, `e2e` y `prod` para diferentes entornos
 - **Variables de entorno**: todos los secretos (contraseñas, JWT, tokens) se gestionan vía `.env`
 
 ---
@@ -120,17 +128,17 @@ El sistema se despliega con **Docker Compose** en 4 contenedores interconectados
 
 ### 5.2 Descripción del Modelo de Datos
 
-El modelo relacional consta de **16 tablas** organizadas en los siguientes dominios:
+El modelo relacional consta de **29 tablas** organizadas en los siguientes dominios:
 
 **Gestión de Usuarios y Acceso:**
 - `usuario` — credenciales de acceso, email único, estado activo/inactivo
-- `rol` — roles del sistema (ADMIN, CLIENTE)
+- `rol` — roles del sistema (Administrador, Cajero, Cliente)
 - `cliente` — datos específicos de clientes (extiende a usuario)
 
 **Catálogo de Productos:**
 - `categoria` — categorías de productos con flag `requiere_sabores`
 - `producto` — productos con precio base, stock de envases y máximo de sabores
-- `sabor` — sabores disponibles con stock de baldes
+- `sabor` — sabores disponibles, con stock en gramos y apariencia en la tienda
 - `adicional` — adicionales con precio extra
 - `producto_sabor` — relación N:M entre productos y sabores permitidos
 
@@ -147,6 +155,13 @@ El modelo relacional consta de **16 tablas** organizadas en los siguientes domin
 - `detalle_pedido_adicional` — adicionales por línea de pedido
 - `historial_estado` — auditoría de cambios de estado del pedido
 - `pago` — información de pago por pedido (1:1)
+
+**Operación del local:**
+- `turno_caja`, `retiro_caja` — apertura, retiros y cierre de caja
+- `movimiento_stock` — toda entrada y salida de envases y sabores
+- `jornada` — entrada y salida del personal
+- `comprobante`, `arca_ticket_acceso` — facturas y notas de crédito de ARCA
+- `notificacion_enviada` — avisos ya enviados, para no repetirlos
 
 **Logística:**
 - `direccion` — direcciones de entrega del usuario
@@ -179,7 +194,7 @@ El modelo relacional consta de **16 tablas** organizadas en los siguientes domin
 - El carrito se persiste en la base de datos (no solo en el navegador)
 
 ### 6.3 Pedidos y Estados
-- Los pedidos pasan por un flujo de estados: **PENDIENTE → EN_PREPARACION → EN_CAMINO → ENTREGADO / CANCELADO**
+- Los pedidos pasan por un flujo de estados: **PENDIENTE → PAGADO → EN_PREPARACION → LISTO_PARA_RETIRO o EN_CAMINO → ENTREGADO**; también pueden terminar **RECHAZADO** o **CANCELADO**
 - Solo los pedidos en estado **PENDIENTE** o **EN_PREPARACION** pueden ser cancelados por el cliente
 - Cada cambio de estado se registra en el **historial** con fecha, hora y notas
 - El pedido captura el **precio histórico** del producto al momento de la compra
@@ -195,7 +210,8 @@ El modelo relacional consta de **16 tablas** organizadas en los siguientes domin
 - Pueden estar activas o inactivas
 
 ### 6.6 Acceso y Roles
-- **ADMIN**: acceso completo al panel de administración (productos, sabores, adicionales, categorías, zonas, pedidos, usuarios, reportes)
+- **ADMINISTRADOR**: acceso completo al panel de administración (productos, sabores, adicionales, categorías, zonas, pedidos, usuarios, reportes)
+- **CAJERO**: mostrador, caja, pedidos y su propio fichaje (detalle en `docs/matriz-permisos.md`)
 - **CLIENTE**: puede navegar el catálogo, gestionar su carrito, realizar pedidos y ver su historial
 
 ---
@@ -205,13 +221,16 @@ El modelo relacional consta de **16 tablas** organizadas en los siguientes domin
 El proyecto se desarrolló de forma **incremental e iterativa**, con entregas funcionales en cada ciclo:
 
 1. **Fase 1 — Base del sistema**: arquitectura inicial, configuración Docker, esquema de base de datos, entidades JPA y repositorios
-2. **Fase 2 — Identidad visual**: rebrand completo a "Rumba Habana", paleta de colores, tipografía Playfair Display + Montserrat
+2. **Fase 2 — Identidad visual**: rebrand completo a "Rumba Habana", paleta de colores, tipografías Playfair Display, DM Sans y Yellowtail
 3. **Fase 3 — Catálogo y productos**: CRUD de productos, categorías, sabores y adicionales; restricción de sabores por producto
 4. **Fase 4 — Carrito de compras**: gestión del carrito con persistencia en BD, selección de sabores y adicionales
 5. **Fase 5 — Checkout y pedidos**: flujo de compra con dirección, zona de envío, método de entrega y confirmación
 6. **Fase 6 — Autenticación y seguridad**: JWT, roles, protección de endpoints, registro de usuarios
 7. **Fase 7 — Panel de administración**: dashboard, gestión de pedidos con cambio de estado, CRUD completo de entidades
 8. **Fase 8 — Funcionalidades avanzadas**: promociones, reportes, historial de pedidos, gestión de direcciones, integración Mercado Pago
+9. **Fase 9 — Operación del local**: mostrador, stock de sabores, gustos posventa, turnos de caja
+10. **Fase 10 — Avisos, facturación y personal**: pantalla y Telegram, avisos al cliente, ARCA, fichaje
+11. **Fase 11 — Calidad y salida**: pruebas de punta a punta y de carga, aceptación (UAT), auditoría de velocidad y seguridad
 
 ---
 
@@ -232,7 +251,9 @@ El proyecto se desarrolló de forma **incremental e iterativa**, con entregas fu
 | Patrón | Implementación | Beneficio |
 |--------|---------------|-----------|
 | **JWT (JSON Web Tokens)** | `JwtTokenProvider` + `CustomJwtAuthenticationConverter` | Autenticación stateless |
-| **RBAC (Role-Based Access Control)** | `@PreAuthorize` con roles | Autorización granular |
+| **RBAC (Role-Based Access Control)** | Reglas por ruta en `SecurityConfig` | Autorización central en el servidor |
+| **Límite de intentos** | `LoginRateLimiter` | Frena la prueba masiva de contraseñas |
+| **Versión de sesión** | `usuario.version_sesion` en el token | Cambiar la contraseña cierra las demás sesiones |
 | **BCrypt Password Encoding** | Spring Security Crypto | Almacenamiento seguro de contraseñas |
 
 ### 8.3 Patrones de Datos
@@ -267,7 +288,7 @@ El proyecto se desarrolló de forma **incremental e iterativa**, con entregas fu
 
 ![Diagrama de Casos de Uso](DCU.png)
 
-**Descripción:** El DCU identifica los actores del sistema (Cliente y Administrador) y sus interacciones. El Cliente puede navegar el catálogo, gestionar su carrito, realizar pedidos, ver su historial y administrar su perfil. El Administrador gestiona el catálogo completo (productos, sabores, adicionales, categorías), las zonas de envío, los pedidos (con cambio de estado) y los usuarios del sistema.
+**Descripción:** El DCU identifica los actores de la primera versión (Cliente y Administrador; el Cajero se sumó después) y sus interacciones. El Cliente puede navegar el catálogo, gestionar su carrito, realizar pedidos, ver su historial y administrar su perfil. El Administrador gestiona el catálogo completo (productos, sabores, adicionales, categorías), las zonas de envío, los pedidos (con cambio de estado) y los usuarios del sistema.
 
 ### 9.2 Diagrama de Clases
 
@@ -279,7 +300,7 @@ El proyecto se desarrolló de forma **incremental e iterativa**, con entregas fu
 
 ![Diagrama Entidad-Relación](DER%20SI.drawio.svg)
 
-**Descripción:** El DER representa el modelo relacional implementado en PostgreSQL. Muestra las 16 tablas, sus atributos, claves primarias y foráneas, y las relaciones entre entidades. Es la base para la generación del esquema SQL de la base de datos.
+**Descripción:** El DER representa el modelo relacional implementado en PostgreSQL. Muestra las tablas del modelo original, sus atributos, claves primarias y foráneas, y las relaciones entre entidades. Es la base para la generación del esquema SQL de la base de datos.
 
 ---
 

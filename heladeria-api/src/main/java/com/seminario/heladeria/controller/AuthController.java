@@ -46,7 +46,14 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
+                                                 HttpServletRequest httpRequest) {
+        String ip = httpRequest.getRemoteAddr();
+        if (loginRateLimiter.registroBloqueado(ip)) {
+            throw new TooManyRequestsException("Se crearon muchas cuentas desde esta conexión. Probá de nuevo en "
+                    + loginRateLimiter.getVentanaSegundos() + " segundos.");
+        }
+        loginRateLimiter.contarRegistro(ip);
         return ResponseEntity.ok(authService.register(request));
     }
 
