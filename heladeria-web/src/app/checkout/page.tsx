@@ -28,6 +28,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
+import { guardarUltimoPedido, lineasCompradas } from "@/lib/ultimo-pedido";
 
 export default function CheckoutPage() {
   const qc = useQueryClient();
@@ -180,13 +181,14 @@ export default function CheckoutPage() {
       });
       if (res.initPoint) {
         const estado = res.historial?.[res.historial.length - 1]?.estado ?? "PENDIENTE";
-        localStorage.setItem("rumba-habana-last-order", JSON.stringify({ order: res, paymentPending: true }));
+        // The cart is emptied when the payment is approved (useVaciarCarritoPagado), not before.
+        guardarUltimoPedido({ order: res, paymentPending: true, carrito: lineasCompradas(items) });
         toast.success(`Pedido #${res.idPedido} creado · ${estado}. Continuá el pago en Mercado Pago.`);
         window.location.href = res.initPoint;
       } else {
         clear();
         const estado = res.historial?.[res.historial.length - 1]?.estado ?? "PENDIENTE";
-        localStorage.setItem("rumba-habana-last-order", JSON.stringify({ order: res, paymentPending: false }));
+        guardarUltimoPedido({ order: res, paymentPending: false });
         toast.success(`Pedido #${res.idPedido} confirmado · ${estado}`);
         navigate.push("/orders");
       }

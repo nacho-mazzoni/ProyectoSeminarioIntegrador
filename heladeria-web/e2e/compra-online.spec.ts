@@ -43,6 +43,10 @@ test("CP-E2E-08 · el cliente paga un pote con Mercado Pago y el local lo prepar
   // 3. Mercado Pago confirms the payment through the webhook.
   await notificarPagoMP(request, idPedido);
 
+  // An approved payment empties the cart by itself.
+  await cliente.goto("/cart");
+  await expect(cliente.getByText("¡Tu carrito está con hambre!")).toBeVisible();
+
   // 4. The shop takes it and moves it along the queue (the cards show the tracking number).
   const t = await token(request, "admin");
   const pagado = await (await request.get(`${API_URL}/admin/pedidos/${idPedido}`, { headers: auth(t) })).json();

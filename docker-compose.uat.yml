@@ -1,0 +1,98 @@
+# Pruebas de aceptación (UAT) en esta PC, con el catálogo real de la heladería. Guía: uat/README.md.
+#   - proyecto "rumba-uat", separado de desarrollo y de las E2E: tienda http://localhost:3200, API http://localhost:8280,
+#     mails de prueba http://localhost:8026;
+#   - la base es propia y PERSISTE (volumen uat_postgres); arranca vacía, sin los datos de demo (db/seed);
+#   - Mercado Pago simulado (perfil e2e): el pago se aprueba o rechaza en http://localhost:3290;
+#   - sin Telegram ni WhatsApp; ARCA solo en homologación, si está configurada en .env.
+# Se maneja con: node uat/uat.mjs levantar | cargar | guardar | volver | bajar
+# Las claves de este archivo son solo de prueba: los puertos se publican únicamente en esta PC.
+name: rumba-uat
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      TZ: America/Argentina/Buenos_Aires
+      POSTGRES_DB: heladeria
+      POSTGRES_USER: uat
+      POSTGRES_PASSWORD: uat
+    volumes:
+      - uat_postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U uat -d heladeria"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build:
+      context: ./heladeria-api
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8280:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker,e2e
+      # El perfil docker carga los datos de demo: acá solo va el esquema.
+      SPRING_FLYWAY_LOCATIONS: classpath:db/migration
+      TZ: America/Argentina/Buenos_Aires
+      DB_USERNAME: uat
+      DB_PASSWORD: uat
+      JWT_SECRET: uat-solo-pruebas-0123456789abcdef0123456789abcdef
+      APP_CORS_ALLOWED_ORIGINS: http://localhost:3200,http://localhost:3290
+      PUBLIC_WEB_URL: http://localhost:3200
+      # Cualquier valor no vacío: el gateway simulado nunca llama a Mercado Pago.
+      MP_ACCESS_TOKEN: uat-simulado
+      E2E_URL_RETORNO_PAGO: http://localhost:3290/
+      TELEGRAM_POLLING: "false"
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      # Nunca producción: las facturas de la UAT no tienen validez fiscal.
+      ARCA_AMBIENTE: homologacion
+      ARCA_CUIT: ${ARCA_CUIT:-}
+      ARCA_PUNTO_VENTA: ${ARCA_PUNTO_VENTA:-0}
+      ARCA_CERTIFICADO: ${ARCA_CERTIFICADO:-}
+      ARCA_CLAVE_PRIVADA: ${ARCA_CLAVE_PRIVADA:-}
+      ARCA_RAZON_SOCIAL: ${ARCA_RAZON_SOCIAL:-}
+      ARCA_DOMICILIO: ${ARCA_DOMICILIO:-}
+      ARCA_INGRESOS_BRUTOS: ${ARCA_INGRESOS_BRUTOS:-}
+      ARCA_INICIO_ACTIVIDADES: ${ARCA_INICIO_ACTIVIDADES:-}
+    volumes:
+      - ./secretos/arca:/arca:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8026:8025"
+
+  # Reemplaza la pantalla de Mercado Pago: deja aprobar o rechazar el pago a mano.
+  pago-simulado:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy file-server --root /srv --listen :80
+    ports:
+      - "127.0.0.1:3290:80"
+    volumes:
+      - ./uat/pago-simulado:/srv:ro
+
+  frontend:
+    build:
+      context: ./heladeria-web
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8280/api
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3200:3000"
+    depends_on:
+      - backend
+
+volumes:
+  uat_postgres:

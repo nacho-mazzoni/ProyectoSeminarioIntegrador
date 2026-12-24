@@ -64,3 +64,8 @@ pruebas-carga/resultados/
 
 # Editor visual antiwebslop
 .antiwebslop/
+
+# catálogo real de la heladería para la UAT (uat/plantillas tiene los modelos)
+uat/datos/
+Planilla UAT.xlsx
+.~lock.*#

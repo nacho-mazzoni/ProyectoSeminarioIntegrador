@@ -79,9 +79,9 @@ public class AuthService {
         Cliente cliente = new Cliente();
         ClienteService.asignarTelefono(cliente, request.getTelefono());
 
-        Rol rol = rolRepository.findById(2L)
+        Rol rol = rolRepository.findByNombreRolIgnoreCase("Cliente")
                 .orElseThrow(() -> {
-                    log.error("Rol Cliente (id=2) no encontrado en la base de datos");
+                    log.error("Rol Cliente no encontrado en la base de datos");
                     return new ResourceNotFoundException("Rol Cliente no encontrado");
                 });
 

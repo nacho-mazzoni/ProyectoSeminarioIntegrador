@@ -1,9 +1,10 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/auth-context";
 import type { CartItem, ProductoResponse, SaborResponse, AdicionalResponse } from "@/lib/types";
 import { buildCartItem, lineTotal } from "@/lib/cart-utils";
+import { quitarComprados as sinComprados, type LineaComprada } from "@/lib/ultimo-pedido";
 
 interface CartContextValue {
   items: CartItem[];
@@ -15,6 +16,8 @@ interface CartContextValue {
   updateQuantity: (id: string, quantity: number) => void;
   removeItem: (id: string) => void;
   clear: () => void;
+  /** Takes out what was paid, keeping anything added afterwards. */
+  quitarComprados: (comprados: LineaComprada[]) => void;
 }
 
 /** Cart is persisted per user: `rumba-habana-cart:<idUsuario>`. */
@@ -75,6 +78,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const clear = () => setItems([]);
 
+  const quitarComprados = useCallback((comprados: LineaComprada[]) => setItems((prev) => sinComprados(prev, comprados)), []);
+
   const value = useMemo<CartContextValue>(() => {
     const subtotal = items.reduce((sum, i) => sum + lineTotal(i), 0);
     return {
@@ -87,8 +92,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
       updateQuantity,
       removeItem,
       clear,
+      quitarComprados,
     };
-  }, [items]);
+  }, [items, quitarComprados]);
 
   return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
 }

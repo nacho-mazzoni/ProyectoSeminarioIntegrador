@@ -150,6 +150,10 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 - **Mercado Pago simulado** en el perfil `e2e` (`MercadoPagoGatewaySimulado`, nunca junto con `prod`): el link de pago
   vuelve a `/orders?pago-simulado=<pedido>` y la prueba llama al webhook real con el id de pago `N` (aprobado) o `-N`
   (rechazado).
+- **UAT (`uat/README.md`):** `node uat/uat.mjs levantar|cargar|guardar|volver|bajar` (`docker-compose.uat.yml`, proyecto
+  `rumba-uat`, tienda en `:3200`): base propia que persiste, sin `db/seed`, con el catálogo real cargado por la API desde
+  `uat/datos/*.csv` (fuera del repo). Pago simulado a mano (perfil `e2e`). Guion: `uat/guion.md`. Si cambian las
+  validaciones de `ProductoService`, revisar `uat/planillas.mjs` (`node --test uat/planillas.test.mjs`).
 - Las E2E usan los datos de demo (`admin@heladeria.com`, `cliente@test.com`, Pote 1/2 Kg, Palito de Crema,
   Chocolate/Vainilla/Frutilla): si cambia `db/seed`, revisar `e2e/`. Las sesiones quedan en `e2e/.auth/` (fuera del repo).
 - Selectores por rol y texto visible (`getByRole`/`getByLabel`): cambiar un texto de botón puede romper una E2E.
@@ -170,6 +174,7 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
   una base vacía no migraba. Desarrollo arranca en 1.1 (no aplica V1) y `heladeria_test` se recreó.
 - Hibernate usa `ddl-auto: validate` (si entidad y tabla no coinciden, la API no arranca).
 - Bases previas a Flyway se registran como versión 1.1 (`baseline-on-migrate`) sin tocar datos.
+- **Los ids cambian entre bases:** en una base nueva el rol 2 es Cajero, no Cliente. Los roles se buscan siempre por nombre.
 - Tests: base vacía `heladeria_test`; Flyway crea el esquema y `test-seed.sql` carga los datos.
 
 ---

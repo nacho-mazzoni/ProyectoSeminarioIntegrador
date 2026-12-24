@@ -56,6 +56,28 @@ class AuthServiceTest {
     }
 
     @Test
+    void register_siempreCreaUnCliente_aunqueLosRolesTenganOtrosIds() {
+        // Una base nueva (V2, como en producción) no garantiza que el id 2 sea Cliente: puede ser Cajero.
+        renombrarRol(2L, "provisorio");
+        renombrarRol(3L, "Cliente");
+        renombrarRol(2L, "Cajero");
+
+        RegisterRequest request = new RegisterRequest();
+        request.setEmail("nuevo@test.com");
+        request.setPassword("password123");
+        authService.register(request);
+
+        Usuario saved = usuarioRepository.findByEmail("nuevo@test.com").orElseThrow();
+        assertThat(saved.getRol().getNombreRol()).isEqualTo("Cliente");
+    }
+
+    private void renombrarRol(Long id, String nombre) {
+        Rol rol = rolRepository.findById(id).orElseThrow();
+        rol.setNombreRol(nombre);
+        rolRepository.saveAndFlush(rol);
+    }
+
+    @Test
     void register_shouldThrowWhenEmailExists() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail("cliente@test.com");
