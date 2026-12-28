@@ -256,10 +256,10 @@ export default function AdminSaboresPage() {
     {
       id: "stock",
       header: "Stock",
-      className: "min-w-56",
+      className: "sm:min-w-36 lg:min-w-44",
       orden: (s) => s.stockGramos,
       cell: (s) => (
-        <div className="space-y-1">
+        <div className="w-full space-y-1 max-sm:max-w-56">
           <div className="flex items-baseline justify-between gap-3">
             <span className="font-medium tabular-nums">{formatBaldes(s.stockGramos, s.gramosPorBalde)}</span>
             <span className="text-xs text-muted-foreground tabular-nums">{formatGramos(s.stockGramos)}</span>
@@ -279,12 +279,12 @@ export default function AdminSaboresPage() {
       header: <span className="sr-only">Acciones</span>,
       align: "right",
       cell: (s) => (
-        <div className="flex flex-wrap items-center justify-end gap-1">
+        <div className="flex items-center gap-1 max-sm:gap-0.5 sm:justify-end">
           <Button variant="outline" size="sm" onClick={() => abrir(() => setProduccion(s))}>
-            <PackagePlus className="size-3.5" /> Producción
+            <PackagePlus className="size-3.5 max-lg:hidden" /> Producción
           </Button>
           <Button variant="outline" size="sm" onClick={() => abrir(() => setAjuste(s))}>
-            <Scale className="size-3.5" /> Ajuste
+            <Scale className="size-3.5 max-lg:hidden" /> Ajuste
           </Button>
           <Button variant="ghost" size="icon" aria-label={`Historial de ${s.nombre}`} onClick={() => setHistorial(s)}>
             <History className="size-4" />
@@ -318,7 +318,7 @@ export default function AdminSaboresPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-title">Sabores</h2>
           <p className="text-sm text-muted-foreground">Stock en baldes, producción, ajustes y mermas.</p>

@@ -107,6 +107,8 @@ Lo único que no se prueba así es la pantalla de Mercado Pago; queda en la list
 | CP-E2E-13 | Fichaje: empezar y terminar turno | Admin | `fichaje.spec.ts` | Terminar pide confirmación; "Seguir trabajando" no cierra |
 | CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Carrito vacío y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
 | CP-E2E-15 | La tienda online abre y cierra con la caja | Cliente + Admin | `tienda-cerrada.spec.ts` | Cerrar la caja: aviso, checkout deshabilitado y la API rechaza el pedido; no se abre sin caja; al abrir la caja se puede pedir; pausa durante el turno |
+| CP-E2E-16 | El panel entra en tablet (horizontal y vertical) y celular | Admin | `responsive.spec.ts` | Siete pantallas del panel sin desborde a lo ancho en 1180, 768 y 360 px |
+| CP-E2E-17 | La tienda entra en el celular | Cliente | `responsive.spec.ts` | Sin desborde en 360 px; en el carrito el subtotal va arriba del botón |
 
 ## 5. Pruebas de carga y estrés (k6)
 

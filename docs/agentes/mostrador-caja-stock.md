@@ -16,6 +16,8 @@
 - Reportes y dashboard aceptan `?canal=ONLINE|MOSTRADOR` (sin parámetro = todos).
 - El cajero entra a `/admin/mostrador` al iniciar sesión (`staffHome()` en `lib/utils.ts`).
 - POS (`/admin/mostrador`): sin scroll de página; categorías con `F1–F8`, `/` busca, `1–9` cantidad de la última línea, `+`/`−`, `Backspace` quita, `Ctrl+Z` deshace, `Enter` cobra, `Esc` cancela; en el cobro `F1–F4` eligen el medio. Si no hay turno abierto muestra la apertura de caja.
+- POS por tamaño: desde 768 px, productos y ticket lado a lado sin scroll de página (el alto descuenta la barra del rol);
+  en el celular, barra fija con total y **Cobrar**, y el ticket se abre en un panel inferior.
 - Fuera de esta fase: cobro con QR de Mercado Pago en el mostrador.
 
 ---

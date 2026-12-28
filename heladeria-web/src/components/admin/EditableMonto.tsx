@@ -39,10 +39,10 @@ export function EditableMonto({ valor, onGuardar, etiqueta }: EditableMontoProps
         type="button"
         onClick={() => { setTexto(String(valor)); setEditando(true); setTimeout(() => inputRef.current?.select(), 0); }}
         aria-label={`Editar ${etiqueta}: ${formatPrice(valor)}`}
-        className="group inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 tabular-nums hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group inline-flex items-center gap-1.5 rounded px-1.5 py-0.5 pointer-coarse:min-h-10 tabular-nums hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {formatPrice(valor)}
-        <Pencil className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
+        <Pencil className="size-3 text-muted-foreground opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 group-focus-visible:opacity-100" aria-hidden="true" />
       </button>
     );
   }
@@ -62,7 +62,7 @@ export function EditableMonto({ valor, onGuardar, etiqueta }: EditableMontoProps
           if (e.key === "Enter") { e.preventDefault(); void guardar(); }
           else if (e.key === "Escape") { e.preventDefault(); setEditando(false); }
         }}
-        className="h-8 w-28 rounded-md border border-border bg-background px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-8 w-28 pointer-coarse:h-11 pointer-coarse:text-base rounded-md border border-border bg-background px-2 text-right text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       <button type="button" onClick={() => void guardar()} disabled={!cambio || guardando} aria-label="Guardar" className="grid size-7 place-items-center rounded text-primary hover:bg-secondary disabled:opacity-40">
         {guardando ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

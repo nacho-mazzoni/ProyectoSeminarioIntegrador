@@ -32,7 +32,7 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
               {g.categoria.nombre}
             </h2>
           )}
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
             {g.productos.map((p) => {
               const restante = p.stockEnvases - enTicket(p.idProducto);
               const agotado = restante <= 0;
@@ -64,7 +64,7 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
 
                   {conBochas && (
                     <div className="flex items-center gap-1 border-t border-border bg-secondary/40 p-1.5" role="group" aria-label={`Bochas de ${p.nombre}`}>
-                      <IceCreamCone className="ml-1 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <IceCreamCone className="ml-1 size-3.5 shrink-0 text-muted-foreground max-sm:hidden" aria-hidden="true" />
                       {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
                         <button
                           key={n}
@@ -72,7 +72,7 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
                           disabled={agotado}
                           onClick={() => onAgregar(p, n)}
                           aria-label={`${n} ${n === 1 ? "bocha" : "bochas"}`}
-                          className="h-8 min-w-8 flex-1 rounded-md border border-border bg-card text-sm font-semibold transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
+                          className="h-8 min-w-8 flex-1 pointer-coarse:h-11 rounded-md border border-border bg-card text-sm font-semibold transition-colors hover:border-primary hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed"
                         >
                           {n}
                         </button>
@@ -84,7 +84,7 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
                           onClick={() => onConfigurar(p)}
                           aria-label={`Extras y cantidad de ${p.nombre}`}
                           title="Extras y cantidad"
-                          className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="grid size-8 shrink-0 pointer-coarse:h-11 sm:pointer-coarse:w-11 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <SlidersHorizontal className="size-4" />
                         </button>
@@ -97,7 +97,7 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
                       onClick={() => onConfigurar(p)}
                       aria-label={`Extras y cantidad de ${p.nombre}`}
                       title="Extras y cantidad"
-                      className="flex items-center justify-center gap-1 border-t border-border bg-secondary/40 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="flex items-center justify-center gap-1 border-t border-border bg-secondary/40 py-1.5 pointer-coarse:min-h-11 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <Plus className="size-3.5" />
                       Extras y cantidad

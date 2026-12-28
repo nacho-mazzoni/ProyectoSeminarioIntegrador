@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { Toaster } from "sonner";
+import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/context/auth-context";
 import { CartProvider } from "@/context/cart-context";
 
@@ -27,7 +27,7 @@ export function Providers({ children }: { children: ReactNode }) {
       <AuthProvider>
         <CartProvider>
           {children}
-          <Toaster position="top-center" richColors closeButton />
+          <Toaster position="top-center" closeButton />
         </CartProvider>
       </AuthProvider>
     </QueryClientProvider>

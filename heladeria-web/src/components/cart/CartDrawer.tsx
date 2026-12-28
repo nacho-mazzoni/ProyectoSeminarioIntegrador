@@ -9,7 +9,6 @@ import {
   Sheet,
   SheetContent,
   SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
@@ -27,8 +26,8 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="flex w-full flex-col gap-0 sm:max-w-md">
-        <SheetHeader className="border-b border-border">
+      <SheetContent className="flex w-full flex-col gap-0 p-0 sm:max-w-md">
+        <SheetHeader className="border-b border-border px-5 py-4 text-left sm:px-6">
           <SheetTitle className="font-display text-xl">Tu carrito</SheetTitle>
           <SheetDescription>
             {items.length === 0
@@ -45,7 +44,7 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
               description="Explorá nuestros sabores y agregá algo dulce."
               className="border-0 bg-transparent"
               action={
-                <Button asChild onClick={() => onOpenChange(false)}>
+                <Button asChild className="rounded-full" onClick={() => onOpenChange(false)}>
                   <Link href="/catalog">Explorar sabores</Link>
                 </Button>
               }
@@ -53,26 +52,26 @@ export function CartDrawer({ open, onOpenChange }: CartDrawerProps) {
           </div>
         ) : (
           <>
-            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+            <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6">
               {items.map((item) => (
                 <CartItemRow key={item.id} item={item} compact />
               ))}
             </div>
-            <SheetFooter className="gap-3 border-t border-border">
+            <div className="space-y-4 border-t border-border bg-card px-5 pt-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
               <div className="space-y-1.5 text-sm">
-                <div className="flex justify-between text-muted-foreground">
+                <div className="flex justify-between gap-4 text-muted-foreground">
                   <span>Envío</span>
-                  <span className="font-medium text-foreground">A calcular en checkout</span>
+                  <span className="font-medium text-foreground">Se calcula al finalizar</span>
                 </div>
-                <div className="flex justify-between pt-2 text-base font-semibold text-foreground">
+                <div className="flex justify-between gap-4 text-lg font-semibold text-foreground">
                   <span>Subtotal</span>
                   <span>{formatPrice(subtotal)}</span>
                 </div>
               </div>
-              <Button asChild size="lg" className="w-full" onClick={() => onOpenChange(false)}>
+              <Button asChild size="lg" className="h-12 w-full rounded-full text-base" onClick={() => onOpenChange(false)}>
                 <Link href="/cart">Revisar pedido</Link>
               </Button>
-            </SheetFooter>
+            </div>
           </>
         )}
       </SheetContent>

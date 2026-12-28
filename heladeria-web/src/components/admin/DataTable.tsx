@@ -53,7 +53,8 @@ const comparar = (a: string | number | null | undefined, b: string | number | nu
 
 /**
  * Tabla compartida del backoffice: orden por columna, buscador, paginación, encabezado fijo y estados
- * de carga/vacío. Densa a propósito: el equipo la usa todo el día.
+ * de carga/vacío. Densa a propósito: el equipo la usa todo el día. En el celular cada fila se ve como
+ * una tarjeta: la primera columna es el título y el resto va con su encabezado al lado.
  */
 export function DataTable<T>({
   columnas, datos, idFila, cargando, textoBusqueda, busquedaInicial = "", placeholderBusqueda = "Buscar…", barra,
@@ -89,7 +90,7 @@ export function DataTable<T>({
       {(textoBusqueda || barra) && (
         <div className="flex flex-wrap items-center gap-2">
           {textoBusqueda && (
-            <div className="relative w-full max-w-xs">
+            <div className="relative w-full sm:max-w-xs">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={busqueda}
@@ -110,14 +111,14 @@ export function DataTable<T>({
               )}
             </div>
           )}
-          {barra && <div className="ml-auto flex flex-wrap items-center gap-2">{barra}</div>}
+          {barra && <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 max-sm:w-full sm:ml-auto">{barra}</div>}
         </div>
       )}
 
       <div className="rounded-lg border border-border bg-card">
-        <div className="max-h-[calc(100dvh-14rem)] overflow-auto">
-          <Table>
-            <TableHeader className="sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
+        <div className="overflow-auto sm:max-h-[calc(100dvh-14rem)]">
+          <Table className="max-sm:block">
+            <TableHeader className="max-sm:hidden sticky top-0 z-10 bg-card shadow-[0_1px_0_var(--border)]">
               <TableRow className="hover:bg-transparent">
                 {columnas.map((c) => {
                   const activa = orden?.columna === c.id;
@@ -131,7 +132,7 @@ export function DataTable<T>({
                         <button
                           type="button"
                           onClick={() => alternarOrden(c.id)}
-                          className={cn("inline-flex items-center gap-1 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", c.align === "right" && "flex-row-reverse")}
+                          className={cn("inline-flex items-center gap-1 pointer-coarse:min-h-10 uppercase hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", c.align === "right" && "flex-row-reverse")}
                         >
                           {c.header}
                           {activa && (orden?.asc === false ? <ArrowDown className="size-3" /> : <ArrowUp className="size-3" />)}
@@ -142,18 +143,18 @@ export function DataTable<T>({
                 })}
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody className="max-sm:block">
               {cargando ? (
                 Array.from({ length: 6 }).map((_, i) => (
-                  <TableRow key={i} className="hover:bg-transparent">
+                  <TableRow key={i} className="hover:bg-transparent max-sm:block">
                     {columnas.map((c) => (
-                      <TableCell key={c.id} className={cn("px-3 py-2", c.ocultarDebajo && OCULTAR[c.ocultarDebajo])}><Skeleton className="h-4 w-full max-w-32" /></TableCell>
+                      <TableCell key={c.id} className={cn("px-3 py-2 max-sm:block", c.ocultarDebajo && OCULTAR[c.ocultarDebajo])}><Skeleton className="h-4 w-full max-w-32" /></TableCell>
                     ))}
                   </TableRow>
                 ))
               ) : visibles.length === 0 ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={columnas.length} className="px-3 py-10 text-center text-sm text-muted-foreground">
+                <TableRow className="hover:bg-transparent max-sm:block">
+                  <TableCell colSpan={columnas.length} className="max-sm:block px-3 py-10 text-center text-sm text-muted-foreground">
                     {vacio ?? (busqueda ? "Sin resultados para esa búsqueda." : "No hay datos para mostrar.")}
                   </TableCell>
                 </TableRow>
@@ -162,13 +163,30 @@ export function DataTable<T>({
                   <TableRow
                     key={idFila(fila)}
                     onClick={onFila ? () => onFila(fila) : undefined}
-                    className={cn(onFila && "cursor-pointer", claseFila?.(fila))}
+                    className={cn("max-sm:block max-sm:px-3 max-sm:py-2.5", onFila && "cursor-pointer", claseFila?.(fila))}
                   >
-                    {columnas.map((c) => (
-                      <TableCell key={c.id} className={cn("px-3 py-2", ALINEAR[c.align ?? "left"], c.ocultarDebajo && OCULTAR[c.ocultarDebajo], c.className)}>
-                        {c.cell(fila)}
-                      </TableCell>
-                    ))}
+                    {columnas.map((c, i) => {
+                      const etiqueta = i > 0 && typeof c.header === "string" ? c.header : undefined;
+                      return (
+                        <TableCell
+                          key={c.id}
+                          data-etiqueta={etiqueta}
+                          className={cn(
+                            "px-3 py-2",
+                            ALINEAR[c.align ?? "left"],
+                            c.className,
+                            c.ocultarDebajo && OCULTAR[c.ocultarDebajo],
+                            // Phone: title, "label … value" lines, and the actions on their own line.
+                            !(c.ocultarDebajo) && "max-sm:block",
+                            "max-sm:w-full max-sm:min-w-0 max-sm:px-0 max-sm:py-1",
+                            i === 0 && "max-sm:text-left max-sm:text-base max-sm:font-semibold",
+                            etiqueta && "max-sm:flex max-sm:items-center max-sm:justify-between max-sm:gap-4 max-sm:text-right max-sm:before:shrink-0 max-sm:before:text-xs max-sm:before:text-muted-foreground max-sm:before:content-[attr(data-etiqueta)]",
+                          )}
+                        >
+                          {c.cell(fila)}
+                        </TableCell>
+                      );
+                    })}
                   </TableRow>
                 ))
               )}
