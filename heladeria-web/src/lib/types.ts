@@ -205,6 +205,12 @@ export interface ComprobanteResponse {
   }
 }
 
+/** `desde` is null until it opens for the first time. */
+export interface TiendaOnline {
+  abierta: boolean
+  desde: string | null
+}
+
 /** A staff member's work period. `minutos` counts an open one until now. */
 export interface JornadaResponse {
   idJornada: number

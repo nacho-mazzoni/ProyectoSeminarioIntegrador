@@ -126,6 +126,9 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
 | Facturación electrónica ARCA, pagos online (Mercado Pago), fichaje del personal | `docs/agentes/facturacion-pagos-fichaje.md` |
 
 - `ArmadoPedido` concentra las reglas de armado (detalles, precios, sabores/bochas, stock) de ambos canales: no duplicarlas.
+- **La tienda online abre y cierra con la caja** (`TiendaOnlineService`, lo dispara `TurnoCajaService`); durante el turno
+  se puede pausar a mano. Cerrada, `PedidoService.crear` rechaza pedidos web. Toda prueba o script que compre en la web
+  necesita la caja abierta.
 - `StockService` es el único que mueve stock; el stock de un sabor solo cambia por movimientos.
 - **Todo cambio de estado de un pedido pasa por `EstadoPedidoRegistro`**: no crear `HistorialEstado` a mano.
 - `NotificacionService` (staff) y `AvisoClienteService` (cliente) son los únicos que reparten avisos; un canal que
@@ -189,7 +192,7 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
-- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores** · **V19 índice del último estado y `usuario.version_sesion`**.
+- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores** · **V19 índice del último estado y `usuario.version_sesion`** · **V20 tienda online abierta/cerrada**.
 - Datos de demo: `db/seed/` (V1_1, V8_1 y V18_1), solo en perfiles `local`, `docker` y `e2e`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
   Única excepción (14 dic 2026, aprobada): a V1 se le quitó `detalle_pedido.cantidad_bochas` (la agrega V9); con ella

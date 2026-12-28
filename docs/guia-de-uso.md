@@ -34,6 +34,7 @@ que hablar con el local. Cancelar no devuelve la plata sola: la devolución la h
 1. Inicia sesión y toca **Empezar turno**: marca su hora de entrada.
 2. En **Mostrador**, cuenta el efectivo que hay, lo escribe y toca **Abrir caja**. El sistema nunca completa un importe
    por su cuenta: siempre lo escribe la persona que contó.
+   Al abrir la caja se abre también la tienda online: arriba dice **Web abierta**.
 
 ### Vender en el mostrador
 1. Toca los productos (o los busca por nombre). En cucuruchos y vasitos indica cuántas bochas.
@@ -49,9 +50,14 @@ que hablar con el local. Cancelar no devuelve la plata sola: la devolución la h
 3. Si pagó por transferencia: revisa la cuenta del banco, toca **Confirmar transferencia** y **Sí, llegó**. La caja tiene
    que estar abierta, porque esa plata se suma al turno.
 
+**Si hay demasiado trabajo:** tocando **Web abierta** (arriba) → **Cerrar tienda** se frenan los pedidos de la web sin
+cerrar la caja. Se reanudan igual, con **Abrir tienda**.
+
 ### Al terminar
 1. Si durante el día sacó efectivo (por ejemplo, para un proveedor), lo anotó en **Caja → Retiro**, con el motivo.
 2. **Cerrar caja**: cuenta el efectivo y lo escribe. Si **Cuadra**, cierra. Si falta o sobra, tiene que explicar por qué.
+   Al cerrar la caja se cierra también la tienda online, hasta que se vuelva a abrir: los clientes ven el menú, pero no
+   pueden pedir. Los pedidos que ya estaban hechos siguen: conviene revisarlos antes de irse.
 3. **Terminar turno**: marca su hora de salida.
 
 ---

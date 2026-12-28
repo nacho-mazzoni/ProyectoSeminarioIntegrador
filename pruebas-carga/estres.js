@@ -1,7 +1,7 @@
 // CP-CARGA-04 · Stress: raises the traffic step by step (80 % browsing, 20 % orders) until the system degrades.
 // It stops by itself when p95 goes over 3 s or more than 5 % of the requests fail: the summary shows where.
 import { check } from "k6";
-import { ADMIN, CLIENTE, aprobarPago, fijarStock, login, mirarCatalogo, pedidoOnline, producto } from "./lib/comun.js";
+import { ADMIN, CLIENTE, abrirCajaSiEstaCerrada, aprobarPago, cerrarCaja, fijarStock, login, mirarCatalogo, pedidoOnline, producto } from "./lib/comun.js";
 
 export const options = {
   scenarios: {
@@ -32,7 +32,8 @@ const PRODUCTO = "Palito de Crema";
 export function setup() {
   const admin = login(ADMIN);
   const p = producto(admin, PRODUCTO);
-  return { admin, cliente: login(CLIENTE), p, stockOriginal: fijarStock(admin, p, 1000000) };
+  const abrioCaja = abrirCajaSiEstaCerrada(admin); // the online store opens with the till
+  return { admin, cliente: login(CLIENTE), p, abrioCaja, stockOriginal: fijarStock(admin, p, 1000000) };
 }
 
 export default function (d) {
@@ -47,5 +48,6 @@ export default function (d) {
 }
 
 export function teardown(d) {
+  if (d.abrioCaja) cerrarCaja(d.admin);
   fijarStock(d.admin, d.p, d.stockOriginal);
 }

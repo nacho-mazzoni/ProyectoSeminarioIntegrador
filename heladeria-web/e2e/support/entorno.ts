@@ -54,6 +54,14 @@ export async function notificarPagoMP(request: APIRequestContext, idPedido: numb
   expect(res.status(), "webhook de Mercado Pago").toBe(200);
 }
 
+/** Opens the till if needed: the online store only takes orders with it open. */
+export async function abrirCajaSiEstaCerrada(request: APIRequestContext, t: string) {
+  const actual = await request.get(`${API_URL}/caja/turno-actual`, { headers: auth(t) });
+  if (actual.status() === 200) return;
+  const res = await request.post(`${API_URL}/caja/turnos`, { headers: auth(t), data: { fondoInicial: 1000 } });
+  expect(res.ok(), "apertura de la caja").toBeTruthy();
+}
+
 /** Leaves the till closed (a previous run that failed halfway can leave it open). */
 export async function cerrarCajaSiEstaAbierta(request: APIRequestContext, t: string) {
   const res = await request.get(`${API_URL}/caja/turno-actual`, { headers: auth(t) });

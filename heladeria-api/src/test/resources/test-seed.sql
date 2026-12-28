@@ -10,6 +10,7 @@ TRUNCATE TABLE detalle_pedido CASCADE;
 TRUNCATE TABLE comprobante CASCADE;
 TRUNCATE TABLE arca_ticket_acceso CASCADE;
 TRUNCATE TABLE jornada CASCADE;
+TRUNCATE TABLE tienda_online_cambio CASCADE;
 TRUNCATE TABLE notificacion_enviada CASCADE;
 TRUNCATE TABLE push_suscripcion CASCADE;
 TRUNCATE TABLE pago CASCADE;
@@ -34,6 +35,9 @@ INSERT INTO rol (id_rol, nombre_rol) VALUES (1, 'Administrador'), (2, 'Cliente')
 INSERT INTO usuario (id_usuario, email, clave, activo, id_rol) VALUES
     (1, 'admin@heladeria.com', '$2a$10$N9mGcVJ5eX1Y1Y1Y1Y1Y1u1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1e', true, 1),
     (2, 'cliente@test.com', '$2a$10$N9mGcVJ5eX1Y1Y1Y1Y1Y1u1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1Y1e', true, 2);
+
+-- La tienda online arranca abierta: casi todas las pruebas crean pedidos web sin pasar por la caja.
+INSERT INTO tienda_online_cambio (abierta, id_usuario) VALUES (true, 1);
 
 INSERT INTO cliente (id_usuario, telefono) VALUES (2, '123456789');
 

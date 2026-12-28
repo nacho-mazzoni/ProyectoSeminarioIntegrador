@@ -38,6 +38,9 @@ const tk = atacante.token;
 const rolCajero = (await pedir("GET", "/admin/roles", { token: admin })).json.find((r) => r.nombreRol === "Cajero").idRol;
 await pedir("POST", "/admin/usuarios", { token: admin, cuerpo: { email: `cajero${s}@example.com`, password: "Prueba123", idRol: rolCajero } });
 const cajero = await entrar(`cajero${s}@example.com`, "Prueba123");
+// Con la caja cerrada la tienda rechaza todo pedido: los ataques "resistirían" sin probar nada.
+await pedir("POST", "/caja/turnos", { token: admin, cuerpo: { fondoInicial: 0 } });
+if (!(await pedir("GET", "/tienda/estado")).json.abierta) throw new Error("La tienda online está cerrada");
 const productos = (await pedir("GET", "/admin/productos", { token: admin })).json;
 const palito = productos.find((p) => p.nombre === "Palito de Crema");
 const sabor = palito.sabores?.find((x) => x.disponible)?.idSabor ?? (await pedir("GET", "/sabores")).json[0].idSabor;
@@ -46,9 +49,9 @@ const compra = (detalles, extra) => ({ metodoEntrega: "retiro", metodoPago: "mer
 const stock = async () => (await pedir("GET", "/admin/productos", { token: admin })).json.find((p) => p.idProducto === palito.idProducto).stockEnvases;
 
 console.log("\n1. Entrar sin permiso");
-for (const [m, r] of [["GET", "/admin/usuarios"], ["GET", "/admin/pedidos"], ["GET", "/pedidos"], ["POST", "/mostrador/ventas"], ["GET", "/caja/turnos"], ["GET", "/notificaciones/stream"], ["GET", "/auth/me"], ["GET", "/actuator/env"], ["GET", "/v3/api-docs"]])
+for (const [m, r] of [["GET", "/admin/usuarios"], ["GET", "/admin/pedidos"], ["GET", "/pedidos"], ["POST", "/mostrador/ventas"], ["PUT", "/tienda/estado"], ["GET", "/caja/turnos"], ["GET", "/notificaciones/stream"], ["GET", "/auth/me"], ["GET", "/actuator/env"], ["GET", "/v3/api-docs"]])
   rechaza(`sin sesión: ${m} ${r}`, await pedir(m, r), 401);
-for (const [m, r] of [["GET", "/admin/usuarios"], ["GET", "/admin/pedidos"], ["GET", "/admin/reportes/dashboard"], ["POST", "/mostrador/ventas"], ["POST", "/caja/turnos"], ["GET", "/notificaciones/pendientes"], ["GET", "/jornadas/mias"], ["GET", "/admin/facturas"]])
+for (const [m, r] of [["GET", "/admin/usuarios"], ["GET", "/admin/pedidos"], ["GET", "/admin/reportes/dashboard"], ["POST", "/mostrador/ventas"], ["POST", "/caja/turnos"], ["PUT", "/tienda/estado"], ["GET", "/notificaciones/pendientes"], ["GET", "/jornadas/mias"], ["GET", "/admin/facturas"]])
   rechaza(`cliente en el panel: ${m} ${r}`, await pedir(m, r, { token: tk, cuerpo: m === "POST" ? {} : undefined }), 403);
 for (const [m, r] of [["GET", "/admin/usuarios"], ["GET", "/admin/dashboard/stats"], ["GET", "/caja/turnos"], ["GET", "/admin/jornadas"], ["GET", "/admin/facturas"], ["POST", "/admin/sabores"], ["GET", "/pedidos"]])
   rechaza(`cajero en lo del administrador: ${m} ${r}`, await pedir(m, r, { token: cajero, cuerpo: m === "POST" ? {} : undefined }), 403);
