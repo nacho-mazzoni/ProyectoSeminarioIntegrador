@@ -2,7 +2,7 @@
 // Exactly 20 must go through, the rest must be rejected cleanly (4xx, never 5xx) and the stock must end at 0.
 import { check } from "k6";
 import { Counter } from "k6/metrics";
-import { ADMIN, CLIENTE, aprobarPago, fijarStock, login, pedidoOnline, producto, stockActual } from "./lib/comun.js";
+import { ADMIN, CLIENTE, abrirCajaSiEstaCerrada, aprobarPago, cerrarCaja, fijarStock, login, pedidoOnline, producto, stockActual } from "./lib/comun.js";
 
 const STOCK = 20;
 const INTENTOS = 60;
@@ -30,7 +30,8 @@ export function setup() {
   const admin = login(ADMIN);
   const p = producto(admin, PRODUCTO);
   const stockOriginal = fijarStock(admin, p, STOCK);
-  return { admin, cliente: login(CLIENTE), p, stockOriginal };
+  const abrioCaja = abrirCajaSiEstaCerrada(admin); // the online store opens with the till
+  return { admin, cliente: login(CLIENTE), p, stockOriginal, abrioCaja };
 }
 
 export default function (d) {
@@ -46,6 +47,7 @@ export default function (d) {
 }
 
 export function teardown(d) {
+  if (d.abrioCaja) cerrarCaja(d.admin);
   check(stockActual(d.admin, d.p.idProducto), { "el stock terminó en 0 (ni negativo ni sobrante)": (s) => s === 0 });
   // Leave the product as it was for the next runs.
   fijarStock(d.admin, Object.assign({}, d.p, { stockEnvases: 0 }), d.stockOriginal);

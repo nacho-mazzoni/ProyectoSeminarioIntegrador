@@ -34,6 +34,7 @@ public class PedidoService {
     private final ArmadoPedido armadoPedido;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
     private final DatosTransferencia datosTransferencia;
+    private final TiendaOnlineService tiendaOnline;
     /**
      * Cash on delivery for online orders. Off: the web charges with Mercado Pago or by transfer. Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
      */
@@ -49,7 +50,8 @@ public class PedidoService {
                          StockService stockService,
                          ArmadoPedido armadoPedido,
                          EstadoPedidoRegistro estadoPedidoRegistro,
-                         DatosTransferencia datosTransferencia) {
+                         DatosTransferencia datosTransferencia,
+                         TiendaOnlineService tiendaOnline) {
         this.pedidoRepository = pedidoRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.direccionService = direccionService;
@@ -59,6 +61,7 @@ public class PedidoService {
         this.armadoPedido = armadoPedido;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.datosTransferencia = datosTransferencia;
+        this.tiendaOnline = tiendaOnline;
     }
 
     @org.springframework.beans.factory.annotation.Value("${app.pagos.efectivo-online:false}")
@@ -150,6 +153,7 @@ public class PedidoService {
      */
     @Transactional
     public Pedido crear(Cliente cliente, PedidoRequest request) {
+        tiendaOnline.exigirAbierta();
         String metodoEntrega = normalizar(request.getMetodoEntrega());
         String metodoPago = normalizar(request.getMetodoPago());
         if (!ENTREGA_RETIRO.equals(metodoEntrega) && !ENTREGA_DELIVERY.equals(metodoEntrega)) {

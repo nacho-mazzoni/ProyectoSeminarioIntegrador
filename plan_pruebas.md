@@ -106,6 +106,9 @@ Lo único que no se prueba así es la pantalla de Mercado Pago; queda en la list
 | CP-E2E-12 | Retiro y cierre de caja | Admin | `mostrador-caja.spec.ts` | Esperado = fondo + ventas − retiro; un conteo mal pide explicación y no deja cerrar; el correcto "Cuadra" y cierra |
 | CP-E2E-13 | Fichaje: empezar y terminar turno | Admin | `fichaje.spec.ts` | Terminar pide confirmación; "Seguir trabajando" no cierra |
 | CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Carrito vacío y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
+| CP-E2E-15 | La tienda online abre y cierra con la caja | Cliente + Admin | `tienda-cerrada.spec.ts` | Cerrar la caja: aviso, checkout deshabilitado y la API rechaza el pedido; no se abre sin caja; al abrir la caja se puede pedir; pausa durante el turno |
+| CP-E2E-16 | El panel entra en tablet (horizontal y vertical) y celular | Admin | `responsive.spec.ts` | Siete pantallas del panel sin desborde a lo ancho en 1180, 768 y 360 px |
+| CP-E2E-17 | La tienda entra en el celular | Cliente | `responsive.spec.ts` | Sin desborde en 360 px; en el carrito el subtotal va arriba del botón |
 
 ## 5. Pruebas de carga y estrés (k6)
 
@@ -179,6 +182,7 @@ sección 8.
 | CP-10 | Pagos | Aprobado → `PAGADO`; rechazado → `RECHAZADO` y repone stock; monto distinto no aprueba; notificación repetida ignorada | Unit + E2E | `PagoServiceNotificacionTest`, CP-E2E-08/09 |
 | CP-28 | Pagos | **Pedido que nunca se paga:** a los 35 min (30 del link de Mercado Pago + 5 de margen) se cancela solo y devuelve envases y gramos; dentro del plazo no se toca; uno pagado nunca se cancela; correrlo dos veces no repone dos veces; un pago que llega después de cancelado queda registrado para reembolso y no revive el pedido | Integ | `PagoVencidoIntegrationTest` |
 | CP-29 | Pagos | **Transferencia web:** no pasa por Mercado Pago; no se toma sin confirmar; confirmar exige la caja abierta y suma al turno una sola vez, sin tocar el efectivo esperado; cancelar repone el stock; la de ayer sigue en la cola | Integ + Front + E2E | `TransferenciaIntegrationTest`, `pedidos-utils.test.ts`, CP-E2E-14 |
+| CP-32 | Pedidos | **Tienda online:** abre y cierra con la caja y no se abre sin ella; cerrada no entran pedidos ni se toca el stock; la pausan el admin y el cajero, no el cliente; queda quién lo hizo | Integ + E2E | `TiendaOnlineIntegrationTest`, CP-E2E-15 |
 | CP-11 | Estados | Transiciones válidas del pedido (servidor y cliente) | Unit + Front | `EstadoPedidoTest`, `AdminServiceTest`, `pedidos-utils.test.ts` |
 | CP-12 | Cola de pedidos | Tomar (gana uno solo), avanzar, entregar | Integ + E2E | `AvisosIntegrationTest`, CP-E2E-08 |
 | CP-13 | Stock | Descuento atómico, sin sobreventa con ventas simultáneas | Unit + Integ + Carga | `StockServiceTest`, `StockServiceIntegrationTest`, `StockConcurrenciaTest`, CP-CARGA-02 |

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { esActivo, linksPara } from "@/components/admin/nav";
 import { ContadorPedidos } from "@/components/admin/avisos/AvisoPedidos";
 import { JornadaBoton } from "@/components/admin/JornadaBoton";
+import { TiendaOnlineBoton } from "@/components/admin/TiendaOnlineBoton";
 
 /** Barra superior del cajero: sin menú lateral, todo el ancho para el mostrador. */
 export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
@@ -27,7 +28,7 @@ export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-primary px-3 text-primary-foreground sm:px-4">
+    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 bg-primary px-3 max-lg:h-26 max-lg:flex-wrap max-lg:content-center max-lg:gap-y-1 text-primary-foreground sm:px-4">
       <Link href={staffHome(user?.rol)} aria-label="Rumba Habana, ir al mostrador" className="shrink-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground/60">
         <Logo variante="isotipo" tamano="sm" sobreOscuro alt="" />
       </Link>
@@ -51,12 +52,13 @@ export function CajeroBar({ onBuscar }: { onBuscar?: () => void }) {
           );
         })}
       </nav>
-      <div className="ml-auto flex items-center gap-2 text-sm">
+      <div className="ml-auto flex items-center gap-2 text-sm max-lg:w-full max-lg:justify-between max-sm:gap-1">
         {onBuscar && (
           <Button type="button" variant="ghost" size="icon" className="text-primary-foreground/70 hover:bg-primary-foreground/10 hover:text-primary-foreground" onClick={onBuscar} aria-label="Buscar o ir a… (Ctrl K)">
             <Search className="size-4" />
           </Button>
         )}
+        <TiendaOnlineBoton sobreOscuro />
         <JornadaBoton sobreOscuro />
         <span className="hidden tabular-nums text-primary-foreground/70 sm:inline" aria-label="Hora">{hora}</span>
         <span className="hidden max-w-44 truncate text-primary-foreground/70 md:inline">{user?.email}</span>

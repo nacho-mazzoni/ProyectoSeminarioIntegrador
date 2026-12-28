@@ -5,6 +5,8 @@ Una persona de la heladería hace cada paso y anota **OK** o **Falla** con lo qu
 
 Fecha: ____ · Probó: ____ · Versión (commit): ____
 
+Primero el cajero hace **J1** (abrir la caja): la tienda online solo recibe pedidos con la caja abierta.
+
 ## Cliente
 | # | Qué hacer | Tiene que pasar | Resultado |
 |---|---|---|---|
@@ -21,13 +23,14 @@ Fecha: ____ · Probó: ____ · Versión (commit): ____
 ## Cajero
 | # | Qué hacer | Tiene que pasar | Resultado |
 |---|---|---|---|
-| J1 | Empezar turno y abrir la caja con un fondo | Queda habilitado para vender | |
+| J1 | Empezar turno y abrir la caja con un fondo | Queda habilitado para vender y arriba dice "Web abierta" | |
 | J2 | Vender en efectivo, sin factura | El vuelto es correcto | |
 | J3 | Vender con débito, crédito y transferencia | Cada venta aparece con su medio de pago | |
 | J4 | Cargar los gustos de una venta | Baja el stock de esos sabores | |
-| J5 | Confirmar la transferencia de C8 desde Pedidos | Con la caja cerrada no deja; con la caja abierta pasa a pagado y suma a "Transferencia" en Caja | |
+| J5 | Confirmar la transferencia de C8 desde Pedidos | Pasa a pagado y suma a "Transferencia" en Caja | |
 | J6 | Tomar el pedido de C6, prepararlo y entregarlo | El cliente ve cada estado; llega el mail a la bandeja de prueba | |
 | J7 | Registrar un retiro y cerrar la caja contando el efectivo | La diferencia es la real; si no cuadra, pide una nota | |
+| J8 | Con la caja cerrada, intentar comprar desde la web | Dice "Ahora estamos cerrados" y no deja pedir; al abrir la caja, vuelve a dejar | |
 
 ## Administrador
 | # | Qué hacer | Tiene que pasar | Resultado |

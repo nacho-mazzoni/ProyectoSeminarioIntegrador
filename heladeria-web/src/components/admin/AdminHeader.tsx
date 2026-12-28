@@ -6,6 +6,7 @@ import { useAuth } from "@/context/auth-context";
 import { ADMIN_LINKS, esActivo } from "@/components/admin/nav";
 import { Button } from "@/components/ui/button";
 import { JornadaBoton } from "@/components/admin/JornadaBoton";
+import { TiendaOnlineBoton } from "@/components/admin/TiendaOnlineBoton";
 
 interface AdminHeaderProps {
   onMenuClick?: () => void;
@@ -26,7 +27,7 @@ export function AdminHeader({ onMenuClick, onBuscar }: AdminHeaderProps) {
             <Menu className="size-5" />
           </Button>
         )}
-        <h1 className="truncate text-base font-semibold">{titulo}</h1>
+        <h1 className="truncate text-base font-semibold max-sm:sr-only">{titulo}</h1>
       </div>
       <div className="flex items-center gap-2">
         {onBuscar && (
@@ -43,6 +44,7 @@ export function AdminHeader({ onMenuClick, onBuscar }: AdminHeaderProps) {
             <kbd className="hidden rounded bg-secondary px-1.5 text-[0.65rem] font-semibold sm:inline">Ctrl K</kbd>
           </Button>
         )}
+        <TiendaOnlineBoton />
         <JornadaBoton />
         <div className="flex items-center gap-2 text-sm">
           <span className="hidden rounded bg-secondary px-1.5 py-0.5 text-xs font-semibold sm:inline">{user?.rol === "CAJERO" ? "Cajero" : "Admin"}</span>

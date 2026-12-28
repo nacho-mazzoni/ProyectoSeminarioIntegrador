@@ -183,27 +183,27 @@ export default function FacturasPage() {
         ordenInicial={{ columna: "fecha", asc: false }}
         vacio={<p className="p-6 text-center text-sm text-muted-foreground">No hay comprobantes en este período.</p>}
         barra={
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="flex rounded-md border border-border p-0.5">
+          <div className="flex max-w-full min-w-0 flex-wrap items-center gap-2 max-sm:w-full">
+            <div className="flex max-w-full overflow-x-auto rounded-md border border-border p-0.5 max-sm:w-full">
               {FILTROS.map((f) => (
                 <button
                   key={f.valor}
                   type="button"
                   aria-pressed={estado === f.valor}
                   onClick={() => setEstado(f.valor)}
-                  className={cn("rounded px-2.5 py-1 text-xs font-medium", estado === f.valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                  className={cn("shrink-0 rounded px-2.5 py-1 text-xs font-medium pointer-coarse:min-h-10 pointer-coarse:px-3 pointer-coarse:text-sm", estado === f.valor ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
                 >
                   {f.etiqueta}
                 </button>
               ))}
             </div>
-            <label className="text-xs text-muted-foreground">
+            <label className="flex items-center text-xs text-muted-foreground max-sm:flex-1 max-sm:flex-col max-sm:items-start">
               Desde
-              <input type="date" value={desde} max={hasta} onChange={(ev) => setDesde(ev.target.value)} className="ml-1 h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" />
+              <input type="date" value={desde} max={hasta} onChange={(ev) => setDesde(ev.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground pointer-coarse:h-11 pointer-coarse:text-base max-sm:w-full sm:ml-1" />
             </label>
-            <label className="text-xs text-muted-foreground">
+            <label className="flex items-center text-xs text-muted-foreground max-sm:flex-1 max-sm:flex-col max-sm:items-start">
               Hasta
-              <input type="date" value={hasta} min={desde} onChange={(ev) => setHasta(ev.target.value)} className="ml-1 h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground" />
+              <input type="date" value={hasta} min={desde} onChange={(ev) => setHasta(ev.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground pointer-coarse:h-11 pointer-coarse:text-base max-sm:w-full sm:ml-1" />
             </label>
           </div>
         }

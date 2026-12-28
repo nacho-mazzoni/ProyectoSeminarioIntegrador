@@ -1,11 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { API_URL, USUARIOS, auth, cerrarCajaSiEstaAbierta, producto, token } from "./support/entorno";
+import { API_URL, USUARIOS, abrirCajaSiEstaCerrada, auth, cerrarCajaSiEstaAbierta, producto, token } from "./support/entorno";
 
 // CP-E2E-14 (plan_pruebas.md): an online order paid by transfer, from the store to the cash shift.
 
 test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la suma a la caja", async ({ browser, request }) => {
   const t = await token(request, "admin");
-  await cerrarCajaSiEstaAbierta(request, t);
+  await abrirCajaSiEstaCerrada(request, t);
   const pote = await producto(request, "Pote 1/2 Kg");
 
   // 1. The customer chooses to transfer: no Mercado Pago, and the cart is emptied right away.
@@ -36,6 +36,7 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await expect(cliente.getByText("¡Tu carrito está con hambre!")).toBeVisible();
 
   // 2. With the till closed the transfer cannot be confirmed.
+  await cerrarCajaSiEstaAbierta(request, t);
   const local = await (await browser.newContext({ storageState: USUARIOS.admin.estado })).newPage();
   await local.goto("/admin/pedidos");
   const tarjeta = (columna: string) =>

@@ -27,6 +27,7 @@ import {
 } from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useDatosTransferencia } from "@/hooks/use-datos-transferencia";
+import { useTiendaOnline } from "@/hooks/use-tienda-online";
 import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
 import { guardarUltimoPedido, lineasCompradas } from "@/lib/ultimo-pedido";
@@ -37,6 +38,7 @@ export default function CheckoutPage() {
   const { items, clear } = useCart();
   const { user, isAuthenticated, isReady, refreshUser } = useAuth();
   const esStaff = isStaff(user?.rol);
+  const { cerrada } = useTiendaOnline();
   // WhatsApp to tell the customer about the order (only asked when they did not give one yet).
   const [whatsapp, setWhatsapp] = useState("");
   const [aceptaWhatsapp, setAceptaWhatsapp] = useState(false);
@@ -202,6 +204,8 @@ export default function CheckoutPage() {
       const msg = err instanceof Error ? err.message : "Algo salió mal. Intentalo de nuevo.";
       console.error("Error al crear pedido:", msg);
       toast.error(msg);
+      // It may have closed while they were filling this in.
+      qc.invalidateQueries({ queryKey: ["tienda-online"] });
     } finally {
       setPlacing(false);
     }
@@ -463,11 +467,14 @@ export default function CheckoutPage() {
               size="lg"
               className="w-full rounded-full"
               onClick={placeOrder}
-              disabled={placing || (metodoEntrega === "delivery" && (!selectedAddressId || !selectedZone))}
+              disabled={placing || cerrada || (metodoEntrega === "delivery" && (!selectedAddressId || !selectedZone))}
             >
               {placing && <Loader2 className="size-4 animate-spin" />}
-              {placing ? "Realizando pedido..." : porTransferencia ? "Confirmar pedido" : "Confirmar y pagar"}
+              {placing ? "Realizando pedido..." : cerrada ? "Estamos cerrados" : porTransferencia ? "Confirmar pedido" : "Confirmar y pagar"}
             </Button>
+            {cerrada && (
+              <p className="text-center text-sm text-muted-foreground">Tu carrito queda guardado para cuando abramos.</p>
+            )}
           </OrderSummary>
         </div>
       </div>

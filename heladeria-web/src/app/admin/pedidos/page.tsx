@@ -107,7 +107,7 @@ function Pedidos() {
                 role="tab"
                 aria-selected={vista === v}
                 onClick={() => setVista(v)}
-                className={cn("rounded px-3 py-1.5 text-sm font-medium", vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded px-3 py-1.5 text-sm font-medium pointer-coarse:min-h-10", vista === v ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {v === "cola" ? "Cola" : "Lista"}
               </button>

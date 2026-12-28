@@ -12,6 +12,20 @@
 
 ---
 
+## Tienda online abierta o cerrada
+
+- `tienda_online_cambio` (V20): una fila por cambio (quién y cuándo); la última es el estado y sin filas está cerrada
+  (una base nueva no toma pedidos hasta la primera apertura de caja).
+- `TurnoCajaService.abrir/cerrar` la abre y la cierra en la misma transacción: si el cierre no cuadra y se rechaza, la
+  tienda sigue abierta. En un cambio de cajero queda cerrada entre un turno y el otro.
+- `GET /api/tienda/estado` (público, no dice quién) y `PUT /api/tienda/estado {abierta}` (ADMINISTRADOR, CAJERO): pausa o
+  reanuda durante el turno; con la caja cerrada no se puede abrir.
+- Cerrada solo frena `PedidoService.crear`. Un pedido creado antes todavía se puede pagar, y avisa como siempre.
+- UI: `TiendaOnlineBoton` ("Web abierta / Web cerrada") en `CajeroBar` y `AdminHeader`; `TiendaCerradaAviso` en toda la
+  tienda y el checkout deshabilitado (`useTiendaOnline`, se consulta cada minuto).
+
+---
+
 ## Avisos de pedidos (pantalla + Telegram)
 
 - **Cuándo avisa:** pedido online en efectivo al crearse; Mercado Pago recién cuando se aprueba el pago y transferencia cuando alguien la confirma (uno que nunca

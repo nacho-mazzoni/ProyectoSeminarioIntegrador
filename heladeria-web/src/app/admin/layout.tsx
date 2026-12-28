@@ -59,7 +59,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
         {esCajero ? (
           <div className="flex min-h-dvh flex-col bg-background">
             <CajeroBar onBuscar={() => setPaletaOpen(true)} />
-            <AvisoPedidos className="sticky top-14" />
+            <AvisoPedidos className="sticky top-26 lg:top-14" />
             <main className="flex-1 p-3 sm:p-4">{children}</main>
           </div>
         ) : (

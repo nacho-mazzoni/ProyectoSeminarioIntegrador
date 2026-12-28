@@ -157,7 +157,7 @@ function CobroDialogBody({ total, procesando, gustosViejos = 0, onConfirm }: Pic
                 value={recibidoTexto}
                 onChange={(e) => setRecibidoTexto(e.target.value)}
                 placeholder={total.toFixed(2)}
-                className="h-14 text-2xl font-semibold"
+                className="h-14 text-2xl font-semibold md:text-2xl pointer-coarse:text-2xl"
               />
             </div>
             <div className="flex flex-wrap gap-2">

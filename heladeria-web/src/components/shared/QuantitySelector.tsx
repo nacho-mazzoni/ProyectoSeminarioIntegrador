@@ -18,7 +18,7 @@ export function QuantitySelector({
   size = "md",
   label = "Cantidad",
 }: QuantitySelectorProps) {
-  const btn = size === "sm" ? "size-8" : "size-10";
+  const btn = size === "sm" ? "size-8 pointer-coarse:size-10" : "size-10";
   const box = size === "sm" ? "w-8 text-sm" : "w-10 text-base";
 
   return (
@@ -31,7 +31,7 @@ export function QuantitySelector({
         type="button"
         onClick={() => onChange(Math.max(min, value - 1))}
         disabled={value <= min}
-        aria-label="Decrease quantity"
+        aria-label="Restar unidad"
         className={cn(
           "grid place-items-center rounded-full text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
           btn,
@@ -46,7 +46,7 @@ export function QuantitySelector({
         type="button"
         onClick={() => onChange(Math.min(max, value + 1))}
         disabled={value >= max}
-        aria-label="Increase quantity"
+        aria-label="Sumar unidad"
         className={cn(
           "grid place-items-center rounded-full text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40",
           btn,
