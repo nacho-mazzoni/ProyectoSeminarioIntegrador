@@ -59,6 +59,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/promociones/**").permitAll()
                 .requestMatchers("/api/pagos/notificacion").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/avisos/config").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/tienda/estado").permitAll()
+                .requestMatchers("/api/tienda/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 .requestMatchers("/api/mostrador/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 .requestMatchers("/api/notificaciones/**").hasAnyRole("ADMINISTRADOR", "CAJERO")
                 // Shift history is for administrators; opening, withdrawals and closing are also for cashiers.

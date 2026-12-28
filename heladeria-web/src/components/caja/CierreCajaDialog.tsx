@@ -47,7 +47,8 @@ function Cuerpo({ turno, onCerrado }: Pick<CierreCajaDialogProps, "turno" | "onC
       queryClient.setQueryData(["turno-actual"], null);
       queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
       queryClient.invalidateQueries({ queryKey: ["caja-turnos"] });
-      toast.success("Caja cerrada");
+      queryClient.invalidateQueries({ queryKey: ["tienda-online"] });
+      toast.success("Caja y tienda online cerradas");
       onCerrado(cerrado);
     },
     onError: (err) => {
@@ -66,7 +67,7 @@ function Cuerpo({ turno, onCerrado }: Pick<CierreCajaDialogProps, "turno" | "onC
       <form onSubmit={enviar} className="space-y-4">
         <DialogHeader>
           <DialogTitle>Cerrar caja</DialogTitle>
-          <DialogDescription>Contá el efectivo que hay ahora en la caja.</DialogDescription>
+          <DialogDescription>Contá el efectivo que hay ahora en la caja. También se cierra la tienda online, hasta que se vuelva a abrir la caja.</DialogDescription>
         </DialogHeader>
 
         {turno.gustosPendientes > 0 && (

@@ -69,6 +69,10 @@ await medir("Borrar dirección", "DELETE", (i) => `/direcciones/${direcciones[i]
 await medir("Guardar perfil", "PUT", "/clientes", cliente, { email: "cliente@test.com", telefono: "3424000000" });
 await medir("Agregar al carrito", "POST", "/carrito/items", cliente, detalles[0], { veces: 3 });
 await medir("Ver carrito", "GET", "/carrito", cliente);
+// La tienda online solo toma pedidos con la caja abierta.
+if ((await pedir("GET", `${API}/caja/turno-actual`, admin)).status !== 200)
+  await pedir("POST", `${API}/caja/turnos`, admin, { fondoInicial: 0 });
+await medir("Estado de la tienda", "GET", "/tienda/estado");
 await medir("Comprar desde el carrito", "POST", "/carrito/checkout", cliente, { metodoEntrega: "retiro", metodoPago: "mercado_pago" }, { veces: 1 });
 const ids = [];
 await medir("Comprar (Mercado Pago)", "POST", "/pedidos", cliente, compra, { despues: (r) => ids.push(r.json.idPedido) });

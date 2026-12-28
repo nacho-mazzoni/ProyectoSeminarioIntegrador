@@ -24,7 +24,8 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Cash shifts: open with the cash in the drawer, record withdrawals, close after counting.
+ * Cash shifts: open with the cash in the drawer, record withdrawals, close after counting. The online store opens and
+ * closes with the shift.
  * <p>Expected cash = opening cash + approved cash sales of the shift - withdrawals. Cards and transfers are
  * reported apart (no count). All amounts come from the request: nothing is carried over from earlier shifts.</p>
  */
@@ -35,13 +36,16 @@ public class TurnoCajaService {
     private final TurnoCajaRepository turnoRepository;
     private final RetiroCajaRepository retiroRepository;
     private final DetallePedidoRepository detallePedidoRepository;
+    private final TiendaOnlineService tiendaOnline;
 
     public TurnoCajaService(TurnoCajaRepository turnoRepository,
                             RetiroCajaRepository retiroRepository,
-                            DetallePedidoRepository detallePedidoRepository) {
+                            DetallePedidoRepository detallePedidoRepository,
+                            TiendaOnlineService tiendaOnline) {
         this.turnoRepository = turnoRepository;
         this.retiroRepository = retiroRepository;
         this.detallePedidoRepository = detallePedidoRepository;
+        this.tiendaOnline = tiendaOnline;
     }
 
     @Transactional
@@ -62,6 +66,7 @@ public class TurnoCajaService {
             // Two people opened at the same time: the partial unique index lets only one through.
             throw new BusinessRuleException("Ya hay un turno de caja abierto");
         }
+        tiendaOnline.cambiar(true, usuario);
         log.info("Turno de caja {} abierto por {} con ${}", turno.getIdTurno(), usuario.getEmail(), turno.getFondoInicial());
         return armar(turno);
     }
@@ -133,6 +138,7 @@ public class TurnoCajaService {
         turno.setDiferencia(diferencia);
         turno.setNotas(nota == null || nota.isEmpty() ? null : nota);
         turnoRepository.save(turno);
+        tiendaOnline.cambiar(false, usuario);
         log.info("Turno de caja {} cerrado por {}: esperado ${}, contado ${}, diferencia ${}",
                 turno.getIdTurno(), usuario.getEmail(), esperado, contado, diferencia);
         return armar(turno);

@@ -42,6 +42,7 @@ import type {
   FacturacionEstadoResponse,
   ReceptorRequest,
   JornadaResponse,
+  TiendaOnline,
   JornadaRequest,
 } from "@/lib/types";
 import { crearParserSse, type EventoSse } from "@/lib/avisos-utils";
@@ -383,6 +384,11 @@ export const api = {
     /** Historial (solo administrador). */
     historial: (desde?: string, hasta?: string) =>
       getAuth<TurnoCajaResponse[]>(`/caja/turnos${query({ desde, hasta })}`),
+  },
+  /** Whether the web takes orders; only the staff changes it. */
+  tienda: {
+    estado: () => getPublic<TiendaOnline>("/tienda/estado"),
+    cambiar: (abierta: boolean) => putAuth<TiendaOnline>("/tienda/estado", { abierta }),
   },
   /** Public settings of the customer alerts (push key, shop's WhatsApp). */
   avisos: {

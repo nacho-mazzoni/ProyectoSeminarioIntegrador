@@ -1,7 +1,11 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { API_URL, USUARIOS, auth, notificarPagoMP, producto, stockEnvases, token } from "./support/entorno";
+import { API_URL, USUARIOS, abrirCajaSiEstaCerrada, auth, notificarPagoMP, producto, stockEnvases, token } from "./support/entorno";
 
 // CP-E2E-08..09 (plan_pruebas.md): an online order from the cart to the counter, with Mercado Pago simulated.
+
+test.beforeAll(async ({ request }) => {
+  await abrirCajaSiEstaCerrada(request, await token(request, "admin"));
+});
 
 async function pantalla(browser: Browser, rol: keyof typeof USUARIOS): Promise<Page> {
   const contexto = await browser.newContext({ storageState: USUARIOS[rol].estado });

@@ -37,6 +37,7 @@ class PedidoServiceReglasTest {
     @Mock private org.springframework.context.ApplicationEventPublisher publisher;
     @Mock private PagoService pagoService;
     @Mock private StockService stockService;
+    @Mock private TiendaOnlineService tiendaOnline;
 
     private PedidoService pedidoService;
 
@@ -51,7 +52,7 @@ class PedidoServiceReglasTest {
         pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
                 historialEstadoRepository, pagoService, stockService, armadoPedido,
                 new EstadoPedidoRegistro(historialEstadoRepository, publisher),
-                new DatosTransferencia("", "", "", ""));
+                new DatosTransferencia("", "", "", ""), tiendaOnline);
         pedidoService.setEfectivoOnline(true);
 
         cliente = new Cliente();
