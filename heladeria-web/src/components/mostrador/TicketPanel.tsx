@@ -26,7 +26,7 @@ export function TicketPanel({ items, total, disponible, onCantidad, onQuitar, on
   const unidades = items.reduce((sum, i) => sum + i.quantity, 0);
 
   return (
-    <aside aria-label="Ticket de la venta" className={cn("flex min-h-0 flex-col rounded-lg border border-border bg-card", className)}>
+    <aside aria-label="Ticket de la venta" className={cn("min-h-0 flex-col rounded-lg border border-border bg-card", className)}>
       <header className="flex items-center justify-between border-b border-border px-4 py-2.5">
         <div className="flex items-center gap-2">
           <ReceiptText className="size-4 text-primary" aria-hidden="true" />
@@ -56,6 +56,7 @@ export function TicketPanel({ items, total, disponible, onCantidad, onQuitar, on
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="text-sm font-semibold leading-snug">{item.product.nombre}</p>
+                    <p className="text-xs tabular-nums text-muted-foreground">{formatPrice(item.unitPrice)} c/u</p>
                     {item.bochas ? <p className="text-xs text-muted-foreground">{etiquetaBochas(item.bochas)}</p> : null}
                     {item.adicionales.length > 0 && (
                       <p className="text-xs text-muted-foreground">+ {item.adicionales.map((a) => a.nombre).join(", ")}</p>
@@ -74,7 +75,6 @@ export function TicketPanel({ items, total, disponible, onCantidad, onQuitar, on
                     <Button type="button" variant="outline" size="icon" className="size-8" aria-label="Sumar unidad" disabled={disponible(item.product.idProducto) <= 0} onClick={() => onCantidad(item.id, item.quantity + 1)}>
                       <Plus />
                     </Button>
-                    <span className="ml-2 text-xs tabular-nums text-muted-foreground">× {formatPrice(item.unitPrice)}</span>
                   </div>
                   <span className="text-sm font-semibold tabular-nums">{formatPrice(lineTotal(item))}</span>
                 </div>
@@ -87,7 +87,7 @@ export function TicketPanel({ items, total, disponible, onCantidad, onQuitar, on
       <footer className="space-y-2 border-t border-border px-4 py-3">
         <div className="flex items-baseline justify-between">
           <span className="text-sm font-medium text-muted-foreground">Total</span>
-          <span className="text-4xl font-semibold tabular-nums" aria-live="polite">{formatPrice(total)}</span>
+          <span className="text-4xl font-semibold tabular-nums max-xl:text-3xl" aria-live="polite">{formatPrice(total)}</span>
         </div>
         <Button type="button" size="lg" className="h-14 w-full text-lg" disabled={items.length === 0} onClick={onCobrar}>
           Cobrar

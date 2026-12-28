@@ -186,7 +186,7 @@ export default function PersonalPage() {
                 type="button"
                 aria-pressed={activo}
                 onClick={() => setRango(r)}
-                className={cn("rounded px-2.5 py-1 text-xs font-medium", activo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
+                className={cn("rounded px-2.5 py-1 text-xs font-medium pointer-coarse:min-h-10 pointer-coarse:px-3 pointer-coarse:text-sm", activo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
               >
                 {p.etiqueta}
               </button>

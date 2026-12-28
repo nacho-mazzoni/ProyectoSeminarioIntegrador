@@ -30,7 +30,7 @@ export function CartItemRow({ item, compact = false }: { item: CartItem; compact
             type="button"
             onClick={() => removeItem(item.id)}
             aria-label={`Eliminar ${item.product.nombre}`}
-            className="grid size-7 shrink-0 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="-mr-2 -mt-1 grid size-7 shrink-0 pointer-coarse:size-10 place-items-center rounded-full text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-4" />
           </button>

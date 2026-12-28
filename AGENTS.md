@@ -110,6 +110,9 @@ circulares, escribe `public/brand/*.webp`, `src/app/icon.png`, `src/app/apple-ic
 - Componentes comunes: `admin/DataTable` (búsqueda, orden, paginación, encabezado fijo), `admin/EditableMonto`
   (precio editable en la fila: clic, Enter guarda, Esc cancela), `shared/StatusBadge` (tonos `ok/pendiente/curso/error/
   neutro` con la paleta de marca; el color nunca va solo, siempre con texto).
+- **Pantallas:** el personal usa tablet y los clientes, celular. Los controles de `components/ui` crecen a 40–44 px con
+  `pointer-coarse:` (no fijar alturas menores a mano) y los `<kbd>` se ocultan al tacto. En el celular `DataTable`
+  muestra cada fila como tarjeta: la primera columna es el título. Lo cuida `e2e/responsive.spec.ts`.
 - Seguridad: las rutas se protegen en `SecurityConfig` (los `@PreAuthorize` de los controladores **no** están
   activos porque no hay `@EnableMethodSecurity`: no confiar en ellos).
 

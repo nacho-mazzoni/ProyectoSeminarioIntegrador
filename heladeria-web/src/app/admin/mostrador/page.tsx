@@ -34,6 +34,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 const TICKET_KEY = "rumba-habana-mostrador";
@@ -52,12 +53,13 @@ function atajoBloqueado(e: KeyboardEvent): boolean {
 
 /**
  * Register (POS). Layout: category tabs + product tiles on the left, the ticket with a huge total on the
- * right, no page scroll. Keys: "/" search, F1-F8 categories, 1-9 quantity of the last line, +/- adjust,
+ * right, no page scroll (tablets included). On a phone the ticket opens from a fixed bar with the total.
+ * Keys: "/" search, F1-F8 categories, 1-9 quantity of the last line, +/- adjust,
  * Backspace removes it, Ctrl+Z undoes, Enter charges, Esc cancels. Flavours are NOT chosen here: the
  * customer picks them after paying and the cashier loads them from "Gustos".
  */
 export default function MostradorPage() {
-  const { isReady, isAuthenticated } = useAuth();
+  const { isReady, isAuthenticated, user } = useAuth();
   const queryClient = useQueryClient();
 
   const [items, setItemsState] = useState<CartItem[]>([]);
@@ -67,6 +69,7 @@ export default function MostradorPage() {
 
   const [productoConfig, setProductoConfig] = useState<ProductoResponse | null>(null);
   const [cobroOpen, setCobroOpen] = useState(false);
+  const [ticketOpen, setTicketOpen] = useState(false);
   const [gustosOpen, setGustosOpen] = useState(false);
   const [ventasOpen, setVentasOpen] = useState(false);
   const [mostrarExito, setMostrarExito] = useState<PedidoResponse | null>(null);
@@ -331,12 +334,26 @@ export default function MostradorPage() {
 
   const cargando = productosQuery.isLoading;
   const buscando = busqueda.trim() !== "";
+  const unidades = items.reduce((sum, i) => sum + i.quantity, 0);
+  // Top bar + page padding: the cashier's bar has two rows below 1024 px (see CajeroBar).
+  const alto = user?.rol === "CAJERO"
+    ? "md:h-[calc(100dvh-8.5rem-var(--alto-aviso,0px))] lg:h-[calc(100dvh-5.5rem-var(--alto-aviso,0px))]"
+    : "md:h-[calc(100dvh-5rem-var(--alto-aviso,0px))] lg:h-[calc(100dvh-5.5rem-var(--alto-aviso,0px))]";
+  const cobrar = () => { setTicketOpen(false); setCobroOpen(true); };
+  const ticket = {
+    items, total, disponible, puedeDeshacer,
+    onCantidad: cambiarCantidad,
+    onQuitar: quitar,
+    onCancelar: () => { setTicketOpen(false); cancelarVenta(); },
+    onCobrar: cobrar,
+    onDeshacer: deshacer,
+  };
 
   return (
-    <div className="grid gap-3 lg:h-[calc(100dvh-5.5rem-var(--alto-aviso,0px))] lg:grid-cols-[minmax(0,1fr)_23rem] xl:grid-cols-[minmax(0,1fr)_26rem]">
-      <section className="flex min-h-0 flex-col gap-3" aria-label="Productos">
+    <div className={cn("grid gap-3 max-md:pb-20 md:grid-cols-[minmax(0,1fr)_18rem] lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_26rem]", alto)}>
+      <section className="@container flex min-h-0 min-w-0 flex-col gap-3" aria-label="Productos">
         <div className="flex flex-wrap items-center gap-2">
-          <div className="relative min-w-52 max-w-sm flex-1">
+          <div className="relative min-w-40 flex-1 @2xl:max-w-sm">
             <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={buscadorRef}
@@ -360,7 +377,7 @@ export default function MostradorPage() {
               }}
               placeholder="Buscar producto…  ( / )"
               aria-label="Buscar producto"
-              className="h-10 pl-9 pr-9"
+              className="h-10 pl-9 pr-9 pointer-coarse:h-11"
             />
             {busqueda && (
               <button
@@ -379,7 +396,7 @@ export default function MostradorPage() {
               <Button asChild variant="outline" title="Ir a la caja: retiros y cierre">
                 <Link href="/admin/caja">
                   <Wallet />
-                  <span className="max-xl:sr-only">En caja</span>
+                  <span className="@max-4xl:sr-only">En caja</span>
                   <span className="font-semibold tabular-nums">{formatPrice(turno.efectivoEsperado)}</span>
                 </Link>
               </Button>
@@ -393,13 +410,13 @@ export default function MostradorPage() {
                 </span>
               )}
             </Button>
-            <Button type="button" variant="outline" onClick={() => setVentasOpen(true)}>
+            <Button type="button" variant="outline" onClick={() => setVentasOpen(true)} title="Últimas ventas">
               <History />
-              <span className="max-md:sr-only">Últimas ventas</span>
+              <span className="@max-4xl:sr-only">Últimas ventas</span>
             </Button>
             <Button type="button" variant="outline" aria-pressed={autoImprimir} onClick={alternarAutoImprimir} title="Imprimir el ticket automáticamente al cobrar">
               <Printer />
-              <span className="max-md:sr-only">Auto-imprimir</span>
+              <span className="@max-4xl:sr-only">Auto-imprimir</span>
               <span className={cn("rounded px-1.5 text-xs font-semibold", autoImprimir ? "bg-pistacho text-chocolate" : "bg-secondary text-muted-foreground")}>
                 {autoImprimir ? "Sí" : "No"}
               </span>
@@ -408,7 +425,7 @@ export default function MostradorPage() {
         </div>
 
         {!buscando && todosLosGrupos.length > 1 && (
-          <nav aria-label="Categorías" className="flex flex-wrap gap-1.5">
+          <nav aria-label="Categorías" className="-mx-1 flex shrink-0 gap-1.5 overflow-x-auto px-1 py-0.5">
             {pestanias.map((p, i) => {
               const activa = categoria === p;
               const nombre = p === "todas" ? "Todo" : todosLosGrupos.find((g) => g.categoria.idCategoria === p)?.categoria.nombre;
@@ -419,7 +436,7 @@ export default function MostradorPage() {
                   aria-pressed={activa}
                   onClick={() => setCategoria(p)}
                   className={cn(
-                    "flex h-9 items-center gap-1.5 rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    "flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border px-3 pointer-coarse:h-11 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                     activa ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card hover:bg-secondary",
                   )}
                 >
@@ -431,9 +448,9 @@ export default function MostradorPage() {
           </nav>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        <div className="min-h-0 flex-1 overscroll-contain md:overflow-y-auto md:pr-1">
           {cargando ? (
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(12rem,1fr))] gap-2">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
               {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28" />)}
             </div>
           ) : productosQuery.error ? (
@@ -452,18 +469,32 @@ export default function MostradorPage() {
         </div>
       </section>
 
-      <TicketPanel
-        className="min-h-96 lg:min-h-0"
-        items={items}
-        total={total}
-        disponible={disponible}
-        onCantidad={cambiarCantidad}
-        onQuitar={quitar}
-        onCancelar={cancelarVenta}
-        onCobrar={() => setCobroOpen(true)}
-        onDeshacer={deshacer}
-        puedeDeshacer={puedeDeshacer}
-      />
+      <TicketPanel {...ticket} className="hidden md:flex" />
+
+      {/* Phone: the total and "Cobrar" are always in reach; the lines open in a sheet. */}
+      <div className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-border bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden">
+        <button
+          type="button"
+          onClick={() => setTicketOpen(true)}
+          disabled={items.length === 0}
+          className="flex min-h-12 min-w-0 flex-1 flex-col items-start justify-center rounded-md px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="text-xs text-muted-foreground">
+            {items.length === 0 ? "Tocá un producto" : `Ver ticket · ${unidades} ${unidades === 1 ? "unidad" : "unidades"}`}
+          </span>
+          <span className="text-2xl font-semibold leading-tight tabular-nums" aria-live="polite">{formatPrice(total)}</span>
+        </button>
+        <Button type="button" size="lg" className="h-12 px-8 text-base" disabled={items.length === 0} onClick={cobrar}>
+          Cobrar
+        </Button>
+      </div>
+      <Sheet open={ticketOpen && items.length > 0} onOpenChange={setTicketOpen}>
+        <SheetContent side="bottom" className="bg-card p-0 pt-10 md:hidden">
+          <SheetTitle className="sr-only">Ticket de la venta</SheetTitle>
+          <SheetDescription className="sr-only">Productos cargados en esta venta.</SheetDescription>
+          <TicketPanel {...ticket} className="flex max-h-[75dvh] rounded-none border-0" />
+        </SheetContent>
+      </Sheet>
 
       <BochasDialog
         product={productoConfig}
