@@ -260,7 +260,7 @@ corren sobre una base vacía.
 
 | Riesgo / hueco | Impacto | Qué hacer |
 |---|---|---|
-| No hay integración continua: las pruebas dependen de que alguien las corra | Una regresión llega a `main` | Workflow de GitHub Actions con `mvn test`, `npm test` y E2E (Postgres como servicio) |
+| La integración continua (`.github/workflows/ci.yml`) corre después de publicar en `develop` o `main`: avisa, no bloquea | Una regresión llega a `main` y se ve recién ahí | Correrla también en los pull requests y exigirla con la protección de rama de GitHub |
 | No hay medición de cobertura | No se sabe qué código no prueba nadie | JaCoCo en el backend y `vitest --coverage` en la web |
 | Las pantallas React no tienen pruebas de componentes | Un cambio visual rompe una interacción | Las E2E cubren los recorridos críticos; sumar Testing Library si crece el equipo |
 | Las E2E dependen de los datos de demo | Cambiar el seed rompe pruebas | Revisar `e2e/` al tocar `db/seed` |
