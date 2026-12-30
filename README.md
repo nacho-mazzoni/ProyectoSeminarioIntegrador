@@ -148,7 +148,7 @@ cd heladeria-web && npm run e2e:down      # apagar
 
 **Nunca contra producción:** venden, abren la caja y crean cuentas.
 
-En cada push a `develop` y `main`, GitHub Actions corre las pruebas del servidor, las de la web (con lint y tipos) y las
+En cada push y pull request a `develop` y `main`, GitHub Actions corre las pruebas del servidor, las de la web (con lint y tipos) y las
 de punta a punta (`.github/workflows/ci.yml`). Si algo falla, el reporte queda adjunto a la ejecución por 7 días.
 
 ## Estructura

@@ -1,9 +1,11 @@
-# Pruebas automáticas en cada push a develop y main (plan_pruebas.md).
+# Pruebas automáticas en cada push y pull request a develop y main (plan_pruebas.md).
 # No necesita secretos: la base es descartable y Mercado Pago, ARCA y los avisos están simulados o apagados.
 name: CI
 
 on:
   push:
+    branches: [develop, main]
+  pull_request:
     branches: [develop, main]
   workflow_dispatch:
 
