@@ -31,10 +31,11 @@ spring:
 app:
   jobs:
     enabled: false
-  # Los tests de avisos y de la cola crean pedidos online en efectivo (los que quedaron abiertos de
-  # antes siguen funcionando). Producción lo tiene apagado: ver PedidoServiceReglasTest.
-  pagos:
-    efectivo-online: true
+  # La web cobra por transferencia: sin estos datos no se pueden pedir retiros.
+  transferencia:
+    alias: ALIAS.DE.PRUEBA
+  whatsapp:
+    numero-local: "+12025550123"
   jwt:
     secret: test-jwt-secret-1234567890abcdef1234567890abcdef
     expiration: 86400000

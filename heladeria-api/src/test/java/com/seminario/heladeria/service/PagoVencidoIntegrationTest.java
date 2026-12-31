@@ -1,5 +1,9 @@
 package com.seminario.heladeria.service;
 
+import java.math.BigDecimal;
+import com.seminario.heladeria.repository.UsuarioRepository;
+import com.seminario.heladeria.entity.Usuario;
+import com.seminario.heladeria.dto.request.CambioEstadoRequest;
 import com.seminario.heladeria.dto.request.PedidoRequest;
 import com.seminario.heladeria.entity.HistorialEstado;
 import com.seminario.heladeria.repository.ClienteRepository;
@@ -20,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -31,6 +36,7 @@ import static org.mockito.Mockito.when;
  * putting the stock back on sale. Runs against PostgreSQL with Mercado Pago mocked.
  */
 @SpringBootTest(properties = {
+        "app.pagos.mercado-pago-online=true",
         "mercadopago.access-token=TEST-solo-pruebas",
         "mercadopago.preference-ttl-minutes=30",
 })
@@ -52,6 +58,9 @@ class PagoVencidoIntegrationTest {
     @Autowired private HistorialEstadoRepository historialEstadoRepository;
     @Autowired private JdbcTemplate jdbcTemplate;
     @Autowired private EntityManager entityManager;
+    @Autowired private AdminService adminService;
+    @Autowired private TurnoCajaService turnoCajaService;
+    @Autowired private UsuarioRepository usuarioRepository;
 
     @MockitoBean private MercadoPagoGateway mercadoPagoGateway;
 
@@ -191,5 +200,52 @@ class PagoVencidoIntegrationTest {
         assertThat(ultimoEstado(id)).isEqualTo("CANCELADO");
         assertThat(estadoPago(id)).as("queda registrado que se cobró").isEqualTo("aprobado");
         assertThat(stockPote()).as("el stock no se vuelve a descontar").isEqualTo(envasesAntes);
+    }
+
+    @Test
+    void pagoRechazado_elPedidoEspera_ySeCancelaRecienAlVencer() throws Exception {
+        int envasesAntes = stockPote();
+        long id = crearPedidoConMercadoPago();
+        rechazar(id);
+
+        envejecerPago(id, 20);
+        ejecutarJob();
+        assertThat(ultimoEstado(id)).isEqualTo("PENDIENTE");
+        assertThat(estadoPago(id)).isEqualTo("rechazado");
+        assertThat(stockPote()).as("el stock sigue reservado").isEqualTo(envasesAntes - 1);
+
+        envejecerPago(id, 36);
+        ejecutarJob();
+        assertThat(ultimoEstado(id)).isEqualTo("CANCELADO");
+        assertThat(estadoPago(id)).isEqualTo("cancelado");
+        assertThat(stockPote()).isEqualTo(envasesAntes);
+    }
+
+    @Test
+    void pagoRechazado_siMandaLaTransferencia_elCajeroLoConfirma() throws Exception {
+        Usuario cajero = usuarioRepository.findById(1L).orElseThrow();
+        long id = crearPedidoConMercadoPago();
+        rechazar(id);
+        CambioEstadoRequest pagado = new CambioEstadoRequest();
+        pagado.setEstado("PAGADO");
+        assertThatThrownBy(() -> adminService.cambiarEstadoPedido(id, pagado, cajero)).hasMessageContaining("Abrí la caja");
+
+        turnoCajaService.abrir(BigDecimal.ZERO, cajero);
+        adminService.cambiarEstadoPedido(id, pagado, cajero);
+        entityManager.flush();
+
+        assertThat(ultimoEstado(id)).isEqualTo("PAGADO");
+        assertThat(estadoPago(id)).isEqualTo("aprobado");
+        assertThat(turnoCajaService.actual().orElseThrow().ventasTransferencia()).isEqualByComparingTo("2500");
+        envejecerPago(id, 120);
+        ejecutarJob();
+        assertThat(ultimoEstado(id)).as("ya no vence").isEqualTo("PAGADO");
+    }
+
+    private void rechazar(long idPedido) throws Exception {
+        when(mercadoPagoGateway.obtenerPago(888L))
+                .thenReturn(new MercadoPagoGateway.PagoMP("rejected", String.valueOf(idPedido), BigDecimal.TEN));
+        pagoService.procesarNotificacionMP(888L);
+        entityManager.flush();
     }
 }

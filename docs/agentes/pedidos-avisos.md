@@ -5,7 +5,7 @@
 
 ## Pedidos online
 
-- `/admin/pedidos`: vista **Cola** (columnas Por cobrar → Pagados → En preparación → Listos/en camino → Entregados hoy,
+- `/admin/pedidos`: vista **Cola** (columnas Por cobrar → Para preparar → En preparación → Listos/en camino → Entregados hoy,
   botón de avance en la tarjeta, refresco cada 30 s, sonido opcional de pedido nuevo) y vista **Lista** (todos los canales,
   con búsqueda y `?q=`). El detalle se abre en un panel lateral (`PedidoPanel`) con avance, confirmar pago y cancelar con motivo.
 - Las transiciones válidas son las del servidor (`AdminService.validarTransicion`); `lib/pedidos-utils.ts` las replica.
@@ -28,7 +28,7 @@
 
 ## Avisos de pedidos (pantalla + Telegram)
 
-- **Cuándo avisa:** pedido online en efectivo al crearse; Mercado Pago recién cuando se aprueba el pago y transferencia cuando alguien la confirma (uno que nunca
+- **Cuándo avisa:** delivery en efectivo al crearse (se cobra al entregar); Mercado Pago recién cuando se aprueba el pago y transferencia cuando alguien la confirma (uno que nunca
   se paga no avisa). El mostrador nunca avisa. Reglas en `AvisoPedidoService.esPedidoNuevo/esPendiente`
   (`lib/pedidos-utils.ts → puedeTomar` las replica). Pedidos de más de 12 h no suenan (`app.avisos.ventana-horas`).
 - **Todo cambio de estado pasa por `EstadoPedidoRegistro`** (escribe `historial_estado` y publica

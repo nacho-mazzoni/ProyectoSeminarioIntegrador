@@ -45,7 +45,7 @@ export function resumenAviso(a: Pick<AvisoPedido, "idPedido" | "metodoEntrega" |
 export function pagoAviso(metodoPago?: string | null): string {
   if (metodoPago === "mercado_pago") return "Pagado con Mercado Pago";
   if (metodoPago === "transferencia") return "Transferencia confirmada";
-  if (metodoPago === "efectivo") return "Efectivo, a cobrar";
+  if (metodoPago === "efectivo") return "Efectivo, se cobra al entregar";
   return "Sin pago";
 }
 

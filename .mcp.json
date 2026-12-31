@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "rumba-habana": {
+      "command": "java",
+      "args": ["-jar", "heladeria-mcp/target/heladeria-mcp.jar"]
+    }
+  }
+}

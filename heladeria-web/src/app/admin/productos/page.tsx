@@ -14,11 +14,10 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 
-/** Same payload the edit form sends, rebuilt from the row so a price change does not touch anything else. */
+/** Same payload the edit form sends, rebuilt from the row. Without the stock: the row may be older than the last sale. */
 function aRequest(p: ProductoResponse, cambios: Partial<ProductoRequest>): ProductoRequest {
   return {
     nombre: p.nombre,
-    stockEnvases: p.stockEnvases,
     precioBase: p.precioBase,
     maxSabores: p.maxSabores,
     idCategoria: p.categoria.idCategoria,

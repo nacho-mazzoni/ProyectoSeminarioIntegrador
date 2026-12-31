@@ -58,7 +58,7 @@ await medir("GET /productos/{id}", "GET", `/productos/${pote.idProducto}`);
 // --- Cliente ---
 const idsSabor = pote.sabores.slice(0, 3).map((s) => s.idSabor);
 const detalles = [{ idProducto: pote.idProducto, cantidad: 1, idsSabor }];
-const compra = { metodoEntrega: "retiro", metodoPago: "mercado_pago", detalles };
+const compra = { metodoEntrega: "retiro", metodoPago: "transferencia", detalles };
 await medir("GET /auth/me", "GET", "/auth/me", cliente);
 await medir("Mis pedidos", "GET", "/pedidos", cliente);
 await medir("Datos de transferencia", "GET", "/pedidos/transferencia", cliente);
@@ -73,15 +73,16 @@ await medir("Ver carrito", "GET", "/carrito", cliente);
 if ((await pedir("GET", `${API}/caja/turno-actual`, admin)).status !== 200)
   await pedir("POST", `${API}/caja/turnos`, admin, { fondoInicial: 0 });
 await medir("Estado de la tienda", "GET", "/tienda/estado");
-await medir("Comprar desde el carrito", "POST", "/carrito/checkout", cliente, { metodoEntrega: "retiro", metodoPago: "mercado_pago" }, { veces: 1 });
+await medir("Comprar desde el carrito", "POST", "/carrito/checkout", cliente, { metodoEntrega: "retiro", metodoPago: "transferencia" }, { veces: 1 });
+const casa = direcciones.at(-1).idDireccion; // de demo: no se borró
 const ids = [];
-await medir("Comprar (Mercado Pago)", "POST", "/pedidos", cliente, compra, { despues: (r) => ids.push(r.json.idPedido) });
+await medir("Comprar (delivery en efectivo)", "POST", "/pedidos", cliente, { ...compra, metodoEntrega: "delivery", idDireccion: casa, metodoPago: "efectivo" }, { despues: (r) => ids.push(r.json.idPedido) });
 const transferencias = [];
-await medir("Comprar (transferencia)", "POST", "/pedidos", cliente, { ...compra, metodoPago: "transferencia" }, { veces: 4, despues: (r) => transferencias.push(r.json.idPedido) });
+await medir("Comprar (transferencia)", "POST", "/pedidos", cliente, compra, { veces: 4, despues: (r) => transferencias.push(r.json.idPedido) });
 await medir("GET /pedidos/{id}", "GET", `/pedidos/${ids[0]}`, cliente);
 await medir("Comprobantes del cliente", "GET", `/pedidos/${ids[0]}/comprobantes`, cliente);
 await medir("Cancelar pedido", "PATCH", (i) => `/pedidos/${ids.pop()}/cancelar`, cliente, undefined, { veces: 3 });
-await medir("Pago aprobado (webhook)", "POST", "/pagos/notificacion", null, (i) => ({ type: "payment", data: { id: String(ids[i]) } }), { veces: ids.length });
+await medir("Avisar transferencia", "POST", (i) => `/pedidos/${transferencias[i]}/transferencia-avisada`, cliente, {}, { veces: transferencias.length });
 
 // --- Caja y mostrador ---
 if ((await pedir("GET", `${API}/caja/turno-actual`, admin)).status === 200)
@@ -105,8 +106,8 @@ await medir("Pedidos online del día", "GET", "/admin/pedidos?canal=ONLINE", adm
 await medir("Avisos pendientes", "GET", "/notificaciones/pendientes", admin);
 await medir("Confirmar transferencia", "PUT", (i) => `/admin/pedidos/${transferencias[i]}/estado`, admin, { estado: "PAGADO" }, { veces: transferencias.length });
 await medir("Tomar pedido", "POST", (i) => `/admin/pedidos/${ids[i]}/tomar`, admin, {}, { veces: ids.length });
-await medir("Pedido listo", "PUT", (i) => `/admin/pedidos/${ids[i]}/estado`, admin, { estado: "LISTO_PARA_RETIRO" }, { veces: ids.length });
-await medir("Pedido entregado", "PUT", (i) => `/admin/pedidos/${ids[i]}/estado`, admin, { estado: "ENTREGADO" }, { veces: ids.length });
+await medir("Pedido en camino", "PUT", (i) => `/admin/pedidos/${ids[i]}/estado`, admin, { estado: "EN_CAMINO" }, { veces: ids.length });
+await medir("Pedido entregado y cobrado", "PUT", (i) => `/admin/pedidos/${ids[i]}/estado`, admin, { estado: "ENTREGADO" }, { veces: ids.length });
 await medir("Detalle de pedido", "GET", `/admin/pedidos/${ids[0]}`, admin);
 await medir("Avisos al cliente", "GET", `/admin/pedidos/${ids[0]}/avisos`, admin);
 await medir("Decidir sin factura", "POST", (i) => `/admin/pedidos/${ids[i]}/facturacion`, admin, { facturar: false }, { veces: ids.length });
@@ -120,7 +121,7 @@ for (const r of ["/admin/dashboard/stats", "/admin/dashboard/ingresos-mensuales?
   "/admin/usuarios", "/admin/roles", "/admin/jornadas", "/jornadas/mias", `/admin/sabores/${idsSabor[0]}/movimientos`])
   await medir(`GET ${r.split("?")[0].replace(/\d+/, "{id}")}`, "GET", r, admin);
 await medir("Editar producto", "PUT", `/admin/productos/${pote.idProducto}`, admin,
-  { nombre: pote.nombre, stockEnvases: 100000, precioBase: pote.precioBase, maxSabores: pote.maxSabores, gramosPorUnidad: pote.gramosPorUnidad, idCategoria: pote.categoria.idCategoria, idsSabor: pote.sabores.map((s) => s.idSabor) });
+  { nombre: pote.nombre, precioBase: pote.precioBase, maxSabores: pote.maxSabores, gramosPorUnidad: pote.gramosPorUnidad, idCategoria: pote.categoria.idCategoria, idsSabor: pote.sabores.map((s) => s.idSabor) });
 await medir("Prender/apagar producto", "PATCH", `/admin/productos/${pote.idProducto}/disponibilidad?activo=true`, admin);
 await medir("Cargar producción", "POST", `/admin/sabores/${idsSabor[0]}/produccion`, admin, { baldes: 1 });
 await medir("Ajustar stock", "POST", `/admin/sabores/${idsSabor[0]}/ajustes`, admin, { tipo: "MERMA", gramos: 10, motivo: "latencia" });

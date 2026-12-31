@@ -8,7 +8,7 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await abrirCajaSiEstaCerrada(request, t);
   const pote = await producto(request, "Pote 1/2 Kg");
 
-  // 1. The customer chooses to transfer: no Mercado Pago, and the cart is emptied right away.
+  // 1. The customer chooses to transfer: no Mercado Pago, and the pop-up shows where to.
   const cliente = await (await browser.newContext({ storageState: USUARIOS.cliente.estado })).newPage();
   await cliente.goto(`/products/${pote.idProducto}`);
   await cliente.getByRole("button", { name: "Chocolate", exact: true }).click();
@@ -19,6 +19,7 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await expect(cliente.getByText(/Vas a transferir/)).toBeVisible();
   await cliente.getByRole("button", { name: "Confirmar pedido" }).click();
 
+  await cliente.getByRole("dialog").getByRole("button", { name: "Transferir más tarde" }).click();
   await cliente.waitForURL(/\/orders$/);
   await expect(cliente.getByText("¡Registramos tu pedido!")).toBeVisible();
   const [creado] = await (await request.get(`${API_URL}/pedidos`, { headers: auth(await token(request, "cliente")) })).json();
@@ -32,13 +33,14 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await cliente.setViewportSize({ width: 390, height: 844 });
   expect(await cliente.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
   await cliente.setViewportSize({ width: 1440, height: 900 });
-  await cliente.goto("/cart");
-  await expect(cliente.getByText("¡Tu carrito está con hambre!")).toBeVisible();
 
   // 2. "Ya transferí" alerts the shop; "not there yet" goes back to the customer, who insists.
   await cliente.goto("/orders");
   await datos.getByRole("button", { name: "Ya transferí" }).click();
   await expect(datos.getByText("Ya le avisamos al local.")).toBeVisible();
+  await cliente.goto("/cart");
+  await expect(cliente.getByText("¡Tu carrito está con hambre!")).toBeVisible();
+  await cliente.goto("/orders");
   // The banner shows the oldest alert first: take whatever another test left waiting.
   const pendientes: { idPedido: number; pendiente: boolean }[] =
     await (await request.get(`${API_URL}/notificaciones/pendientes`, { headers: auth(t) })).json();

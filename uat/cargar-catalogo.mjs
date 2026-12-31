@@ -47,7 +47,7 @@ export async function cargarCatalogo(api, carpeta, log = console.log) {
   }));
   await guardar("productos", "/admin/productos", "nombre", "idProducto", (f, actual) => ({
     nombre: f.nombre, idCategoria: categorias.get(clave(f.categoria)).idCategoria, precioBase: f.precio,
-    stockEnvases: actual ? actual.stockEnvases : f.stock, maxSabores: f.max_sabores ?? 0, gramosPorUnidad: f.gramos_pote,
+    stockEnvases: actual ? undefined : f.stock, maxSabores: f.max_sabores ?? 0, gramosPorUnidad: f.gramos_pote,
     maxBochas: f.max_bochas, gramosPorBocha: f.gramos_bocha, precioPorBocha: f.precio_bocha_extra,
     idsSabor: f.sabores.map((s) => sabores.get(clave(s)).idSabor),
   }));

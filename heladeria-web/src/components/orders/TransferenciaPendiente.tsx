@@ -1,32 +1,31 @@
 "use client";
 
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Check, Copy, MessageCircle } from "lucide-react";
-import { toast } from "sonner";
-import { api } from "@/services/api";
+import { Check, MessageCircle } from "lucide-react";
 import type { PedidoResponse } from "@/lib/types";
 import { formatPrice } from "@/lib/cart-utils";
 import { linkWhatsapp, textoComprobante } from "@/lib/avisos-cliente";
+import { useAvisarTransferencia } from "@/hooks/use-avisar-transferencia";
 import { useDatosTransferencia } from "@/hooks/use-datos-transferencia";
+import { DatosCuenta } from "@/components/orders/DatosCuenta";
 import { Button } from "@/components/ui/button";
 
 /**
  * What the customer still has to do: transfer the total and tell the shop, which gets an alert to check the account.
  * The receipt by WhatsApp is still there to help find it.
  */
-export function TransferenciaPendiente({ order }: { order: PedidoResponse }) {
+export function TransferenciaPendiente({ order, alternativa = false }: { order: PedidoResponse; /** Mercado Pago failed: the transfer is plan B, and only the receipt tells the shop. */ alternativa?: boolean }) {
   const { data } = useDatosTransferencia(true);
-  const queryClient = useQueryClient();
-  const avisar = useMutation({
-    mutationFn: () => api.pedidos.avisarTransferencia(order.idPedido),
-    onSuccess: () => toast.success("Le avisamos al local"),
-    onError: (e) => toast.error(e instanceof Error ? e.message : "No pudimos avisarle al local. Probá de nuevo."),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ["orders"] }),
-  });
+  const avisar = useAvisarTransferencia(order.idPedido);
+  if (alternativa && !data) return null;
 
   return (
     <section aria-label="Datos para transferir" className="mt-4 space-y-3 rounded-2xl bg-secondary p-4 text-sm">
-      {order.transferenciaAvisadaEn ? (
+      {alternativa ? (
+        <p>
+          O transferí <strong className="text-base">{formatPrice(order.total)}</strong> y mandanos el comprobante por WhatsApp.
+          Cuando lo confirmemos, empezamos a prepararlo.
+        </p>
+      ) : order.transferenciaAvisadaEn ? (
         <p role="status">
           <strong>Ya le avisamos al local.</strong> Alguien va a revisar la cuenta y, cuando vea tus {formatPrice(order.total)},
           empezamos a preparar tu pedido.
@@ -44,12 +43,8 @@ export function TransferenciaPendiente({ order }: { order: PedidoResponse }) {
       )}
       {data && (
         <>
-          <dl className="space-y-1.5">
-            {data.alias && <Dato nombre="Alias" valor={data.alias} copiable />}
-            {data.cbu && <Dato nombre="CBU" valor={data.cbu} copiable />}
-            {data.titular && <Dato nombre="Titular" valor={data.titular} />}
-          </dl>
-          {!order.transferenciaAvisadaEn && (
+          <DatosCuenta datos={data} />
+          {!alternativa && !order.transferenciaAvisadaEn && (
             <Button className="w-full rounded-full" loading={avisar.isPending} onClick={() => avisar.mutate()}>
               <Check className="size-4" />
               {order.transferenciaNoVistaEn ? "Avisar de nuevo" : "Ya transferí"}
@@ -64,30 +59,5 @@ export function TransferenciaPendiente({ order }: { order: PedidoResponse }) {
         </>
       )}
     </section>
-  );
-}
-
-function Dato({ nombre, valor, copiable = false }: { nombre: string; valor: string; copiable?: boolean }) {
-  const copiar = async () => {
-    try {
-      await navigator.clipboard.writeText(valor);
-      toast.success(`${nombre} copiado`);
-    } catch {
-      toast.error("No se pudo copiar. Mantené apretado el texto para copiarlo.");
-    }
-  };
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <div className="min-w-0">
-        <dt className="text-xs text-muted-foreground">{nombre}</dt>
-        <dd className="break-all font-semibold">{valor}</dd>
-      </div>
-      {copiable && (
-        <Button type="button" variant="ghost" size="sm" onClick={copiar} aria-label={`Copiar ${nombre}`}>
-          <Copy className="size-4" />
-          Copiar
-        </Button>
-      )}
-    </div>
   );
 }

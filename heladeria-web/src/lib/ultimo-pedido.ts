@@ -4,8 +4,10 @@ import type { CartItem, PedidoResponse } from "@/lib/types";
 export interface UltimoPedido {
   order: PedidoResponse;
   paymentPending: boolean;
-  /** What was in the cart when paying with Mercado Pago: it leaves the cart once the payment is approved. */
+  /** What was in the cart: it leaves the cart once the customer says they transferred, or the payment is approved. */
   carrito?: LineaComprada[];
+  /** What was asked for, as sent. Confirming exactly the same again shows this order instead of placing another one. */
+  solicitud?: string;
 }
 
 export interface LineaComprada {
@@ -35,12 +37,15 @@ export function olvidarUltimoPedido(): void {
 
 export type ResultadoPago = "esperando" | "pagado" | "fallido";
 
-/** Looks at the whole history: a paid order may already be in preparation, or even cancelled. */
-export function resultadoDelPago(pedido: Pick<PedidoResponse, "historial">): ResultadoPago {
+/**
+ * What happened with the payment, for the cart and the confirmation. Looks at the whole history: a paid order may
+ * already be in preparation, or even cancelled. A transfer the customer says they sent ends the purchase.
+ */
+export function resultadoDelPago(pedido: Pick<PedidoResponse, "historial" | "transferenciaAvisadaEn">): ResultadoPago {
   const estados = pedido.historial.map((h) => h.estado);
   if (estados.includes("PAGADO")) return "pagado";
   if (estados.includes("RECHAZADO") || estados.includes("CANCELADO")) return "fallido";
-  return "esperando";
+  return pedido.transferenciaAvisadaEn ? "pagado" : "esperando";
 }
 
 export function lineasCompradas(items: CartItem[]): LineaComprada[] {

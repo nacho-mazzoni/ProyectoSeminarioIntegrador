@@ -56,10 +56,10 @@ class VentaMostradorServiceTest {
         ArmadoPedido armadoPedido = new ArmadoPedido(productoRepository, saborRepository, adicionalRepository,
                 promocionRepository, detallePedidoRepository, stockService);
         EstadoPedidoRegistro registro = new EstadoPedidoRegistro(historialEstadoRepository, publisher);
-        PagoService pagoService = new PagoService(pagoRepository, historialEstadoRepository, null, stockService,
+        PagoService pagoService = new PagoService(pagoRepository, historialEstadoRepository, null,
                 registro, "", "", 30);
         service = new VentaMostradorService(pedidoRepository, registro, armadoPedido,
-                pagoService, pedidoService, turnoCajaService, facturacionService);
+                pagoService, pedidoService, turnoCajaService, facturacionService, null);
         lenient().when(turnoCajaService.turnoAbiertoParaVenta()).thenReturn(new TurnoCaja());
 
         Rol rol = new Rol();

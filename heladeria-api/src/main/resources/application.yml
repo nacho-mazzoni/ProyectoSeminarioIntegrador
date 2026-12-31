@@ -49,8 +49,9 @@ app:
     # Una jornada (o una abierta) de mas horas que esto aparece "a revisar": alguien se olvido de marcar la salida.
     horas-revision: 14
   pagos:
-    # La web cobra solo con Mercado Pago (incluye transferencia). En true vuelve el efectivo contra entrega.
-    efectivo-online: ${PAGOS_EFECTIVO_ONLINE:false}
+    # La web cobra por transferencia, y en efectivo solo si es delivery. Mercado Pago está apagado por su comisión:
+    # en true se vuelve a aceptar (además hay que ofrecerlo en el checkout de la tienda).
+    mercado-pago-online: ${PAGOS_MERCADO_PAGO_ONLINE:false}
   login:
     max-intentos: 5
     ventana-segundos: 60

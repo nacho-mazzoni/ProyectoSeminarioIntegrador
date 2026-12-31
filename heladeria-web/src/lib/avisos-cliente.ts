@@ -54,6 +54,9 @@ export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn
   const e = ultimoEstado(p);
   switch (e) {
     case "PENDIENTE":
+      if (p.metodoPago === "mercado_pago" && p.estadoPago === "rechazado") {
+        return "Mercado Pago rechazó el pago. Te guardamos el pedido unos minutos para que lo intentes de nuevo.";
+      }
       if (p.metodoPago === "mercado_pago" && p.estadoPago !== "aprobado") return "Esperamos la confirmación de Mercado Pago.";
       if (p.transferenciaAvisadaEn) return "Nos avisaste que transferiste. En cuanto la veamos, te lo confirmamos.";
       if (p.transferenciaNoVistaEn) return "Todavía no vemos tu transferencia.";
@@ -66,7 +69,9 @@ export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn
     case "LISTO_PARA_RETIRO":
       return "Ya está listo: pasá a buscarlo por el local.";
     case "EN_CAMINO":
-      return "Ya salió para tu casa.";
+      return p.metodoPago === "efectivo" && p.estadoPago === "pendiente"
+        ? "Ya salió para tu casa. Lo pagás en efectivo cuando llega."
+        : "Ya salió para tu casa.";
     case "ENTREGADO":
       return "Entregado. ¡Que lo disfrutes!";
     case "RECHAZADO":

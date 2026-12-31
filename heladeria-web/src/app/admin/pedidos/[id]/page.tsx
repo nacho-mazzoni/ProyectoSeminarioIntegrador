@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
 import { CONSUMIDOR_FINAL, metodoPagoLabel } from "@/lib/mostrador-utils";
-import { esperaTransferencia } from "@/lib/pedidos-utils";
+import { cobraAlEntregar, esperaMercadoPago, esperaTransferencia } from "@/lib/pedidos-utils";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
@@ -83,7 +83,11 @@ export default function AdminOrderDetailPage() {
   const ultimoEstado = order.historial.length > 0
     ? order.historial[order.historial.length - 1].estado
     : "";
-  const transiciones = TRANSICIONES[ultimoEstado]?.(order.metodoEntrega) ?? [];
+  const efectivo = cobraAlEntregar(order);
+  const transiciones = !efectivo ? TRANSICIONES[ultimoEstado]?.(order.metodoEntrega) ?? []
+    : ultimoEstado === "PENDIENTE" ? ["EN_PREPARACION", "RECHAZADO", "CANCELADO"]
+    : ultimoEstado === "EN_CAMINO" ? ["ENTREGADO", "CANCELADO"]
+    : TRANSICIONES[ultimoEstado]?.(order.metodoEntrega) ?? [];
 
   return (
     <div className="space-y-6">
@@ -243,8 +247,10 @@ export default function AdminOrderDetailPage() {
                     className="shrink-0"
                      onClick={() => {
                        if (!nuevoEstado) return;
-                       const pregunta = nuevoEstado === "PAGADO" && esperaTransferencia(order)
-                         ? `¿Ya viste los ${formatPrice(order.total)} en la cuenta? Se suman a la caja abierta y no se puede deshacer.`
+                       const pregunta = nuevoEstado === "PAGADO" && (esperaTransferencia(order) || esperaMercadoPago(order))
+                         ? `¿Ya viste la transferencia de ${formatPrice(order.total)} en la cuenta? Se suman a la caja abierta y no se puede deshacer.`
+                         : nuevoEstado === "ENTREGADO" && efectivo
+                         ? `¿Cobraste ${formatPrice(order.total)} en efectivo? Se suman a la caja abierta.`
                          : `¿Confirmás cambiar el estado a ${ESTADO_LABELS[nuevoEstado] ?? nuevoEstado}?`;
                        if (!confirm(pregunta)) return;
                         if (nuevoEstado === "CANCELADO" && !motivo.trim()) {

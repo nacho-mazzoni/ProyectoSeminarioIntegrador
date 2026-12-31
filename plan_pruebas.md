@@ -12,7 +12,7 @@ entrega, con foco en lo que cuesta plata o confianza si falla: **cobros, stock, 
 | Dentro del alcance | Fuera del alcance (por ahora) |
 |---|---|
 | API Spring Boot (`heladeria-api`): reglas de negocio, persistencia, seguridad, integraciones simuladas | Carga sobre la infraestructura real de producción (se mide en local; ver 5.5) |
-| Web Next.js (`heladeria-web`): lógica de `lib/` y recorridos completos en el navegador | Pagos reales con Mercado Pago (se simula; ver 4.3) |
+| Web Next.js (`heladeria-web`): lógica de `lib/` y recorridos completos en el navegador | Pagos reales con Mercado Pago (está apagado) |
 | Migraciones Flyway sobre una base vacía | ARCA en producción (Parte 5 del plan de facturación) |
 | Recorridos de cliente, cajero y administrador | Compatibilidad con Safari/Firefox (solo Chromium) |
 | Revisión manual de lo que no se puede automatizar (impresión, sonido, celular) | Pruebas de usabilidad con usuarios reales |
@@ -77,16 +77,10 @@ la caja.
   prueba no encuentra un botón, probablemente tampoco lo encuentre una persona.
 - Cada falla deja captura, video y traza (`trace: retain-on-failure`).
 
-### 4.3 Mercado Pago simulado
+### 4.3 Pagos en las pruebas
 
-La web cobra con Mercado Pago o transferencia, y un pago real con Mercado Pago no se puede automatizar. En el perfil `e2e` (nunca junto con `prod`)
-`MercadoPagoGatewaySimulado` reemplaza al gateway real:
-
-- el link de pago devuelve al comprador a `/orders?pago-simulado=<pedido>`;
-- la prueba llama al **webhook real** (`POST /api/pagos/notificacion`) con el id de pago `N` (pedido N aprobado) o `-N`
-  (rechazado). Todo lo que pasa después (verificación del monto, estados, stock, avisos) es el código de producción.
-
-Lo único que no se prueba así es la pantalla de Mercado Pago; queda en la lista manual (M-01).
+La web cobra por transferencia, y en efectivo si es delivery: ninguno necesita simular nada. La cuenta del entorno E2E es
+`ALIAS.DE.PRUEBA`. Mercado Pago está apagado y sin simulador; su código se prueba con mocks (CP-04, CP-10, CP-28).
 
 ### 4.4 Casos E2E
 
@@ -99,14 +93,17 @@ Lo único que no se prueba así es la pantalla de Mercado Pago; queda en la list
 | CP-E2E-05 | El cliente no entra al backoffice | Cliente | `acceso.spec.ts` | "Sin permisos" |
 | CP-E2E-06 | La API rechaza al cliente en rutas del staff | Cliente | `acceso.spec.ts` | 403 en pedidos admin, caja, gustos y jornadas; 401/403 sin token |
 | CP-E2E-07 | El administrador no compra en la tienda | Admin | `acceso.spec.ts` | El carrito lo manda al panel |
-| CP-E2E-08 | **Compra online completa**: pote con 2 sabores (el 3.º queda bloqueado), retiro, pago aprobado, en la cola: Tomar y preparar → Listo para retirar → Entregar | Cliente + Admin | `compra-online.spec.ts` | Envase descontado, historial `PENDIENTE → PAGADO → EN_PREPARACION → LISTO_PARA_RETIRO → ENTREGADO`, el cliente lo ve "Entregado" |
-| CP-E2E-09 | Pago rechazado | Cliente | `compra-online.spec.ts` | Pedido "Rechazado" y envase repuesto |
+| CP-E2E-08 | **Compra online completa**: pote con 2 sabores (el 3.º queda bloqueado), retiro solo por transferencia, pop up con total y alias, "Ya transferí", en la cola: Tomar y preparar → Listo para retirar → Entregar | Cliente + Admin | `compra-online.spec.ts` | Envase descontado, carrito vacío aunque se cambie de página enseguida, historial `PENDIENTE → PAGADO → EN_PREPARACION → LISTO_PARA_RETIRO → ENTREGADO` |
+| CP-E2E-09 | Cerrar el pop up sin avisar (celular) | Cliente | `compra-online.spec.ts` | Confirmar lo mismo reabre el pedido, no crea otro; "Ya transferí" desde Mis pedidos vacía el carrito |
 | CP-E2E-10 | Sin caja abierta el mostrador pide abrirla | Admin | `mostrador-caja.spec.ts` | "Abrir caja" deshabilitado hasta tipear el fondo; después aparece el POS |
 | CP-E2E-11 | Venta en efectivo con vuelto | Admin | `mostrador-caja.spec.ts` | Vuelto $200 sobre $1.000; sin elegir "Factura" o "Sin factura" no confirma; envase descontado |
 | CP-E2E-12 | Retiro y cierre de caja | Admin | `mostrador-caja.spec.ts` | Esperado = fondo + ventas − retiro; un conteo mal pide explicación y no deja cerrar; el correcto "Cuadra" y cierra |
 | CP-E2E-13 | Fichaje: empezar y terminar turno | Admin | `fichaje.spec.ts` | Terminar pide confirmación; "Seguir trabajando" no cierra |
-| CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Carrito vacío y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
+| CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Pop up y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
 | CP-E2E-15 | La tienda online abre y cierra con la caja | Cliente + Admin | `tienda-cerrada.spec.ts` | Cerrar la caja: aviso, checkout deshabilitado y la API rechaza el pedido; no se abre sin caja; al abrir la caja se puede pedir; pausa durante el turno |
+| CP-E2E-18 | Delivery en efectivo | Cliente + Admin | `compra-online.spec.ts` | Se prepara sin pagar; al "Entregar y cobrar" el total entra al efectivo esperado |
+| CP-E2E-20 | Medios no permitidos | API | `compra-online.spec.ts` | Retiro en efectivo y Mercado Pago responden 400 |
+| CP-E2E-19 | Editar un producto con la pantalla desactualizada | Admin | `productos-stock.spec.ts` | Cambiar el precio no toca el stock; cambiar el stock avisa que hubo una venta y no guarda |
 | CP-E2E-16 | El panel entra en tablet (horizontal y vertical) y celular | Admin | `responsive.spec.ts` | Siete pantallas del panel sin desborde a lo ancho en 1180, 768 y 360 px |
 | CP-E2E-17 | La tienda entra en el celular | Cliente | `responsive.spec.ts` | Sin desborde en 360 px; en el carrito el subtotal va arriba del botón |
 
@@ -129,7 +126,7 @@ nunca sale de la máquina ni toca la base de desarrollo. El resumen queda en `pr
 |---|---|---|---|---|
 | CP-CARGA-01 | **Carga** del catálogo: clientes mirando la tienda | `catalogo.js` | Sube a 50 usuarios simultáneos, 1 min sostenido | p95 `GET /productos` < 500 ms, detalle < 300 ms, páginas < 1 s; errores < 1 % |
 | CP-CARGA-02 | **Concurrencia**: ráfaga de pedidos sobre poco stock | `pedidos-concurrentes.js` | 60 pedidos a la vez sobre las últimas 20 unidades | Exactamente 20 aceptados y 40 rechazados, **0 respuestas 5xx**, stock final 0 (sin sobreventa ni negativos) |
-| CP-CARGA-03 | **Hora pico**: tienda, pedidos online pagados y mostrador a la vez | `hora-pico.js` | 30 navegando + 2 pedidos/s (con su pago) + 1 venta de mostrador/s, 3 min | p95 navegación < 500 ms, pedido < 1 s, webhook < 1 s, venta < 800 ms; errores < 1 %; ninguna llegada sin atender |
+| CP-CARGA-03 | **Hora pico**: tienda, pedidos online pagados y mostrador a la vez | `hora-pico.js` | 30 navegando + 2 pedidos/s (con su transferencia confirmada) + 1 venta de mostrador/s, 3 min | p95 navegación < 500 ms, pedido < 1 s, confirmación < 1 s, venta < 800 ms; errores < 1 %; ninguna llegada sin atender |
 | CP-CARGA-04 | **Estrés**: subir hasta que se degrade | `estres.js` | 80 % navegación y 20 % pedidos, de 10 a 400 iteraciones/s en 5 min | Se corta solo si p95 > 3 s o errores > 5 %; el resultado es el punto de saturación |
 
 ### 5.3 Resultados (24 dic 2026, notebook de desarrollo con todo en Docker)
@@ -178,8 +175,9 @@ sección 8.
 | CP-06 | Catálogo | Productos, categorías, sabores y zonas públicos | Ctrl + Repo + E2E | `ProductoControllerTest`, `ZonaEnvioControllerTest`, `ProductoRepositoryTest`, CP-E2E-01/02 |
 | CP-07 | Carrito | Ítems con sabores y adicionales; límite de sabores | Unit + Front + E2E | `CarritoServiceTest`, `CarritoControllerTest`, `cart-utils.test.ts`, CP-E2E-08 |
 | CP-08 | Pedidos online | Armado, precios, promociones y validaciones (`ArmadoPedido`) | Unit | `PedidoServiceTest`, `PedidoServiceReglasTest` |
-| CP-09 | Pedidos online | La web no acepta efectivo, ni transferencia sin cuenta configurada | Unit | `PedidoServiceReglasTest`, `DatosTransferenciaTest` |
-| CP-10 | Pagos | Aprobado → `PAGADO`; rechazado → `RECHAZADO` y repone stock; monto distinto no aprueba; notificación repetida ignorada | Unit + E2E | `PagoServiceNotificacionTest`, CP-E2E-08/09 |
+| CP-09 | Pedidos online | Retiro solo por transferencia; efectivo solo en delivery; Mercado Pago apagado; sin cuenta configurada no hay transferencia | Unit + E2E | `PedidoServiceReglasTest`, `DatosTransferenciaTest`, CP-E2E-20 |
+| CP-35 | Pagos | **Efectivo en delivery:** se prepara sin pagar; entregar exige la caja abierta y suma al efectivo esperado; si nadie paga, el local lo cancela en camino y el stock vuelve; tope de pedidos sin confirmar | Integ + Front + E2E | `EfectivoDeliveryIntegrationTest`, `pedidos-utils.test.ts`, CP-E2E-18 |
+| CP-10 | Pagos | Aprobado → `PAGADO`; rechazado → el pedido espera, y vence solo o se confirma por transferencia; monto distinto no aprueba; notificación repetida ignorada | Unit + E2E | `PagoServiceNotificacionTest`, `PagoVencidoIntegrationTest` |
 | CP-28 | Pagos | **Pedido que nunca se paga:** a los 35 min (30 del link de Mercado Pago + 5 de margen) se cancela solo y devuelve envases y gramos; dentro del plazo no se toca; uno pagado nunca se cancela; correrlo dos veces no repone dos veces; un pago que llega después de cancelado queda registrado para reembolso y no revive el pedido | Integ | `PagoVencidoIntegrationTest` |
 | CP-29 | Pagos | **Transferencia web:** no pasa por Mercado Pago; no se toma sin confirmar; confirmar exige la caja abierta y suma al turno una sola vez, sin tocar el efectivo esperado; cancelar repone el stock; la de ayer sigue en la cola | Integ + Front + E2E | `TransferenciaIntegrationTest`, `pedidos-utils.test.ts`, CP-E2E-14 |
 | CP-32 | Pedidos | **Tienda online:** abre y cierra con la caja y no se abre sin ella; cerrada no entran pedidos ni se toca el stock; la pausan el admin y el cajero, no el cliente; queda quién lo hizo | Integ + E2E | `TiendaOnlineIntegrationTest`, CP-E2E-15 |
@@ -189,6 +187,7 @@ sección 8.
 | CP-13 | Stock | Descuento atómico, sin sobreventa con ventas simultáneas | Unit + Integ + Carga | `StockServiceTest`, `StockServiceIntegrationTest`, `StockConcurrenciaTest`, CP-CARGA-02 |
 | CP-14 | Stock | Sabor a 0 se apaga solo y se reactiva solo si fue automático; producción, ajustes y mermas | Unit + Integ | `StockSaborServiceTest`, `StockServiceIntegrationTest`, `stock-utils.test.ts` |
 | CP-15 | Stock | Cancelar repone exactamente lo descontado (idempotente) | Integ | `StockServiceIntegrationTest`, `GustosMostradorIntegrationTest` |
+| CP-33 | Stock | **ACID:** una venta que falla o pierde la conexión no deja nada; la base rechaza stock negativo; stock = inicial + movimientos; sin lecturas sucias, bloqueos cruzados ni ediciones que pisen ventas; lo confirmado sobrevive a la caída de PostgreSQL | Integ + Script | `StockAcidTest`, `pruebas-acid/durabilidad.mjs` |
 | CP-16 | Mostrador | Venta con turno abierto, vuelto, medios de pago, sin gustos en la venta | Unit + Integ + Front + E2E | `VentaMostradorServiceTest`, `VentaMostradorIntegrationTest`, `mostrador-utils.test.ts`, CP-E2E-10/11 |
 | CP-17 | Gustos | Registrar u omitir gustos después de la venta, una sola vez | Integ + Front | `GustosMostradorIntegrationTest`, `gustos-utils.test.ts` |
 | CP-18 | Caja | Un solo turno abierto; esperado = fondo + efectivo − retiros; diferencia exige notas | Integ + Front + E2E | `TurnoCajaIntegrationTest`, `caja-utils.test.ts`, CP-E2E-12 |
@@ -199,7 +198,7 @@ sección 8.
 | CP-23 | Facturación | Receptor: B a consumidor final, A con CUIT válido, tope para identificarse; IVA incluido | Unit + Front | `ReceptorFacturaTest`, `factura-utils.test.ts` |
 | CP-24 | Fichaje | Entrada/salida, una jornada abierta, sin superposiciones, "a revisar" > 14 h, correcciones con motivo | Integ + Front + E2E | `JornadaIntegrationTest`, `jornadas-utils.test.ts`, CP-E2E-13 |
 | CP-25 | Clientes | Perfil, direcciones con zona, baja de cuenta | Unit + Ctrl | `ClienteServiceTest`, `ClienteControllerTest`, `DireccionServiceTest`, `DireccionControllerTest` |
-| CP-26 | Reportes | Ventas por canal, rankings (solo gustos cargados), dashboard | Unit | `ReporteServiceTest` |
+| CP-26 | Reportes | Ventas por canal, rankings (solo gustos cargados), dashboard; se cuentan todos los pedidos, con entregados y cancelados aparte; el día va de la apertura al cierre de la caja | Unit + Integ + Front | `ReporteServiceTest`, `ReporteZonaHorariaIntegrationTest`, `fechas.test.ts` |
 | CP-27 | Base de datos | Las migraciones corren desde una base vacía y coinciden con las entidades | Integ | `HeladeriaApplicationTests` (Flyway + `ddl-auto: validate`) |
 | CP-31 | Seguridad | Sesiones, permisos, límites y datos mal formados: un ataque nunca da un error interno ni un acceso | Integ + Script | `AtaquesIntegrationTest`, `ataques.mjs` |
 | CP-30 | Rendimiento | Tiempos de respuesta en carga normal y en hora pico; degradación sin errores al saturarse | Carga + Script | CP-CARGA-01/03/04, `latencia.mjs` |
@@ -220,7 +219,7 @@ desarrollo o el de E2E.
 
 | ID | Qué verificar | Cómo | Esperado |
 |---|---|---|---|
-| M-01 | Pago real con Mercado Pago (sandbox) | Comprar con una tarjeta de prueba de MP | Vuelve a la tienda y el pedido pasa a "Pagado" solo |
+| M-01 | Transferencia real | Comprar para retirar, transferir al alias del pop up y tocar "Ya transferí" | El alias es el de la heladería, llega el Telegram y la plata entra a la cuenta |
 | M-02 | Ticket de 80 mm | Imprimir una venta del mostrador | Entra en el ancho, sin cortes, "no válido como factura" |
 | M-03 | Factura impresa (80 mm y A4) | Venta con factura en homologación | CAE, vencimiento, QR legible y "sin validez fiscal" |
 | M-04 | Comprobante de cierre de caja | Cerrar un turno e imprimir | Fondo, ventas por medio, retiros y diferencia correctos |
@@ -265,7 +264,7 @@ corren sobre una base vacía.
 | No hay medición de cobertura | No se sabe qué código no prueba nadie | JaCoCo en el backend y `vitest --coverage` en la web |
 | Las pantallas React no tienen pruebas de componentes | Un cambio visual rompe una interacción | Las E2E cubren los recorridos críticos; sumar Testing Library si crece el equipo |
 | Las E2E dependen de los datos de demo | Cambiar el seed rompe pruebas | Revisar `e2e/` al tocar `db/seed` |
-| Mercado Pago y ARCA reales no se prueban automáticamente | Un cambio del proveedor pasa desapercibido | M-01 y M-13 antes de cada salida a producción |
+| Mercado Pago (apagado) y ARCA reales no se prueban automáticamente | Un cambio del proveedor pasa desapercibido | M-13, y un pago real antes de encender Mercado Pago, antes de cada salida a producción |
 | La carga se midió en una notebook, no en el VPS | El límite real de producción puede ser otro | Repetir CP-CARGA-03/04 en un entorno igual al de producción antes de una campaña |
 
 ## 11. Registro de defectos

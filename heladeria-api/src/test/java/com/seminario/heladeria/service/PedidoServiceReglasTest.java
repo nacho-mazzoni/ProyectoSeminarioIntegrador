@@ -46,14 +46,7 @@ class PedidoServiceReglasTest {
 
     @BeforeEach
     void setUp() {
-        // Real ArmadoPedido (the rules under test) over mocked repositories.
-        ArmadoPedido armadoPedido = new ArmadoPedido(productoRepository, saborRepository, adicionalRepository,
-                promocionRepository, detallePedidoRepository, stockService);
-        pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
-                historialEstadoRepository, pagoService, stockService, armadoPedido,
-                new EstadoPedidoRegistro(historialEstadoRepository, publisher),
-                new DatosTransferencia("", "", "", ""), tiendaOnline);
-        pedidoService.setEfectivoOnline(true);
+        armarServicio("ALIAS.DE.PRUEBA");
 
         cliente = new Cliente();
         cliente.setIdUsuario(1L);
@@ -70,8 +63,19 @@ class PedidoServiceReglasTest {
         producto.setCategoria(categoria);
     }
 
+    private void armarServicio(String alias) {
+        // Real ArmadoPedido (the rules under test) over mocked repositories.
+        ArmadoPedido armadoPedido = new ArmadoPedido(productoRepository, saborRepository, adicionalRepository,
+                promocionRepository, detallePedidoRepository, stockService);
+        pedidoService = new PedidoService(pedidoRepository, detallePedidoRepository, direccionService,
+                historialEstadoRepository, pagoService, stockService, armadoPedido,
+                new EstadoPedidoRegistro(historialEstadoRepository, publisher),
+                new DatosTransferencia(alias, "", "", "+12025550123"), tiendaOnline);
+    }
+
     @Test
     void transferenciaSinCuentaConfigurada_seRechaza() {
+        armarServicio("");
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
         request.setMetodoPago("transferencia");
@@ -129,7 +133,7 @@ class PedidoServiceReglasTest {
         assertThat(pedido.getTotal()).isEqualByComparingTo("2400.00");
         assertThat(pedido.getNumeroSeguimiento()).startsWith("RH-");
         verify(stockService).descontar(any(), eq(request.getDetalles()));
-        verify(pagoService).crearPagoEfectivo(pedido);
+        verify(pagoService).crearPagoTransferencia(pedido);
     }
 
     // ---- validations -----------------------------------------------------
@@ -179,15 +183,45 @@ class PedidoServiceReglasTest {
     }
 
     @Test
-    void crear_enEfectivoDesdeLaWeb_falla() {
-        pedidoService.setEfectivoOnline(false); // as in production
+    void crear_retiroEnEfectivo_falla() {
         PedidoRequest request = request("retiro", null, detalle(10L, 1, List.of(), List.of()));
         request.setMetodoPago("efectivo");
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
                 .isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("Mercado Pago");
+                .hasMessageContaining("se pagan por transferencia");
         verify(pagoService, never()).crearPagoEfectivo(any());
+    }
+
+    @Test
+    void crear_deliveryEnEfectivo_seAceptaSinTransferenciaConfigurada() {
+        armarServicio("");
+        Direccion propia = new Direccion();
+        propia.setCliente(cliente);
+        ZonaEnvio zona = new ZonaEnvio();
+        zona.setCostoEnvio(new BigDecimal("500"));
+        propia.setZonaEnvio(zona);
+        when(direccionService.findById(5L)).thenReturn(propia);
+        when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
+        PedidoRequest request = request("delivery", 5L, detalle(10L, 1, List.of(), List.of()));
+        request.setMetodoPago("efectivo");
+
+        Pedido pedido = pedidoService.crear(cliente, request);
+
+        verify(pagoService).crearPagoEfectivo(pedido);
+    }
+
+    @Test
+    void crear_conMercadoPagoApagado_falla() {
+        for (String entrega : List.of("retiro", "delivery")) {
+            PedidoRequest request = request(entrega, null, detalle(10L, 1, List.of(), List.of()));
+            request.setMetodoPago("mercado_pago");
+            assertThatThrownBy(() -> pedidoService.crear(cliente, request))
+                    .isInstanceOf(BusinessRuleException.class)
+                    .hasMessageContaining("elegí transferencia");
+        }
+        verify(pagoService, never()).crearPagoConMP(any());
     }
 
     @Test
@@ -266,6 +300,7 @@ class PedidoServiceReglasTest {
 
     @Test
     void crear_errorDeMercadoPago_seRelanzaParaRevertirTodo() {
+        pedidoService.setMercadoPagoOnline(true);
         when(pedidoRepository.save(any(Pedido.class))).thenAnswer(inv -> inv.getArgument(0));
         when(productoRepository.findById(10L)).thenReturn(Optional.of(producto));
         when(pagoService.crearPagoConMP(any())).thenThrow(new BusinessRuleException("No se pudo iniciar el pago"));
@@ -284,7 +319,7 @@ class PedidoServiceReglasTest {
         PedidoRequest r = new PedidoRequest();
         r.setMetodoEntrega(entrega);
         r.setIdDireccion(idDireccion);
-        r.setMetodoPago("efectivo");
+        r.setMetodoPago("transferencia");
         r.setDetalles(List.of(detalles));
         return r;
     }

@@ -45,10 +45,22 @@ empresas). Falta la Parte 5: certificado y punto de venta de producción.
 
 ## Pagos online
 
-- La web cobra con **Mercado Pago** o por **transferencia** a la cuenta del local. `PedidoService.crear` rechaza el
-  efectivo salvo `app.pagos.efectivo-online=true` (activado solo en los tests).
-- **Carrito:** con Mercado Pago se vacía recién cuando el pago se aprueba (`useVaciarCarritoPagado`, saca solo lo
-  comprado); si se rechaza o vence, se conserva. Con transferencia se vacía al registrar el pedido.
+- **Medios de la web** (regla en `PedidoService.crear`, replicada en `app/checkout/page.tsx`): retiro, solo **transferencia**;
+  delivery, **transferencia o efectivo**. Efectivo y transferencia sin resolver cuentan para `app.pedidos.max-sin-pagar`.
+- **Mercado Pago apagado** (cobra comisión): `app.pagos.mercado-pago-online=false`. Siguen el gateway, el webhook y
+  `PagoExpiracionJob` para los pedidos que ya lo usaron. Para volver a ofrecerlo: prender la variable, cargar `MP_*`,
+  sumar la opción en el checkout y redirigir a `initPoint`. No hay simulador: se prueba con mocks (`PagoVencidoIntegrationTest`).
+- **Efectivo en delivery:** el pedido suena al crearse y **Tomar** lo pasa a `EN_PREPARACION` sin pagar (nunca pasa por
+  `PAGADO`). `CobroEntregaService` lo cobra al pasar a `ENTREGADO`: exige la caja abierta, aprueba el pago y suma al
+  efectivo esperado del turno. Si nadie paga en la puerta, el local puede cancelarlo aunque esté `EN_CAMINO`.
+- **Pop up de transferencia** (`TransferenciaDialog`): al confirmar muestra total, alias y "Ya transferí". Cerrarlo no pierde
+  nada: *Mis pedidos* tiene los mismos datos.
+- **Carrito:** con transferencia se vacía al tocar "Ya transferí" (en el pop up o en *Mis pedidos*) o si el local la confirma
+  antes; si el pedido se cancela, se conserva. Con efectivo se vacía al registrar el pedido. `useLiquidarCarrito` saca solo
+  lo comprado y una sola vez; `quitarComprados` escribe `localStorage` **en el momento**, antes de marcar la compra como
+  terminada: si se deja para un efecto, cambiar de página justo ahí deja el carrito lleno.
+- **Pedido repetido:** con el carrito todavía cargado, confirmar exactamente lo mismo reabre el pedido pendiente en vez de
+  crear otro (`solicitud` en `lib/ultimo-pedido.ts`).
 - **Transferencia:** `DatosTransferencia` (`TRANSFERENCIA_ALIAS|CBU|TITULAR` + `WHATSAPP_NUMERO_LOCAL`); si falta la
   cuenta o el WhatsApp, `GET /api/pedidos/transferencia` da 204 y la tienda no la ofrece. El pedido queda `PENDIENTE`,
   con el stock reservado y sin vencimiento; el cliente ve los datos y el botón para mandar el comprobante
@@ -59,6 +71,11 @@ empresas). Falta la Parte 5: certificado y punto de venta de producción.
 - **Confirmar** es pasar el pedido a `PAGADO` (`TransferenciaService`): exige la caja abierta, aprueba el pago y pone
   `pedido.id_turno`, así suma a "Transferencia" del turno y no al efectivo esperado. `PagoService.bloquear` evita que
   se confirme y se cancele a la vez. Las de días anteriores siguen en la cola hasta terminar (`findAdminPedidos`).
+- **Pago rechazado por Mercado Pago:** el pago queda `rechazado` y el pedido sigue `PENDIENTE`, con el stock reservado. El
+  cliente puede reintentar con el mismo link (`initPoint`) o transferir; `PagoExpiracionJob` lo cancela a los 35 min.
+- **Mercado Pago que terminó en transferencia:** el mismo `TransferenciaService` confirma un pedido de Mercado Pago sin pagar
+  (botón "Pagó por transferencia"): el pago pasa a `transferencia` y entra en el turno. Si después llega un pago aprobado
+  de Mercado Pago, queda un error en el log: el cliente pagó dos veces y hay que devolverle uno.
 - Cancelar un pedido con la transferencia ya confirmada no devuelve la plata ni la resta de la caja: se arregla a mano.
 - El mostrador sigue con efectivo, débito, crédito y transferencia.
 

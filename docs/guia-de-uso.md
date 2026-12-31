@@ -14,15 +14,16 @@ negocio. Sirven para aprender el sistema y como guion para mostrarlo.
 | 3. Arma | Elige un pote y toca los sabores | Un contador (por ejemplo, 2/2) muestra cuántos lleva. Al llegar al máximo no deja sumar otro |
 | 4. Junta | **Agregar al carrito** y después **Finalizar pedido** | El carrito queda guardado aunque cierre la página |
 | 5. Elige la entrega | **Retiro en local** o envío a su dirección | El costo del envío depende de la zona y se suma antes de pagar |
-| 6. Paga | **Mercado Pago** o **Transferencia bancaria** | Ver abajo |
+| 6. Paga | **Transferencia bancaria**; si es con envío, también **Efectivo** | Ver abajo |
 | 7. Sigue el pedido | **Mis pedidos** | Ve cada paso en vivo y puede activar avisos por email o en el celular |
 
-**Con Mercado Pago** el pago se confirma solo. Tiene 30 minutos para pagar: si no lo hace, el pedido se cancela y los
-productos vuelven a estar disponibles.
-
-**Con transferencia** ve los datos de la cuenta. Cuando transfiere toca **Ya transferí** y al local le llega el aviso;
-también puede mandar el comprobante por WhatsApp. El local empieza a prepararlo cuando una persona confirma que la plata
+**Con transferencia**, al confirmar se abre una ventana con el total y el alias de la heladería. Cuando transfiere toca
+**Ya transferí**: al local le llega el aviso y el carrito se vacía, porque la compra terminó. Si cierra la ventana, encuentra
+los mismos datos en *Mis pedidos*. También puede mandar el comprobante por WhatsApp. El local empieza a prepararlo cuando una persona confirma que la plata
 llegó. Si todavía no la ven, se le avisa y puede volver a avisar: el pedido nunca se cancela solo.
+
+**En efectivo**, solo si es con envío: le paga a quien se lo lleva. Los pedidos para retirar se pagan siempre por
+transferencia, así no se prepara nada que después nadie pasa a buscar.
 
 **Si se arrepiente**, puede cancelar desde *Mis pedidos* mientras no pagó o mientras lo están preparando; apenas pagó, tiene
 que hablar con el local. Cancelar no devuelve la plata sola: la devolución la hace una persona.
@@ -55,6 +56,8 @@ que hablar con el local. Cancelar no devuelve la plata sola: la devolución la h
    - **Cancelar**, si corresponde.
 
    El aviso del cliente no prueba que haya pagado: siempre hay que mirar la cuenta.
+4. Si es un envío en efectivo: se prepara sin esperar el pago. Al volver con la plata toca **Entregar y cobrar**, y se suma
+   a la caja, que tiene que estar abierta. Si nadie lo recibió o no pagó, se cancela desde el pedido.
 
 **Si hay demasiado trabajo:** tocando **Web abierta** (arriba) → **Cerrar tienda** se frenan los pedidos de la web sin
 cerrar la caja. Se reanudan igual, con **Abrir tienda**.
@@ -74,8 +77,8 @@ Puede hacer todo lo del cajero y además:
 
 | Quiere… | Va a… | Qué tiene que saber |
 |---|---|---|
-| Ver cómo va el negocio | **Dashboard** | Ventas, lo más vendido y sabores por acabarse. Los ingresos cuentan pedidos entregados |
-| Cambiar un precio o pausar un producto | **Productos** | El precio se cambia tocándolo en la lista. Los pedidos ya hechos conservan el suyo |
+| Ver cómo va el negocio | **Dashboard** | Ventas, lo más vendido y sabores por acabarse. El día empieza cuando se abre la caja y termina cuando se cierra, aunque pase la medianoche. Los ingresos cuentan pedidos entregados; "Pedidos realizados" cuenta todos y separa entregados y cancelados |
+| Cambiar un precio o pausar un producto | **Productos** | El precio se cambia tocándolo en la lista. Los pedidos ya hechos conservan el suyo. Si cambias el stock y justo se vendió uno, el sistema avisa y no guarda: revisa el número y vuelve a guardar |
 | Cargar helado producido | **Sabores** → producción | Se carga en baldes. Un sabor agotado se apaga solo y vuelve al cargar producción |
 | Anotar una pérdida | **Sabores** → merma | Pide el motivo y queda en el historial |
 | Crear un sabor | **Sabores** | Elige color, vetas, fruta o chips, con vista previa de la tienda |
@@ -97,12 +100,12 @@ Dos ventanas: una como cliente (mejor con el tamaño de un celular) y otra como 
 
 1. **Local:** Empezar turno y abrir la caja con $10.000.
 2. **Cliente:** recorrer Sabores, armar un pote e intentar sumar un sabor de más.
-3. **Cliente:** pagar con Mercado Pago. En la demo aparece una pantalla de prueba para aprobar el pago: no se cobra nada.
-4. **Local:** suena el aviso. Tomar y preparar, con la ventana del cliente a la vista: cambia sola.
+3. **Cliente:** confirmar el pedido, mostrar la ventana con el alias y tocar **Ya transferí** (no hace falta transferir).
+4. **Local:** suena el aviso. Confirmar la transferencia, tomar y preparar, con la ventana del cliente a la vista: cambia sola.
 5. **Local:** venta en efectivo en el mostrador, con vuelto. Mostrar que obliga a elegir si se factura.
 6. **Local:** cambiar un precio y mostrarlo en la tienda.
 7. **Local:** cerrar la caja escribiendo $100 de menos: pide explicación. Corregir y cerrar.
 8. **Administrador:** terminar en el Dashboard.
 
-**Conviene decirle al cliente** que en la demo el pago con Mercado Pago es simulado y que las facturas quedan pendientes
+**Conviene decirle al cliente** que en la demo nadie transfiere de verdad y que las facturas quedan pendientes
 hasta conectar el certificado de ARCA.

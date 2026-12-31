@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { Check, CreditCard, Landmark, Loader2, MapPinPlus, MessageCircle, ShieldAlert } from "lucide-react";
+import { Banknote, Check, Landmark, Loader2, MapPinPlus, MessageCircle, ShieldAlert } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { OrderSummary } from "@/components/cart/OrderSummary";
+import { TransferenciaDialog } from "@/components/orders/TransferenciaDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +31,9 @@ import { useDatosTransferencia } from "@/hooks/use-datos-transferencia";
 import { useTiendaOnline } from "@/hooks/use-tienda-online";
 import { cn, isStaff, staffHome } from "@/lib/utils";
 import { formatPrice } from "@/lib/cart-utils";
-import { guardarUltimoPedido, lineasCompradas } from "@/lib/ultimo-pedido";
+import { esperaTransferencia } from "@/lib/pedidos-utils";
+import type { PedidoResponse } from "@/lib/types";
+import { guardarUltimoPedido, leerUltimoPedido, lineasCompradas } from "@/lib/ultimo-pedido";
 
 export default function CheckoutPage() {
   const qc = useQueryClient();
@@ -56,11 +59,15 @@ export default function CheckoutPage() {
   }, [isReady, isAuthenticated, user, navigate]);
   const [addressId, setAddressId] = useState<number>();
   const [metodoEntrega, setMetodoEntrega] = useState("retiro");
-  // Mercado Pago or a transfer confirmed by the shop; cash is for the counter.
+  const isDelivery = metodoEntrega === "delivery";
+  // Pick-up is always paid by transfer; a delivery can also be paid in cash at the door (same rule as the server).
   const { data: datosTransferencia } = useDatosTransferencia(isReady && isAuthenticated && !esStaff);
-  const [pagoElegido, setPagoElegido] = useState("mercado_pago");
-  const metodoPago = datosTransferencia ? pagoElegido : "mercado_pago";
+  const [pagoElegido, setPagoElegido] = useState("transferencia");
+  const sinTransferencia = datosTransferencia === null;
+  const metodoPago = !isDelivery ? "transferencia" : sinTransferencia ? "efectivo" : pagoElegido;
   const porTransferencia = metodoPago === "transferencia";
+  const [porTransferir, setPorTransferir] = useState<PedidoResponse | null>(null);
+  const [terminado, setTerminado] = useState(false);
   const [placing, setPlacing] = useState(false);
   const [addrOpen, setAddrOpen] = useState(false);
   const [addrCalle, setAddrCalle] = useState("");
@@ -78,6 +85,10 @@ export default function CheckoutPage() {
     enabled: isReady && isAuthenticated && !esStaff,
   });
 
+  // The pop-up was closed without "Ya transferí": what was ordered is still in the cart.
+  const { data: pedidos } = useQuery({ queryKey: ["orders"], queryFn: api.pedidos.listar, enabled: isReady && isAuthenticated && !esStaff });
+  const ultimo = pedidos ? leerUltimoPedido() : null;
+  const enElCarrito = ultimo?.carrito ? pedidos?.find((p) => p.idPedido === ultimo.order.idPedido && esperaTransferencia(p)) : undefined;
   const { data: zonas = [] } = useQuery({
     queryKey: ["zonas"],
     queryFn: api.zonas.listar,
@@ -134,7 +145,6 @@ export default function CheckoutPage() {
     );
   }
 
-  const isDelivery = metodoEntrega === "delivery";
   let shippingCost: number | null = 0;
   let shippingLabel: string | undefined = undefined;
 
@@ -152,7 +162,21 @@ export default function CheckoutPage() {
 
   const total = Math.max(0, subtotal - discount + (shippingCost ?? 0));
 
-  if (items.length === 0) {
+  const irAMisPedidos = () => {
+    setTerminado(true);
+    navigate.push("/orders");
+  };
+
+  if (terminado) {
+    return (
+      <PageContainer className="py-20 text-center">
+        <Loader2 className="mx-auto size-8 animate-spin text-muted-foreground" />
+        <p className="mt-4 text-muted-foreground" role="status">Te llevamos a tu pedido…</p>
+      </PageContainer>
+    );
+  }
+
+  if (items.length === 0 && !porTransferir) {
     return (
       <PageContainer className="py-20 text-center">
         <h1 className="text-2xl font-semibold">Tu carrito está vacío</h1>
@@ -175,9 +199,9 @@ export default function CheckoutPage() {
         });
         refreshUser().catch(() => { /* the order matters more */ });
       }
-      const res = await api.pedidos.crear({
+      const pedido = {
         metodoEntrega,
-        ...(metodoEntrega === "delivery" && selectedAddressId ? { idDireccion: selectedAddressId } : {}),
+        ...(isDelivery && selectedAddressId ? { idDireccion: selectedAddressId } : {}),
         metodoPago,
         ...(promocion ? { codigoPromocion: promocion.codigo } : {}),
         detalles: items.map((i) => ({
@@ -186,19 +210,31 @@ export default function CheckoutPage() {
           idsSabor: i.sabores.length > 0 ? i.sabores.map((s) => s.idSabor) : undefined,
           idsAdicional: i.adicionales.length > 0 ? i.adicionales.map((a) => a.idAdicional) : undefined,
         })),
-      });
-      if (res.initPoint) {
-        const estado = res.historial?.[res.historial.length - 1]?.estado ?? "PENDIENTE";
-        // The cart is emptied when the payment is approved (useVaciarCarritoPagado), not before.
-        guardarUltimoPedido({ order: res, paymentPending: true, carrito: lineasCompradas(items) });
-        toast.success(`Pedido #${res.idPedido} creado · ${estado}. Continuá el pago en Mercado Pago.`);
-        window.location.href = res.initPoint;
+      };
+      if (porTransferencia) {
+        // The cart waits for "Ya transferí": coming back to confirm the same must not place the order twice.
+        const solicitud = JSON.stringify(pedido);
+        const previo = leerUltimoPedido();
+        if (previo?.carrito && previo.solicitud === solicitud) {
+          // From the list: the saved order may belong to another account of this browser.
+          const actual = (await api.pedidos.listar()).find((p) => p.idPedido === previo.order.idPedido);
+          if (actual && esperaTransferencia(actual)) {
+            toast.info(`Ya habías registrado el pedido #${actual.idPedido}`);
+            setPorTransferir(actual);
+            return;
+          }
+        }
+        const res = await api.pedidos.crear(pedido);
+        guardarUltimoPedido({ order: res, paymentPending: false, carrito: lineasCompradas(items), solicitud });
+        qc.invalidateQueries({ queryKey: ["orders"] });
+        setPorTransferir(res);
       } else {
-        clear();
+        const res = await api.pedidos.crear(pedido);
         guardarUltimoPedido({ order: res, paymentPending: false });
         qc.invalidateQueries({ queryKey: ["orders"] });
         toast.success(`Pedido #${res.idPedido} registrado`);
-        navigate.push("/orders");
+        clear();
+        irAMisPedidos();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Algo salió mal. Intentalo de nuevo.";
@@ -218,6 +254,17 @@ export default function CheckoutPage() {
         <h1 className="text-headline">Finalizar pedido</h1>
       </div>
 
+      {enElCarrito && datosTransferencia && !porTransferir && (
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-caramelo bg-dorado/30 p-4 text-sm" role="status">
+          <p>
+            Ya registraste el pedido <strong>#{enElCarrito.idPedido}</strong> con productos de este carrito. Si cambiás algo y confirmás,
+            se suma <strong>otro pedido</strong>.
+          </p>
+          <Button variant="outline" className="rounded-full" onClick={() => setPorTransferir(enElCarrito)}>
+            Terminar el pedido #{enElCarrito.idPedido}
+          </Button>
+        </div>
+      )}
       <div className="mt-8 grid gap-8 lg:grid-cols-[1.6fr_1fr]">
         <div className="space-y-8">
           <section className="rounded-3xl border border-border bg-card p-6 shadow-soft">
@@ -247,7 +294,7 @@ export default function CheckoutPage() {
               ))}
             </RadioGroup>
 
-            {metodoEntrega === "delivery" ? (
+            {isDelivery ? (
               <div className="mt-4 space-y-3">
                 <p className="text-sm font-medium">Dirección de entrega</p>
                 {selectedAddress && !selectedZone && (
@@ -370,14 +417,16 @@ export default function CheckoutPage() {
               <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-sm font-semibold text-primary-foreground">2</span>
               <div>
                 <h2 className="text-title">Método de pago</h2>
-                <p className="text-sm text-muted-foreground">Empezamos a prepararlo cuando se acredita el pago.</p>
+                <p className="text-sm text-muted-foreground">{isDelivery ? "Elegí cómo pagarlo." : "Se paga antes de retirarlo."}</p>
               </div>
             </header>
             <RadioGroup value={metodoPago} onValueChange={setPagoElegido} aria-label="Método de pago" className="gap-3">
               {[
-                { id: "mercado_pago", label: "Mercado Pago", Icono: CreditCard, detalle: "Tarjeta o dinero en cuenta. Te llevamos a Mercado Pago para terminar el pago." },
-                ...(datosTransferencia
-                  ? [{ id: "transferencia", label: "Transferencia bancaria", Icono: Landmark, detalle: "Transferís a nuestra cuenta y nos avisás desde Mis pedidos." }]
+                ...(sinTransferencia
+                  ? []
+                  : [{ id: "transferencia", label: "Transferencia bancaria", Icono: Landmark, detalle: "Al confirmar te mostramos el alias y el total para transferir." }]),
+                ...(isDelivery
+                  ? [{ id: "efectivo", label: "Efectivo", Icono: Banknote, detalle: "Le pagás a quien te lo lleva, cuando llega." }]
                   : []),
               ].map(({ id, label, Icono, detalle }) => (
                 <Label
@@ -397,10 +446,20 @@ export default function CheckoutPage() {
                 </Label>
               ))}
             </RadioGroup>
-            {porTransferencia && (
+            {!isDelivery && sinTransferencia ? (
+              <p className="text-sm text-destructive" role="alert">
+                Los pedidos para retirar se pagan por transferencia, y en este momento no está disponible. Podés pedir con delivery.
+              </p>
+            ) : (
               <p className="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm" role="status">
-                Vas a transferir <strong>{formatPrice(total)}</strong>. Al confirmar registramos tu pedido y te mostramos los datos
-                de la cuenta. Cuando transfieras, avisanos con un toque: empezamos a prepararlo apenas la veamos.
+                {porTransferencia ? (
+                  <>
+                    Vas a transferir <strong>{formatPrice(total)}</strong>. {!isDelivery && "Los pedidos para retirar se pagan por transferencia. "}
+                    Empezamos a prepararlo cuando vemos la plata en la cuenta.
+                  </>
+                ) : (
+                  <>Vas a pagar <strong>{formatPrice(total)}</strong> en efectivo cuando te lo llevemos.</>
+                )}
               </p>
             )}
           </section>
@@ -467,10 +526,10 @@ export default function CheckoutPage() {
               size="lg"
               className="w-full rounded-full"
               onClick={placeOrder}
-              disabled={placing || cerrada || (metodoEntrega === "delivery" && (!selectedAddressId || !selectedZone))}
+              disabled={placing || cerrada || (porTransferencia && !datosTransferencia) || (isDelivery && (!selectedAddressId || !selectedZone))}
             >
               {placing && <Loader2 className="size-4 animate-spin" />}
-              {placing ? "Realizando pedido..." : cerrada ? "Estamos cerrados" : porTransferencia ? "Confirmar pedido" : "Confirmar y pagar"}
+              {placing ? "Realizando pedido..." : cerrada ? "Estamos cerrados" : "Confirmar pedido"}
             </Button>
             {cerrada && (
               <p className="text-center text-sm text-muted-foreground">Tu carrito queda guardado para cuando abramos.</p>
@@ -478,6 +537,9 @@ export default function CheckoutPage() {
           </OrderSummary>
         </div>
       </div>
+      {porTransferir && datosTransferencia && (
+        <TransferenciaDialog order={porTransferir} datos={datosTransferencia} onCerrar={irAMisPedidos} />
+      )}
     </PageContainer>
   );
 }

@@ -48,7 +48,7 @@ los dos. Los precios se pueden escribir `12500`, `12.500` o `$ 12.500,50`.
 
 ## Qué es distinto de producción
 
-- **Mercado Pago:** en su lugar aparece una pantalla para aprobar o rechazar el pago. Falta probar aparte el pago real (M-01).
+- **Transferencias:** nadie transfiere de verdad; el cajero la confirma como si hubiera llegado.
 - **ARCA:** solo homologación. Sin certificado, las facturas quedan pendientes.
 - **Telegram y WhatsApp:** apagados, para no avisar al grupo real.
 - **Solo se abre desde esta PC.** Para probar desde un celular hace falta otro entorno (VPS).

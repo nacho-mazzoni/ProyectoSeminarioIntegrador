@@ -147,7 +147,7 @@ Agregá (todos los días a las 4:00, hora de Argentina):
 
 ## 7. Servicios externos (cuando el sitio ya tiene HTTPS)
 
-- **Mercado Pago:** en el panel de la aplicación de **producción**, Webhooks → URL
+- **Mercado Pago** (apagado; solo si se activa con `PAGOS_MERCADO_PAGO_ONLINE=true`): en el panel de la aplicación de **producción**, Webhooks → URL
   `https://DOMINIO/api/pagos/notificacion`, evento **Pagos**. Copiá la clave secreta a `MP_WEBHOOK_SECRET`
   (**obligatorio antes de abrir**: sin ella no se valida quién manda los avisos de pago).
   `MP_ACCESS_TOKEN` es el *access token* de producción (empieza con `APP_USR-`).
@@ -189,9 +189,9 @@ sin arrancar: los logs lo dicen y el backup previo está en `~/backups-rumba`.
 - [ ] `https://DOMINIO` abre la tienda con candado; `http://` y `www.` redirigen.
 - [ ] Login del administrador y del cajero; el cajero entra al mostrador.
 - [ ] Venta de mostrador con turno de caja abierto, y el cierre de caja.
-- [ ] Un cliente se registra y compra con **Mercado Pago** real (monto chico; la transferencia se prueba aparte):
-      el pago queda aprobado solo, suena la banda en el backoffice y llega el Telegram.
-- [ ] Un pago rechazado o vencido no deja el pedido colgado (y devuelve el stock).
+- [ ] Un cliente se registra y compra para retirar: la ventana muestra el **alias real**; al tocar "Ya transferí" suena
+      la banda en el backoffice y llega el Telegram.
+- [ ] Un delivery en efectivo suma a la caja al tocar "Entregar y cobrar".
 - [ ] Tomar el pedido: al cliente le llega el mail y lo ve en vivo en "Mis pedidos".
 - [ ] Activar notificaciones push en "Mis pedidos" (desde el celular) y recibir una.
 - [ ] Una venta hecha después de las 21 h figura en el día de hoy en la caja.

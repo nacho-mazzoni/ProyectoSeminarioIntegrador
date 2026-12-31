@@ -1,5 +1,5 @@
 # Pruebas automáticas en cada push y pull request a develop y main (plan_pruebas.md).
-# No necesita secretos: la base es descartable y Mercado Pago, ARCA y los avisos están simulados o apagados.
+# No necesita secretos: la base es descartable y ARCA y los avisos están apagados.
 name: CI
 
 on:
@@ -56,6 +56,25 @@ jobs:
           path: heladeria-api/target/surefire-reports/
           if-no-files-found: ignore
           retention-days: 7
+
+  mcp:
+    name: Servidor MCP (mvn test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: heladeria-mcp
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: heladeria-mcp/pom.xml
+      # Usa una API simulada: no necesita base ni Docker.
+      - name: Tests
+        run: mvn -B -ntp test
 
   frontend:
     name: Frontend (lint, tipos y Vitest)

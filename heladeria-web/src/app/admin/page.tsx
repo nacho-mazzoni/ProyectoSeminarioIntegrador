@@ -7,6 +7,7 @@ import { AlertCircle } from "lucide-react";
 import { BarChart, Bar, LabelList, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
+import { fechaArgentina, rangoArgentina, tituloDelDia } from "@/lib/fechas";
 import { formatBaldes } from "@/lib/stock-utils";
 import { StatsCard } from "@/components/admin/StatsCard";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,7 +15,7 @@ import { EmptyState } from "@/components/shared/EmptyState";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
-import type { CanalVenta, DashboardStatsResponse } from "@/lib/types";
+import type { CanalVenta, DashboardStatsResponse, ReporteIngresosResponse } from "@/lib/types";
 
 const CANAL_OPCIONES: { value: "TODOS" | CanalVenta; label: string }[] = [
   { value: "TODOS", label: "Todos los canales" },
@@ -42,17 +43,20 @@ const unDecimal = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 1 });
 const montoCorto = (v: number) =>
   v >= 1_000_000 ? `$\u00a0${unDecimal.format(v / 1_000_000)}\u00a0M` : v >= 1_000 ? `$\u00a0${unDecimal.format(v / 1_000)}\u00a0mil` : `$\u00a0${unDecimal.format(v)}`;
 
-/** Local date (toISOString is UTC: after 21 h it would already be tomorrow). */
-function fechaLocal(diasAtras = 0): string {
-  const d = new Date();
-  d.setDate(d.getDate() - diasAtras);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 const contarEstados = (stats: DashboardStatsResponse, ...estados: string[]) =>
   stats.pedidosPorEstado.filter((e) => estados.includes(e.estado)).reduce((sum, e) => sum + e.cantidad, 0);
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+
+/** "12 entregados · 1 cancelado · 3 en curso": every order placed, by how it ended. */
+function detallePedidos(r: ReporteIngresosResponse): string {
+  const enCurso = r.cantidadPedidos - r.pedidosEntregados - r.pedidosCancelados;
+  return [
+    plural(r.pedidosEntregados, "entregado", "entregados"),
+    plural(r.pedidosCancelados, "cancelado", "cancelados"),
+    ...(enCurso > 0 ? [`${enCurso} en curso`] : []),
+  ].map((parte) => parte.replace(" ", "\u00a0")).join(" · ");
+}
 
 /** Today first, then what needs someone, and at the end what is looked at once in a while. */
 export default function AdminDashboard() {
@@ -61,8 +65,8 @@ export default function AdminDashboard() {
   const [meses, setMeses] = useState(6);
   const [filtroCanal, setFiltroCanal] = useState<"TODOS" | CanalVenta>("TODOS");
   const canal = filtroCanal === "TODOS" ? undefined : filtroCanal;
-  const [desde, setDesde] = useState(() => fechaLocal(30));
-  const [hasta, setHasta] = useState(() => fechaLocal());
+  const [desde, setDesde] = useState(() => fechaArgentina(30));
+  const [hasta, setHasta] = useState(() => fechaArgentina());
 
   const { data: stats, isLoading, error } = useQuery({
     queryKey: ["admin-dashboard-stats", canal],
@@ -78,16 +82,13 @@ export default function AdminDashboard() {
   });
   const reporteQuery = useQuery({
     queryKey: ["admin-reporte-ingresos", desde, hasta, canal],
-    queryFn: () => api.reportes.ingresos(new Date(`${desde}T00:00:00`).toISOString(), new Date(`${hasta}T23:59:59`).toISOString(), canal),
+    queryFn: () => api.reportes.ingresos(...rangoArgentina(desde, hasta), canal),
     enabled: enabled && !!desde && !!hasta && desde <= hasta,
   });
-  // Delivered sales of today (same channel filter).
+  // Sales and orders of the current till day (same channel filter).
   const hoyQuery = useQuery({
     queryKey: ["admin-kpi-hoy", canal],
-    queryFn: () => {
-      const hoy = fechaLocal();
-      return api.reportes.ingresos(new Date(`${hoy}T00:00:00`).toISOString(), new Date(`${hoy}T23:59:59`).toISOString(), canal);
-    },
+    queryFn: () => api.reportes.ingresosDelDia(canal),
     refetchInterval: 60_000,
     enabled,
   });
@@ -106,8 +107,8 @@ export default function AdminDashboard() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-lg" />)}
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-28 w-full rounded-lg" />)}
         </div>
         <Skeleton className="h-64 w-full rounded-lg" />
       </div>
@@ -121,6 +122,7 @@ export default function AdminDashboard() {
   if (!stats) return null;
 
   const hoy = hoyQuery.data;
+  const dia = hoy ? tituloDelDia(hoy.apertura, hoy.cierre) : { titulo: "Hoy", detalle: "" };
   const porAtender = contarEstados(stats, "PAGADO", "EN_PREPARACION");
   const sinPagar = contarEstados(stats, "PENDIENTE");
   const bajoMinimo = stats.saboresBajoMinimo ?? [];
@@ -131,7 +133,10 @@ export default function AdminDashboard() {
     <div className="space-y-6">
       <section aria-labelledby="titulo-hoy" className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="titulo-hoy" className="text-lg font-semibold">Hoy</h2>
+          <div>
+            <h2 id="titulo-hoy" className="text-lg font-semibold">{dia.titulo}</h2>
+            {dia.detalle && <p className="text-sm text-muted-foreground">{dia.detalle}</p>}
+          </div>
           <Select value={filtroCanal} onValueChange={(v) => setFiltroCanal(v as "TODOS" | CanalVenta)}>
             <SelectTrigger className="h-9 w-48 pointer-coarse:h-11" aria-label="Canal de venta"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -139,8 +144,9 @@ export default function AdminDashboard() {
             </SelectContent>
           </Select>
         </div>
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-          <StatsCard title="Vendido hoy" value={hoy ? formatPrice(hoy.totalIngresos) : "—"} description={hoy && plural(hoy.cantidadPedidos, "venta", "ventas")} />
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+          <StatsCard title="Vendido" value={hoy ? formatPrice(hoy.totalIngresos) : "—"} description={hoy && plural(hoy.cantidadVentas, "venta entregada", "ventas entregadas")} />
+          <StatsCard title="Pedidos realizados" value={hoy ? hoy.cantidadPedidos : "—"} description={hoy && detallePedidos(hoy)} />
           <StatsCard title="Ticket promedio" value={hoy ? formatPrice(hoy.promedio) : "—"} description="Ventas entregadas" />
           <StatsCard
             title="Pedidos por atender"
@@ -223,6 +229,7 @@ export default function AdminDashboard() {
 
         <div className="mt-5 border-t border-border pt-4">
           <h3 className="font-semibold">Consultar un período</h3>
+          <p className="text-xs text-muted-foreground">Cada día va desde que se abre la caja hasta que se cierra, aunque pase la medianoche.</p>
           <div className="mt-3 flex flex-wrap items-end gap-3">
             <label className="min-w-36 flex-1 text-xs text-muted-foreground sm:flex-none">Desde
               <input type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} className={CLASE_FECHA} />
@@ -232,7 +239,7 @@ export default function AdminDashboard() {
             </label>
             <div className="flex gap-1">
               {[7, 30].map((dias) => (
-                <Button key={dias} type="button" variant="outline" onClick={() => { setDesde(fechaLocal(dias)); setHasta(fechaLocal()); }}>{dias} días</Button>
+                <Button key={dias} type="button" variant="outline" onClick={() => { setDesde(fechaArgentina(dias)); setHasta(fechaArgentina()); }}>{dias} días</Button>
               ))}
             </div>
           </div>
@@ -243,15 +250,20 @@ export default function AdminDashboard() {
               <Skeleton className="h-8 w-64" />
             ) : reporteQuery.error ? (
               <p className="text-destructive">No se pudo cargar el reporte: {reporteQuery.error.message}</p>
-            ) : reporteQuery.data && reporteQuery.data.cantidadPedidos === 0 ? (
-              <p className="text-muted-foreground">No hubo ventas entregadas en este período.</p>
+            ) : reporteQuery.data && reporteQuery.data.cantidadPedidos === 0 && reporteQuery.data.cantidadVentas === 0 ? (
+              <p className="text-muted-foreground">No hubo pedidos en este período.</p>
             ) : reporteQuery.data ? (
+              <>
               <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-2xl font-semibold tabular-nums">{formatPrice(reporteQuery.data.totalIngresos)}</span>
                 <span className="text-muted-foreground">
-                  en {plural(reporteQuery.data.cantidadPedidos, "venta entregada", "ventas entregadas")}, {formatPrice(reporteQuery.data.promedio)} en promedio
+                  en {plural(reporteQuery.data.cantidadVentas, "venta entregada", "ventas entregadas")}, {formatPrice(reporteQuery.data.promedio)} en promedio
                 </span>
               </p>
+              <p className="mt-1 text-muted-foreground">
+                {plural(reporteQuery.data.cantidadPedidos, "pedido realizado", "pedidos realizados")}: {detallePedidos(reporteQuery.data)}
+              </p>
+              </>
             ) : null}
           </div>
         </div>

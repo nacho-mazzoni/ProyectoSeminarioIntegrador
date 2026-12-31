@@ -14,10 +14,12 @@ export interface AccionPedido {
 /**
  * The step that moves an order forward one state, following the server rules:
  * PAGADO -> EN_PREPARACION -> (retiro) LISTO_PARA_RETIRO | (delivery) EN_CAMINO -> ENTREGADO.
- * PENDIENTE has none: it waits for the payment; it can be confirmed by hand from the detail only.
+ * PENDIENTE has none while it waits for the payment. Cash is charged on delivery, so it goes straight to the kitchen.
  */
-export function siguienteAccion(pedido: Pick<PedidoResponse, "historial" | "metodoEntrega">): AccionPedido | null {
+export function siguienteAccion(pedido: Pick<PedidoResponse, "historial" | "metodoEntrega" | "canal" | "metodoPago" | "estadoPago">): AccionPedido | null {
   switch (ultimoEstado(pedido)) {
+    case "PENDIENTE":
+      return cobraAlEntregar(pedido) ? { estado: "EN_PREPARACION", etiqueta: "Preparar" } : null;
     case "PAGADO":
       return { estado: "EN_PREPARACION", etiqueta: "Preparar" };
     case "EN_PREPARACION":
@@ -26,22 +28,26 @@ export function siguienteAccion(pedido: Pick<PedidoResponse, "historial" | "meto
         : { estado: "LISTO_PARA_RETIRO", etiqueta: "Listo para retirar" };
     case "LISTO_PARA_RETIRO":
     case "EN_CAMINO":
-      return { estado: "ENTREGADO", etiqueta: "Entregar" };
+      return { estado: "ENTREGADO", etiqueta: cobraAlEntregar(pedido) ? "Entregar y cobrar" : "Entregar" };
     default:
       return null;
   }
 }
 
-/** Orders that can still be cancelled by staff (the server only allows these two states). */
-export function sePuedeCancelar(pedido: Pick<PedidoResponse, "historial">): boolean {
+/** A web order in cash whose money was not collected yet: delivering it adds the total to the open cash shift. */
+export function cobraAlEntregar(pedido: Pick<PedidoResponse, "canal" | "metodoPago" | "estadoPago">): boolean {
+  return pedido.canal !== "MOSTRADOR" && pedido.metodoPago === "efectivo" && pedido.estadoPago === "pendiente";
+}
+
+/** Orders that can still be cancelled by staff (server rule): also a cash delivery that nobody paid at the door. */
+export function sePuedeCancelar(pedido: Pick<PedidoResponse, "historial" | "canal" | "metodoPago" | "estadoPago">): boolean {
   const e = ultimoEstado(pedido);
-  return e === "PENDIENTE" || e === "EN_PREPARACION";
+  return e === "PENDIENTE" || e === "EN_PREPARACION" || (e === "EN_CAMINO" && cobraAlEntregar(pedido));
 }
 
 /**
  * Whether somebody can take the order (same rule as the server, AvisoPedidoService.esPendiente):
- * online, not taken yet, and paid or cash (still to be charged). Taking a paid one also starts
- * preparing it.
+ * online, not taken yet, and paid or in cash (charged on delivery). Taking it also starts preparing it.
  */
 export function puedeTomar(pedido: Pick<PedidoResponse, "historial" | "canal" | "tomadoPor" | "metodoPago">): boolean {
   if (pedido.canal === "MOSTRADOR" || pedido.tomadoPor) return false;
@@ -54,6 +60,14 @@ export function esperaTransferencia(pedido: Pick<PedidoResponse, "historial" | "
   return pedido.canal !== "MOSTRADOR" && pedido.metodoPago === "transferencia" && ultimoEstado(pedido) === "PENDIENTE";
 }
 
+/**
+ * A web order still unpaid in Mercado Pago (or rejected there). It is cancelled by itself when its time runs out; if
+ * the customer sends a transfer instead, somebody confirms it like any other.
+ */
+export function esperaMercadoPago(pedido: Pick<PedidoResponse, "historial" | "canal" | "metodoPago">): boolean {
+  return pedido.canal !== "MOSTRADOR" && pedido.metodoPago === "mercado_pago" && ultimoEstado(pedido) === "PENDIENTE";
+}
+
 export interface ColumnaCola {
   id: string;
   titulo: string;
@@ -63,7 +77,8 @@ export interface ColumnaCola {
 export const COLUMNAS_COLA: ColumnaCola[] = [
   // Transfers to confirm and Mercado Pago orders still being paid; the queue hides the column when it is empty.
   { id: "pendiente", titulo: "Esperando pago", estados: ["PENDIENTE"] },
-  { id: "pagado", titulo: "Pagados", estados: ["PAGADO"] },
+  // Paid ones, and deliveries in cash (agruparCola).
+  { id: "pagado", titulo: "Para preparar", estados: ["PAGADO"] },
   { id: "preparacion", titulo: "En preparación", estados: ["EN_PREPARACION"] },
   { id: "listo", titulo: "Listos / en camino", estados: ["LISTO_PARA_RETIRO", "EN_CAMINO"] },
   { id: "entregado", titulo: "Entregados hoy", estados: ["ENTREGADO"] },
@@ -74,7 +89,7 @@ export function agruparCola(pedidos: PedidoResponse[]): Record<string, PedidoRes
   const out: Record<string, PedidoResponse[]> = Object.fromEntries(COLUMNAS_COLA.map((c) => [c.id, []]));
   for (const p of pedidos) {
     const estado = ultimoEstado(p);
-    const col = COLUMNAS_COLA.find((c) => c.estados.includes(estado));
+    const col = COLUMNAS_COLA.find((c) => estado === "PENDIENTE" && cobraAlEntregar(p) ? c.id === "pagado" : c.estados.includes(estado));
     if (col) out[col.id].push(p);
   }
   for (const id of Object.keys(out)) {

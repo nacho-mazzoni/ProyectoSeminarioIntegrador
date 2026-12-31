@@ -6,7 +6,10 @@ import java.util.List;
 public class DashboardStatsResponse {
 
     private Long totalProductos;
+    /** Every order placed; delivered and cancelled are counted apart, the rest are still in progress. */
     private Long totalPedidos;
+    private Long pedidosEntregados;
+    private Long pedidosCancelados;
     private Long pedidosPendientes;
     private Long totalUsuarios;
     private BigDecimal ingresosMes;
@@ -20,6 +23,12 @@ public class DashboardStatsResponse {
 
     public Long getTotalPedidos() { return totalPedidos; }
     public void setTotalPedidos(Long totalPedidos) { this.totalPedidos = totalPedidos; }
+
+    public Long getPedidosEntregados() { return pedidosEntregados; }
+    public void setPedidosEntregados(Long pedidosEntregados) { this.pedidosEntregados = pedidosEntregados; }
+
+    public Long getPedidosCancelados() { return pedidosCancelados; }
+    public void setPedidosCancelados(Long pedidosCancelados) { this.pedidosCancelados = pedidosCancelados; }
 
     public Long getPedidosPendientes() { return pedidosPendientes; }
     public void setPedidosPendientes(Long pedidosPendientes) { this.pedidosPendientes = pedidosPendientes; }

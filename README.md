@@ -21,7 +21,7 @@ sabores, avisos de pedidos, facturación electrónica (ARCA) y fichaje del perso
 | Módulo | Resumen |
 |---|---|
 | **Tienda** (`/`) | Menú, sabores, armado de potes y cucuruchos, carrito, retiro o envío por zona, promociones |
-| **Pagos web** | Mercado Pago (se acredita solo) o transferencia (la confirma una persona, con la caja abierta) |
+| **Pagos web** | Transferencia (la confirma una persona, con la caja abierta) o efectivo al recibir, solo en delivery |
 | **Seguimiento** (`/orders`) | Estado en vivo y avisos por email, notificación del navegador y WhatsApp |
 | **Mostrador** (`/admin/mostrador`) | Venta rápida con teclado: efectivo, débito, crédito y transferencia |
 | **Caja** (`/admin/caja`) | Apertura, retiros y cierre con arqueo; un solo turno abierto a la vez |
@@ -105,13 +105,13 @@ producción, en [`deploy/env.prod.example`](deploy/env.prod.example). Lo que que
 | Grupo | Variables | Sin configurar |
 |---|---|---|
 | Base (obligatorias) | `POSTGRES_*`, `PGADMIN_*`, `JWT_SECRET` (`openssl rand -hex 32`) | No arranca |
-| Mercado Pago | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_PREFERENCE_TTL_MINUTES` | No se puede pagar con Mercado Pago |
+| Mercado Pago (apagado) | `PAGOS_MERCADO_PAGO_ONLINE`, `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `MP_PREFERENCE_TTL_MINUTES` | No se puede pagar con Mercado Pago |
 | Transferencia web | `TRANSFERENCIA_ALIAS` o `_CBU`, `_TITULAR` y `WHATSAPP_NUMERO_LOCAL` | La tienda no la ofrece |
 | Avisos al local | `TELEGRAM_*`, `PUBLIC_WEB_URL` | Avisa solo en pantalla |
 | Avisos al cliente | `MAIL_*`, `VAPID_*`, `WHATSAPP_*` | Ese canal queda apagado |
 | Facturación | `ARCA_*` y los archivos en `secretos/arca/` | Las facturas esperan en "pendiente" |
 
-> La web necesita **Mercado Pago o la cuenta de transferencia** para poder vender: no acepta efectivo.
+> Sin la **cuenta de transferencia** y el WhatsApp del local, la web solo vende delivery en efectivo.
 
 ## Base de datos
 
@@ -123,7 +123,7 @@ desarrollo y pruebas. Si las tablas no coinciden con el código, la API no arran
 |---|---|
 | `local` | API en la PC, base en `localhost:5432` |
 | `docker` | `docker-compose.yml` (desarrollo) |
-| `e2e` | Pruebas: Mercado Pago simulado. Nunca junto con `prod` |
+| `e2e` | Pruebas. Nunca junto con `prod` |
 | `prod` | `docker-compose.prod.yml` |
 
 ## Pruebas

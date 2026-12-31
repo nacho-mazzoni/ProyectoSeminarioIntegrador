@@ -36,9 +36,10 @@ public class PedidoService {
     private final DatosTransferencia datosTransferencia;
     private final TiendaOnlineService tiendaOnline;
     /**
-     * Cash on delivery for online orders. Off: the web charges with Mercado Pago or by transfer. Orders already created in cash keep working (alerts, "por cobrar", confirm payment).
+     * Off while the shop does not want to pay Mercado Pago's commission: new web orders cannot use it. Orders that
+     * already chose it keep working.
      */
-    private boolean efectivoOnline;
+    private boolean mercadoPagoOnline;
     /** Unpaid web orders one customer may hold at once. */
     private int maxSinPagar = 5;
 
@@ -64,9 +65,9 @@ public class PedidoService {
         this.tiendaOnline = tiendaOnline;
     }
 
-    @org.springframework.beans.factory.annotation.Value("${app.pagos.efectivo-online:false}")
-    public void setEfectivoOnline(boolean efectivoOnline) {
-        this.efectivoOnline = efectivoOnline;
+    @org.springframework.beans.factory.annotation.Value("${app.pagos.mercado-pago-online:false}")
+    public void setMercadoPagoOnline(boolean mercadoPagoOnline) {
+        this.mercadoPagoOnline = mercadoPagoOnline;
     }
 
     @org.springframework.beans.factory.annotation.Value("${app.pedidos.max-sin-pagar:5}")
@@ -103,19 +104,24 @@ public class PedidoService {
         return cancelar(pedido, motivo, null);
     }
 
-    /** Only PENDIENTE or EN_PREPARACION orders can be cancelled; stock is given back. */
+    /**
+     * Only PENDIENTE or EN_PREPARACION orders can be cancelled; stock is given back. The staff can also cancel a cash
+     * delivery that nobody paid at the door.
+     */
     @Transactional
     public Pedido cancelar(Pedido pedido, String motivo, Usuario operador) {
         pagoService.bloquear(pedido.getIdPedido());
         EstadoPedido estadoActual = EstadoPedido.parse(getUltimoEstado(pedido.getIdPedido()));
 
-        if (estadoActual != EstadoPedido.PENDIENTE && estadoActual != EstadoPedido.EN_PREPARACION) {
+        boolean volvioSinCobrar = operador != null && estadoActual == EstadoPedido.EN_CAMINO
+                && pagoService.esEfectivoSinCobrar(pedido.getIdPedido());
+        if (estadoActual != EstadoPedido.PENDIENTE && estadoActual != EstadoPedido.EN_PREPARACION && !volvioSinCobrar) {
             log.error("Intento de cancelar pedido {} con estado {}", pedido.getIdPedido(), estadoActual);
             throw new BusinessRuleException("Solo se pueden cancelar pedidos pendientes o en preparación");
         }
 
         stockService.reponerPedido(pedido.getIdPedido(), operador);
-        pagoService.cerrarTransferenciaPendiente(pedido.getIdPedido(), "cancelado");
+        pagoService.cerrarPagoPendiente(pedido.getIdPedido(), "cancelado");
         estadoPedidoRegistro.registrar(pedido, estadoActual, EstadoPedido.CANCELADO, motivo, operador);
 
         return pedido;
@@ -136,7 +142,7 @@ public class PedidoService {
             pagoService.marcarCancelado(pago);
             return true;
         }
-        if (EstadoPedido.CANCELADO.name().equals(estadoActual)) {
+        if (EstadoPedido.CANCELADO.name().equals(estadoActual) || EstadoPedido.RECHAZADO.name().equals(estadoActual)) {
             pagoService.marcarCancelado(pago);
         }
         return false;
@@ -163,8 +169,12 @@ public class PedidoService {
                 && !PagoService.TRANSFERENCIA.equals(metodoPago)) {
             throw new BusinessRuleException("Método de pago inválido");
         }
-        if (PagoService.EFECTIVO.equals(metodoPago) && !efectivoOnline) {
-            throw new BusinessRuleException("Desde la web se paga con Mercado Pago o por transferencia");
+        if (PagoService.MERCADO_PAGO.equals(metodoPago) && !mercadoPagoOnline) {
+            throw new BusinessRuleException("Por ahora no tomamos pagos con Mercado Pago: elegí transferencia");
+        }
+        // Nobody prepares a pick-up order on a promise: cash is only for the delivery, charged at the door.
+        if (PagoService.EFECTIVO.equals(metodoPago) && !ENTREGA_DELIVERY.equals(metodoEntrega)) {
+            throw new BusinessRuleException("Los pedidos para retirar en el local se pagan por transferencia");
         }
         if (PagoService.TRANSFERENCIA.equals(metodoPago) && datosTransferencia.datos().isEmpty()) {
             throw new BusinessRuleException("El pago por transferencia no está disponible en este momento");
@@ -174,10 +184,9 @@ public class PedidoService {
         }
 
         // Each unpaid order holds stock: without a limit one account could leave the shop with nothing to sell.
-        if (!PagoService.EFECTIVO.equals(metodoPago)
-                && pedidoRepository.countSinPagar(cliente.getIdUsuario()) >= maxSinPagar) {
+        if (pedidoRepository.countSinPagar(cliente.getIdUsuario()) >= maxSinPagar) {
             throw new BusinessRuleException("Tenés " + maxSinPagar
-                    + " pedidos sin pagar: pagalos o cancelalos desde Mis pedidos antes de hacer otro");
+                    + " pedidos sin confirmar: pagalos o cancelalos desde Mis pedidos antes de hacer otro");
         }
 
         Direccion direccion = resolverDireccion(metodoEntrega, request.getIdDireccion(), cliente);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparCola, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { agruparCola, cobraAlEntregar, esperaMercadoPago, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import type { PedidoResponse } from "@/lib/types";
 
 function pedido(estados: string[], metodoEntrega = "retiro", fecha = "2026-12-05T10:00:00Z", id = 1): PedidoResponse {
@@ -42,6 +42,17 @@ describe("pedidos", () => {
     expect(puedeTomar({ ...pedido(["ENTREGADO"]), canal: "MOSTRADOR", metodoPago: "efectivo" })).toBe(false);
   });
 
+  it("a delivery in cash is prepared unpaid and charged at the door", () => {
+    const efectivo = (estados: string[], estadoPago = "pendiente") =>
+      ({ ...pedido(estados, "delivery"), canal: "ONLINE" as const, metodoPago: "efectivo", estadoPago });
+    expect(agruparCola([efectivo(["PENDIENTE"])]).pagado).toHaveLength(1);
+    expect(siguienteAccion(efectivo(["PENDIENTE"]))?.estado).toBe("EN_PREPARACION");
+    expect(siguienteAccion(efectivo(["PENDIENTE", "EN_PREPARACION", "EN_CAMINO"]))).toEqual({ estado: "ENTREGADO", etiqueta: "Entregar y cobrar" });
+    expect(sePuedeCancelar(efectivo(["EN_PREPARACION", "EN_CAMINO"]))).toBe(true);
+    expect(sePuedeCancelar({ ...pedido(["EN_CAMINO"], "delivery"), metodoPago: "transferencia", estadoPago: "aprobado" })).toBe(false);
+    expect(cobraAlEntregar(efectivo(["ENTREGADO"], "aprobado"))).toBe(false);
+  });
+
   it("a web transfer waits for a person to confirm it before anybody can take it", () => {
     const transferencia = { ...pedido(["PENDIENTE"]), canal: "ONLINE" as const, metodoPago: "transferencia" };
     expect(esperaTransferencia(transferencia)).toBe(true);
@@ -50,6 +61,8 @@ describe("pedidos", () => {
     expect(esperaTransferencia(confirmada)).toBe(false);
     expect(puedeTomar(confirmada)).toBe(true);
     expect(esperaTransferencia({ ...transferencia, metodoPago: "mercado_pago" })).toBe(false);
+    expect(esperaMercadoPago({ ...transferencia, metodoPago: "mercado_pago" })).toBe(true);
+    expect(esperaMercadoPago(transferencia)).toBe(false);
   });
 
   it("groups the queue oldest first and drops cancelled orders", () => {

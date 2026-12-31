@@ -8,7 +8,10 @@ public class DashboardResponse {
 
     private long totalUsuarios;
     private long totalProductos;
+    /** Every order placed; delivered and cancelled are counted apart, the rest are still in progress. */
     private long totalPedidos;
+    private long pedidosEntregados;
+    private long pedidosCancelados;
     private BigDecimal ingresosTotales;
     private List<TopProducto> topProductos;
     private List<TopSabor> topSabores;
@@ -21,6 +24,10 @@ public class DashboardResponse {
 
     public long getTotalPedidos() { return totalPedidos; }
     public void setTotalPedidos(long totalPedidos) { this.totalPedidos = totalPedidos; }
+    public long getPedidosEntregados() { return pedidosEntregados; }
+    public void setPedidosEntregados(long pedidosEntregados) { this.pedidosEntregados = pedidosEntregados; }
+    public long getPedidosCancelados() { return pedidosCancelados; }
+    public void setPedidosCancelados(long pedidosCancelados) { this.pedidosCancelados = pedidosCancelados; }
 
     public BigDecimal getIngresosTotales() { return ingresosTotales; }
     public void setIngresosTotales(BigDecimal ingresosTotales) { this.ingresosTotales = ingresosTotales; }

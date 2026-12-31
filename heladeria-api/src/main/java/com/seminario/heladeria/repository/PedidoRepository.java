@@ -1,6 +1,5 @@
 package com.seminario.heladeria.repository;
 
-import com.seminario.heladeria.dto.response.ReporteIngresosResponse;
 import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.Pedido;
 import org.springframework.data.domain.Page;
@@ -18,8 +17,23 @@ import java.util.List;
  * for native queries, {@link CanalVenta} for JPQL): null means every channel.
  * <p>ENTREGADO is a final state ({@code AdminService.validarTransicion}), so a delivered order is one with that row in
  * its history: reports read it through {@code idx_historial_entregado} (V19) and never sort the whole history.
+ * <p>Days and months are business days ({@link com.seminario.heladeria.service.DiaDeCaja}: from the opening to the close
+ * of the till), dated in Argentina time whatever the time zone of the server or the session.
  */
 public interface PedidoRepository extends JpaRepository<Pedido, Long> {
+
+    /** Date of the last shift opened at that moment, or the calendar date before the first shift ever. */
+    String DIA_DE_ENTREGA = """
+        CAST(COALESCE((SELECT t.fecha_apertura FROM turno_caja t WHERE t.fecha_apertura <= e.fecha_hora
+                       ORDER BY t.fecha_apertura DESC LIMIT 1), e.fecha_hora)
+             AT TIME ZONE 'America/Argentina/Buenos_Aires' AS date)
+        """;
+    String DIA_DEL_PEDIDO = """
+        CAST(COALESCE((SELECT t.fecha_apertura FROM turno_caja t WHERE t.fecha_apertura <= p.fecha
+                       ORDER BY t.fecha_apertura DESC LIMIT 1), p.fecha)
+             AT TIME ZONE 'America/Argentina/Buenos_Aires' AS date)
+        """;
+
     List<Pedido> findByClienteIdUsuarioOrderByFechaDesc(Long idUsuario);
     List<Pedido> findAllByOrderByFechaDesc();
     List<Pedido> findByFechaGreaterThanEqualAndFechaLessThanOrderByFechaDesc(Instant desde, Instant hasta);
@@ -28,8 +42,8 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findByTurnoIdTurnoOrderByFechaDesc(Long idTurno);
 
     /**
-     * Orders of the day, plus the web orders by transfer still open from earlier days: the receipt may arrive the next
-     * day, and the order must not disappear from the queue.
+     * Orders of the day, plus the web orders by transfer or cash still open from earlier days: the money may arrive the
+     * next day, and the order must not disappear from the queue.
      */
     @Query(value = """
         SELECT p.* FROM pedido p
@@ -37,7 +51,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                       ORDER BY e.fecha_hora DESC, e.id_hist DESC LIMIT 1) h ON true
         WHERE ((p.fecha >= :desde AND p.fecha < :hasta)
             OR (p.fecha < :desde AND p.canal = 'ONLINE' AND h.estado NOT IN ('ENTREGADO', 'CANCELADO', 'RECHAZADO')
-                AND EXISTS (SELECT 1 FROM pago pg WHERE pg.id_pedido = p.id_pedido AND pg.metodo_pago = 'transferencia')))
+                AND EXISTS (SELECT 1 FROM pago pg WHERE pg.id_pedido = p.id_pedido AND pg.metodo_pago IN ('transferencia', 'efectivo'))))
           AND (CAST(:estado AS varchar) IS NULL OR h.estado = CAST(:estado AS varchar))
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         ORDER BY p.fecha DESC
@@ -59,11 +73,11 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         """, nativeQuery = true)
     List<Pedido> findAvisosPendientes(@Param("desde") Instant desde);
 
-    /** Web orders of a customer that still wait for the money and hold stock meanwhile. */
+    /** Web orders of a customer that still wait for the money (or, in cash, for the shop to take them) and hold stock. */
     @Query(value = """
         SELECT COUNT(*) FROM pedido p JOIN pago pg ON pg.id_pedido = p.id_pedido
-        WHERE p.id_cliente = :idCliente AND pg.estado_pago = 'pendiente'
-          AND pg.metodo_pago IN ('mercado_pago', 'transferencia')
+        WHERE p.id_cliente = :idCliente AND pg.estado_pago IN ('pendiente', 'rechazado')
+          AND pg.metodo_pago IN ('mercado_pago', 'transferencia', 'efectivo')
           AND (SELECT h.estado FROM historial_estado h WHERE h.id_pedido = p.id_pedido
                 ORDER BY h.fecha_hora DESC, h.id_hist DESC LIMIT 1) = 'PENDIENTE'
         """, nativeQuery = true)
@@ -121,39 +135,40 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         """, nativeQuery = true)
     BigDecimal sumIngresosSinCancelados(@Param("canal") String canal);
 
+    /** Rows of [business day, income, sales] of the orders delivered in the range, by delivery date. */
     @Query(value = """
-        SELECT COALESCE(SUM(p.total), 0) FROM pedido p
-        JOIN historial_estado h ON h.id_pedido = p.id_pedido AND h.estado = 'ENTREGADO'
-        WHERE h.fecha_hora BETWEEN :desde AND :hasta
-          AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
-        """, nativeQuery = true)
-    BigDecimal sumIngresosByFechaBetween(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
-                                         @Param("canal") String canal);
-
-    @Query(value = """
-        SELECT COUNT(*) FROM pedido p
-        JOIN historial_estado latest ON latest.id_pedido = p.id_pedido
-        WHERE latest.estado = 'ENTREGADO'
-          AND latest.fecha_hora BETWEEN :desde AND :hasta
-          AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
-        """, nativeQuery = true)
-    long countByFechaBetween(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
-                             @Param("canal") String canal);
-
-    @Query(value = """
-        SELECT to_char(latest.fecha_hora, 'YYYY-MM-DD') AS fecha,
-               COALESCE(SUM(p.total), 0) AS total,
-               COUNT(p.id_pedido) AS cantidad
+        SELECT to_char(
+        """ + DIA_DE_ENTREGA + """
+               , 'YYYY-MM-DD') AS dia,
+               COALESCE(SUM(p.total), 0), COUNT(*)
         FROM pedido p
-        JOIN historial_estado latest ON latest.id_pedido = p.id_pedido AND latest.estado = 'ENTREGADO'
-        WHERE latest.fecha_hora BETWEEN :desde AND :hasta
+        JOIN historial_estado e ON e.id_pedido = p.id_pedido AND e.estado = 'ENTREGADO'
+        WHERE e.fecha_hora BETWEEN :desde AND :hasta
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
-        GROUP BY to_char(latest.fecha_hora, 'YYYY-MM-DD')
-        ORDER BY fecha ASC
+        GROUP BY dia ORDER BY dia
         """, nativeQuery = true)
-    List<ReporteIngresosResponse.IngresoDiario> sumIngresosAgrupadoPorDia(@Param("desde") Instant desde,
-                                                                          @Param("hasta") Instant hasta,
-                                                                          @Param("canal") String canal);
+    List<Object[]> sumIngresosAgrupadoPorDia(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
+                                             @Param("canal") String canal);
+
+    /**
+     * Rows of [business day, placed, delivered, cancelled] of the orders placed in the range, by the date they
+     * were placed and their current state. A rejected payment counts as cancelled; the rest are still in progress.
+     */
+    @Query(value = """
+        SELECT to_char(
+        """ + DIA_DEL_PEDIDO + """
+               , 'YYYY-MM-DD') AS dia, COUNT(*),
+               COUNT(*) FILTER (WHERE h.estado = 'ENTREGADO'),
+               COUNT(*) FILTER (WHERE h.estado IN ('CANCELADO', 'RECHAZADO'))
+        FROM pedido p
+        LEFT JOIN LATERAL (SELECT e.estado FROM historial_estado e WHERE e.id_pedido = p.id_pedido
+                           ORDER BY e.fecha_hora DESC, e.id_hist DESC LIMIT 1) h ON true
+        WHERE p.fecha BETWEEN :desde AND :hasta
+          AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
+        GROUP BY dia ORDER BY dia
+        """, nativeQuery = true)
+    List<Object[]> contarPedidosPorDia(@Param("desde") Instant desde, @Param("hasta") Instant hasta,
+                                       @Param("canal") String canal);
 
     /** Rows of [name, units] of delivered orders, best sellers first. */
     @Query(value = """
@@ -185,40 +200,39 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findByDireccionIdDireccion(Long idDireccion);
 
     @Query(value = """
-        SELECT COUNT(*) FROM pedido p
-        JOIN historial_estado h ON h.id_pedido = p.id_pedido
-        WHERE h.estado = 'ENTREGADO'
-          AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
-        """, nativeQuery = true)
-    long countPedidosEntregados(@Param("canal") String canal);
-
-    @Query(value = """
         SELECT COALESCE(SUM(p.total), 0) FROM pedido p
         JOIN historial_estado h ON h.id_pedido = p.id_pedido AND h.estado = 'ENTREGADO'
-        WHERE h.fecha_hora >= date_trunc('month', CURRENT_DATE)
-          AND h.fecha_hora < date_trunc('month', CURRENT_DATE) + interval '1 month'
+        WHERE h.fecha_hora >= :desde
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         """, nativeQuery = true)
-    BigDecimal sumIngresosMesActual(@Param("canal") String canal);
+    BigDecimal sumIngresosDesde(@Param("desde") Instant desde, @Param("canal") String canal);
 
+    /** Income per month. Each month starts with the first shift opened in it (see {@code DiaDeCaja.inicio}). */
     @Query(value = """
         WITH meses AS (
           SELECT generate_series(
-            date_trunc('month', CAST(:desde AS timestamptz)),
-            date_trunc('month', CAST(:hasta AS timestamptz)),
+            date_trunc('month', CAST(:desde AS timestamptz), 'America/Argentina/Buenos_Aires'),
+            date_trunc('month', CAST(:hasta AS timestamptz), 'America/Argentina/Buenos_Aires'),
             interval '1 month'
           ) AS mes
+        ), inicios AS (
+          SELECT mes, CASE WHEN EXISTS (SELECT 1 FROM turno_caja t WHERE t.fecha_apertura < mes)
+                           THEN COALESCE((SELECT MIN(t.fecha_apertura) FROM turno_caja t WHERE t.fecha_apertura >= mes), 'infinity')
+                           ELSE mes END AS inicio
+          FROM meses
+        ), rangos AS (
+          SELECT mes, inicio, LEAD(inicio, 1, 'infinity') OVER (ORDER BY mes) AS fin FROM inicios
         )
-        SELECT to_char(m.mes, 'YYYY-MM') AS mes,
+        SELECT to_char(m.mes AT TIME ZONE 'America/Argentina/Buenos_Aires', 'YYYY-MM') AS mes,
                COALESCE(SUM(p.total), 0) AS total,
                COUNT(p.id_pedido) AS cantidad
-        FROM meses m
+        FROM rangos m
         LEFT JOIN (
           SELECT p.id_pedido, p.total, latest.fecha_hora AS entrega
           FROM pedido p
           JOIN historial_estado latest ON latest.id_pedido = p.id_pedido AND latest.estado = 'ENTREGADO'
           WHERE CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar)
-        ) p ON date_trunc('month', p.entrega) = m.mes
+        ) p ON p.entrega >= m.inicio AND p.entrega < m.fin
         GROUP BY m.mes
         ORDER BY m.mes ASC
         """, nativeQuery = true)

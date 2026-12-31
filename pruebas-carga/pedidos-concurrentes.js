@@ -2,7 +2,7 @@
 // Exactly 20 must go through, the rest must be rejected cleanly (4xx, never 5xx) and the stock must end at 0.
 import { check } from "k6";
 import { Counter } from "k6/metrics";
-import { ADMIN, CLIENTE, abrirCajaSiEstaCerrada, aprobarPago, cerrarCaja, fijarStock, login, pedidoOnline, producto, stockActual } from "./lib/comun.js";
+import { ADMIN, CLIENTE, abrirCajaSiEstaCerrada, cerrarCaja, confirmarTransferencia, fijarStock, login, pedidoOnline, producto, stockActual } from "./lib/comun.js";
 
 const STOCK = 20;
 const INTENTOS = 60;
@@ -39,7 +39,7 @@ export default function (d) {
   if (res.status === 200 || res.status === 201) {
     aceptados.add(1);
     // Paid, so the expiration job does not cancel it later and give the stock back.
-    aprobarPago(res.json("idPedido") || res.json("pedido.idPedido"));
+    confirmarTransferencia(d.admin, res.json("idPedido") || res.json("pedido.idPedido"));
   }
   else if (res.status >= 500) errores5xx.add(1);
   else rechazadosSinStock.add(1);

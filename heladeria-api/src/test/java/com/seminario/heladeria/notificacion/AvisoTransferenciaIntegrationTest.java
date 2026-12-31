@@ -94,7 +94,9 @@ class AvisoTransferenciaIntegrationTest {
         d.setCantidad(1);
         d.setIdsSabor(List.of(1L));
         PedidoRequest request = new PedidoRequest();
-        request.setMetodoEntrega("retiro");
+        boolean efectivo = "efectivo".equals(metodoPago); // only for deliveries
+        request.setMetodoEntrega(efectivo ? "delivery" : "retiro");
+        request.setIdDireccion(efectivo ? 1L : null);
         request.setMetodoPago(metodoPago);
         request.setDetalles(List.of(d));
         return tx.execute(s -> pedidoService.crear(clienteRepository.findById(2L).orElseThrow(), request).getIdPedido());
