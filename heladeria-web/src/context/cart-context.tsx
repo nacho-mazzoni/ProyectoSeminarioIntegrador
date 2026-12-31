@@ -2,8 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useAuth } from "@/context/auth-context";
-import type { CartItem, ProductoResponse, SaborResponse, AdicionalResponse } from "@/lib/types";
-import { buildCartItem, lineTotal } from "@/lib/cart-utils";
+import type { CartItem, ProductoResponse, SaborResponse } from "@/lib/types";
+import { AVISO_ADICIONALES, buildAdicionalItem, buildCartItem, lineTotal, maximoLinea, quitarAdicionalesSueltos, separarAdicionales, sumarLineas, type AdicionalElegido } from "@/lib/cart-utils";
+import { toast } from "sonner";
 import { quitarComprados as sinComprados, type LineaComprada } from "@/lib/ultimo-pedido";
 
 interface CartContextValue {
@@ -12,7 +13,7 @@ interface CartContextValue {
   subtotal: number;
   deliveryFee: number;
   total: number;
-  addItem: (product: ProductoResponse, quantity: number, sabores?: SaborResponse[], adicionales?: AdicionalResponse[]) => void;
+  addItem: (product: ProductoResponse, quantity: number, sabores?: SaborResponse[], adicionales?: AdicionalElegido[]) => void;
   updateQuantity: (id: string, quantity: number) => void;
   removeItem: (id: string) => void;
   clear: () => void;
@@ -36,14 +37,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const items = carrito.items;
   const cargado = carrito.clave === storageKey;
   const setItems = useCallback((cambio: (prev: CartItem[]) => CartItem[]) =>
-    setCarrito((prev) => ({ ...prev, items: cambio(prev.items) })), []);
+    setCarrito((prev) => ({ ...prev, items: quitarAdicionalesSueltos(cambio(prev.items)) })), []);
 
   useEffect(() => {
     if (!isReady) return;
     let guardados: CartItem[] = [];
     try {
       const s = user ? localStorage.getItem(storageKey) : null;
-      if (s) guardados = JSON.parse(s);
+      if (s) guardados = quitarAdicionalesSueltos(separarAdicionales(JSON.parse(s)));
     } catch { /* unreadable: start empty */ }
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCarrito({ clave: storageKey, items: guardados });
@@ -57,31 +58,29 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, cargado, isReady, storageKey, user]);
 
   const addItem: CartContextValue["addItem"] = (product, quantity, sabores = [], adicionales = []) => {
-    const next = buildCartItem(product, quantity, sabores, adicionales);
-    setItems((prev) => {
-      const existing = prev.find((i) => i.id === next.id);
-      const nextQuantity = Math.min(product.stockEnvases, (existing?.quantity ?? 0) + quantity);
-      if (nextQuantity <= 0) return prev;
-      if (existing) {
-        return prev.map((i) => (i.id === next.id ? { ...i, quantity: nextQuantity } : i));
-      }
-      return [...prev, { ...next, quantity: Math.min(product.stockEnvases, quantity) }];
-    });
+    const nuevas = [
+      buildCartItem(product, quantity, sabores),
+      ...adicionales.map((e) => buildAdicionalItem(e.adicional, e.cantidad)),
+    ];
+    setItems((prev) => sumarLineas(prev, nuevas));
   };
 
   const updateQuantity: CartContextValue["updateQuantity"] = (id, quantity) => {
     if (quantity <= 0) {
-      setItems((prev) => prev.filter((i) => i.id !== id));
+      removeItem(id);
       return;
     }
     setItems((prev) => prev.map((i) => {
       if (i.id !== id) return i;
-      return { ...i, quantity: Math.min(i.product.stockEnvases, quantity) };
+      return { ...i, quantity: Math.min(maximoLinea(i), quantity) };
     }));
   };
 
-  const removeItem: CartContextValue["removeItem"] = (id) =>
+  const removeItem: CartContextValue["removeItem"] = (id) => {
+    const quedan = items.filter((i) => i.id !== id);
+    if (quitarAdicionalesSueltos(quedan) !== quedan) toast.info(`También sacamos los adicionales. ${AVISO_ADICIONALES}.`);
     setItems((prev) => prev.filter((i) => i.id !== id));
+  };
 
   const clear = useCallback(() => {
     // Saved right now, not in the effect: the page may be left at once.
@@ -113,7 +112,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
       clear,
       quitarComprados,
     };
-    // addItem, removeItem and updateQuantity only use the state updater: an old copy does the same.
+    // They are renewed with the items, the only state they read.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, clear, quitarComprados]);
 

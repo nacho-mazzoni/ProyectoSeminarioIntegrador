@@ -72,6 +72,7 @@ public class StockService {
         Map<Long, Integer> envasesPorProducto = new TreeMap<>();
         Map<Long, Integer> gramosPorSabor = new TreeMap<>();
         for (PedidoRequest.DetalleRequest d : detalles) {
+            if (d.getIdProducto() == null) continue; // los adicionales no llevan stock
             envasesPorProducto.merge(d.getIdProducto(), d.getCantidad(), Integer::sum);
             Producto producto = productoRepository.findById(d.getIdProducto())
                     .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado: " + d.getIdProducto()));
@@ -213,6 +214,7 @@ public class StockService {
         List<MovimientoStock> ventas = movimientoRepository.findByPedidoIdPedidoAndTipo(idPedido, TipoMovimiento.VENTA);
         if (ventas.isEmpty()) {
             for (DetallePedido detalle : detallePedidoRepository.findByPedidoIdPedido(idPedido)) {
+                if (detalle.getProducto() == null) continue; // los adicionales no llevan stock
                 envasesPorProducto.merge(detalle.getProducto().getIdProducto(), detalle.getCantidad(), Integer::sum);
             }
         } else {

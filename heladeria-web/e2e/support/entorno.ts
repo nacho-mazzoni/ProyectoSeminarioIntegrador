@@ -25,6 +25,7 @@ export interface ProductoApi {
   idProducto: number;
   nombre: string;
   stockEnvases: number;
+  precioBase: number;
 }
 
 export async function producto(request: APIRequestContext, nombre: string): Promise<ProductoApi> {

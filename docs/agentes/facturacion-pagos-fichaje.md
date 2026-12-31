@@ -84,7 +84,10 @@ empresas). Falta la Parte 5: certificado y punto de venta de producción.
 ## Fichaje del personal
 
 - `jornada` (V17): entrada y salida con la hora del servidor; una abierta por persona (índice único parcial).
-  Independiente del turno de caja. Solo cajeros y administradores fichan.
+  Solo cajeros y administradores fichan.
+- **Abrir la caja empieza la jornada** de quien la abre (`TurnoCajaService.abrir` → `entradaSiFalta`; si ya estaba en turno conserva
+  su hora) y **cerrar sesión la termina** (`logout` → `POST /api/jornadas/salida-al-cerrar-sesion`). Cerrar la caja no termina la
+  jornada, y cerrar sesión no cierra la caja (exige contar el efectivo). Una sesión vencida o una pestaña cerrada no terminan nada.
 - `/api/jornadas/actual|entrada|salida|mias` (cajero y admin); `/api/admin/jornadas` (admin): listado, `PUT {id}`
   corrige con motivo (guarda las horas marcadas), `POST` carga a mano. Sin superposiciones ni horas futuras; más de
   14 h queda **a revisar** (`app.jornadas.horas-revision`).

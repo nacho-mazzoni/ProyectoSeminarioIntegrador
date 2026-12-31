@@ -99,9 +99,12 @@ La web cobra por transferencia, y en efectivo si es delivery: ninguno necesita s
 | CP-E2E-11 | Venta en efectivo con vuelto | Admin | `mostrador-caja.spec.ts` | Vuelto $200 sobre $1.000; sin elegir "Factura" o "Sin factura" no confirma; envase descontado |
 | CP-E2E-12 | Retiro y cierre de caja | Admin | `mostrador-caja.spec.ts` | Esperado = fondo + ventas − retiro; un conteo mal pide explicación y no deja cerrar; el correcto "Cuadra" y cierra |
 | CP-E2E-13 | Fichaje: empezar y terminar turno | Admin | `fichaje.spec.ts` | Terminar pide confirmación; "Seguir trabajando" no cierra |
+| CP-E2E-23 | La caja y la sesión marcan el turno | Admin | `fichaje.spec.ts` | Abrir la caja empieza el turno; cerrar sesión lo termina y la caja sigue abierta |
 | CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Pop up y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
 | CP-E2E-15 | La tienda online abre y cierra con la caja | Cliente + Admin | `tienda-cerrada.spec.ts` | Cerrar la caja: aviso, checkout deshabilitado y la API rechaza el pedido; no se abre sin caja; al abrir la caja se puede pedir; pausa durante el turno |
 | CP-E2E-18 | Delivery en efectivo | Cliente + Admin | `compra-online.spec.ts` | Se prepara sin pagar; al "Entregar y cobrar" el total entra al efectivo esperado |
+| CP-E2E-21 | Un pote y cuatro adicionales | Cliente | `compra-online.spec.ts` | Los adicionales van en su línea; sumar otro pote no los multiplica; al quitar el pote se van; un palito no los ofrece; total y pedido correctos; entra en 360 px |
+| CP-E2E-22 | Adicionales en el mostrador | Admin | `mostrador-caja.spec.ts` | Desde "Extras y cantidad" y desde su botón suman a la misma línea; el total coincide; con solo un palito están deshabilitados |
 | CP-E2E-20 | Medios no permitidos | API | `compra-online.spec.ts` | Retiro en efectivo y Mercado Pago responden 400 |
 | CP-E2E-19 | Editar un producto con la pantalla desactualizada | Admin | `productos-stock.spec.ts` | Cambiar el precio no toca el stock; cambiar el stock avisa que hubo una venta y no guarda |
 | CP-E2E-16 | El panel entra en tablet (horizontal y vertical) y celular | Admin | `responsive.spec.ts` | Siete pantallas del panel sin desborde a lo ancho en 1180, 768 y 360 px |
@@ -173,7 +176,7 @@ sección 8.
 | CP-04 | Seguridad | El webhook de Mercado Pago valida la firma HMAC | Unit | `MercadoPagoWebhookSignatureTest`, `PagoWebhookControllerTest` |
 | CP-05 | Seguridad | Admin inicial solo por script; el panel no crea administradores | Unit | `AdminInicialServiceTest`, `AdminUsuariosControllerTest` |
 | CP-06 | Catálogo | Productos, categorías, sabores y zonas públicos | Ctrl + Repo + E2E | `ProductoControllerTest`, `ZonaEnvioControllerTest`, `ProductoRepositoryTest`, CP-E2E-01/02 |
-| CP-07 | Carrito | Ítems con sabores y adicionales; límite de sabores | Unit + Front + E2E | `CarritoServiceTest`, `CarritoControllerTest`, `cart-utils.test.ts`, CP-E2E-08 |
+| CP-07 | Carrito | Ítems con sabores; adicionales en su propia línea; límite de sabores | Unit + Front + E2E | `CarritoServiceTest`, `CarritoControllerTest`, `cart-utils.test.ts`, CP-E2E-08/21 |
 | CP-08 | Pedidos online | Armado, precios, promociones y validaciones (`ArmadoPedido`) | Unit | `PedidoServiceTest`, `PedidoServiceReglasTest` |
 | CP-09 | Pedidos online | Retiro solo por transferencia; efectivo solo en delivery; Mercado Pago apagado; sin cuenta configurada no hay transferencia | Unit + E2E | `PedidoServiceReglasTest`, `DatosTransferenciaTest`, CP-E2E-20 |
 | CP-35 | Pagos | **Efectivo en delivery:** se prepara sin pagar; entregar exige la caja abierta y suma al efectivo esperado; si nadie paga, el local lo cancela en camino y el stock vuelve; tope de pedidos sin confirmar | Integ + Front + E2E | `EfectivoDeliveryIntegrationTest`, `pedidos-utils.test.ts`, CP-E2E-18 |

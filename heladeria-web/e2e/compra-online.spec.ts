@@ -168,6 +168,55 @@ test("CP-E2E-18 · delivery en efectivo: se prepara sin pagar y entra a la caja 
   await local.context().close();
 });
 
+test("CP-E2E-21 · un pote y cuatro adicionales: cada uno con su cantidad", async ({ browser, request }, info) => {
+  const pote = await producto(request, "Pote 1/2 Kg");
+  const { precioBase } = await (await request.get(`${API_URL}/productos/${pote.idProducto}`)).json();
+  const stockAntes = await stockEnvases(request, pote.idProducto);
+  const cliente = await pantalla(browser, "cliente");
+  await cliente.setViewportSize({ width: 360, height: 800 });
+  await cliente.goto("/cart");
+  await expect(cliente.getByRole("heading").first()).toBeVisible();
+  await cliente.evaluate(() => Object.keys(localStorage).filter((k) => /cart|last-order/.test(k)).forEach((k) => localStorage.removeItem(k)));
+  await cliente.goto(`/products/${pote.idProducto}`);
+  await cliente.getByRole("button", { name: "Chocolate", exact: true }).click();
+  const cremora = cliente.getByRole("group", { name: "Cantidad de Cremora" });
+  for (let i = 0; i < 4; i++) await cremora.getByRole("button", { name: "Sumar unidad" }).click();
+  await expect(cliente.getByText(monto(precioBase + 4 * 200))).toBeVisible();
+  expect(await cliente.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+  await info.attach("producto", { body: await cliente.screenshot({ fullPage: true }), contentType: "image/png" });
+  await cliente.getByRole("button", { name: "Agregar al carrito" }).click();
+  await expect(cremora).toContainText("0");
+
+  // In the cart it is a line of its own: another pote does not multiply the add-ons.
+  await cliente.goto("/cart");
+  await cliente.getByRole("group", { name: "Cantidad de Pote 1/2 Kg" }).getByRole("button", { name: "Sumar unidad" }).click();
+  await expect(cremora).toContainText("4");
+  await expect(cliente.getByText(monto(2 * precioBase + 4 * 200)).first()).toBeVisible();
+  await info.attach("carrito", { body: await cliente.screenshot({ fullPage: true }), contentType: "image/png" });
+
+  // Without the pote they go too: add-ons are never sold alone.
+  const guardado = await cliente.evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /-cart/.test(k))));
+  await cliente.getByRole("button", { name: "Eliminar Pote 1/2 Kg" }).click();
+  await expect(carritoVacio(cliente)).toBeVisible();
+  await cliente.evaluate((g) => (JSON.parse(g) as [string, string][]).forEach(([k, v]) => localStorage.setItem(k, v)), guardado);
+  // And a palito does not offer them.
+  const palito = await producto(request, "Palito de Crema");
+  await cliente.goto(`/products/${palito.idProducto}`);
+  await expect(cliente.getByRole("button", { name: "Agregar al carrito" })).toBeVisible();
+  await expect(cliente.getByText("Agregar adicionales")).toHaveCount(0);
+
+  await cliente.goto("/checkout");
+  await cliente.getByRole("button", { name: "Confirmar pedido" }).click();
+  await expect(cliente.getByRole("dialog", { name: "Transferí para terminar tu compra" })).toBeVisible();
+  const [creado] = await misPedidos(request);
+  expect(creado.total).toBe(2 * precioBase + 4 * 200);
+  expect(creado.detalles.map((d: { producto: string; cantidad: number }) => [d.producto, d.cantidad]))
+    .toEqual(expect.arrayContaining([["Pote 1/2 Kg", 2], ["Cremora", 4]]));
+  await cambiarEstado(request, creado.idPedido, "CANCELADO", "Fin de la prueba");
+  expect(await stockEnvases(request, pote.idProducto)).toBe(stockAntes);
+  await cliente.context().close();
+});
+
 test("CP-E2E-20 · el servidor no acepta retiro en efectivo ni Mercado Pago", async ({ request }) => {
   const pote = await producto(request, "Pote 1/2 Kg");
   const headers = auth(await token(request, "cliente"));
