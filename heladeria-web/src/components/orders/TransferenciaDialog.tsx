@@ -31,8 +31,8 @@ export function TransferenciaDialog({ order, datos, onCerrar }: { order: PedidoR
         </div>
         <DatosCuenta datos={datos} />
         <p className="text-sm text-muted-foreground">
-          Cuando la hayas hecho, tocá <strong className="text-foreground">Ya transferí</strong>. Revisamos la cuenta y empezamos
-          a preparar tu pedido.
+          Cuando la hayas hecho, tocá <strong className="text-foreground">Ya transferí</strong>. Una vez que recibamos el pago,
+          empezamos a preparar tu pedido.
         </p>
         <div className="space-y-2">
           <Button size="lg" className="w-full rounded-full" loading={avisar.isPending} onClick={() => avisar.mutate()}>

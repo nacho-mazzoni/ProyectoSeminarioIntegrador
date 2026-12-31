@@ -17,6 +17,8 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await cliente.goto("/checkout");
   await cliente.getByLabel("Transferencia bancaria").click();
   await expect(cliente.getByText(/Vas a transferir/)).toBeVisible();
+  // The demo customer already has a phone (saved before WhatsApp alerts existed): it is not asked again.
+  await expect(cliente.getByRole("heading", { name: "¿Te avisamos por WhatsApp?" })).toBeHidden();
   await cliente.getByRole("button", { name: "Confirmar pedido" }).click();
 
   await cliente.getByRole("dialog").getByRole("button", { name: "Transferir más tarde" }).click();

@@ -46,7 +46,8 @@ export default function CheckoutPage() {
   const [whatsapp, setWhatsapp] = useState("");
   const [aceptaWhatsapp, setAceptaWhatsapp] = useState(false);
   const { data: avisosConfig } = useQuery({ queryKey: ["avisos-config"], queryFn: api.avisos.config, staleTime: 30 * 60_000 });
-  const pideWhatsapp = !!user && !user.telefonoWhatsapp;
+  // Checks the phone as typed: accounts older than the WhatsApp alerts have it without its E.164 form.
+  const pideWhatsapp = !!user && !user.telefono;
 
   useEffect(() => {
     if (isReady) {
@@ -455,7 +456,7 @@ export default function CheckoutPage() {
                 {porTransferencia ? (
                   <>
                     Vas a transferir <strong>{formatPrice(total)}</strong>. {!isDelivery && "Los pedidos para retirar se pagan por transferencia. "}
-                    Empezamos a prepararlo cuando vemos la plata en la cuenta.
+                    Una vez que recibamos el pago, empezamos a preparar tu pedido.
                   </>
                 ) : (
                   <>Vas a pagar <strong>{formatPrice(total)}</strong> en efectivo cuando te lo llevemos.</>
