@@ -50,7 +50,7 @@ export function pasosDelPedido(p: Pick<PedidoResponse, "historial" | "aceptadoEn
 }
 
 /** The sentence under the timeline: where the order is now, with voseo. */
-export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn" | "metodoEntrega" | "metodoPago" | "estadoPago">): string {
+export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn" | "metodoEntrega" | "metodoPago" | "estadoPago" | "transferenciaAvisadaEn" | "transferenciaNoVistaEn">): string {
   const e = ultimoEstado(p);
   switch (e) {
     case "PENDIENTE":
@@ -58,6 +58,8 @@ export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn
         return "Mercado Pago rechazó el pago. Te guardamos el pedido unos minutos para que lo intentes de nuevo.";
       }
       if (p.metodoPago === "mercado_pago" && p.estadoPago !== "aprobado") return "Esperamos la confirmación de Mercado Pago.";
+      if (p.transferenciaAvisadaEn) return "Nos avisaste que transferiste. En cuanto la veamos, te lo confirmamos.";
+      if (p.transferenciaNoVistaEn) return "Todavía no vemos tu transferencia.";
       if (p.metodoPago === "transferencia") return "Registramos tu pedido. Esperamos tu transferencia.";
       return estaAceptado(p) ? "¡Aceptamos tu pedido! Lo estamos preparando." : "Recibimos tu pedido. En un ratito lo confirmamos.";
     case "PAGADO":
@@ -67,7 +69,9 @@ export function fraseDelEstado(p: Pick<PedidoResponse, "historial" | "aceptadoEn
     case "LISTO_PARA_RETIRO":
       return "Ya está listo: pasá a buscarlo por el local.";
     case "EN_CAMINO":
-      return "Ya salió para tu casa.";
+      return p.metodoPago === "efectivo" && p.estadoPago === "pendiente"
+        ? "Ya salió para tu casa. Lo pagás en efectivo cuando llega."
+        : "Ya salió para tu casa.";
     case "ENTREGADO":
       return "Entregado. ¡Que lo disfrutes!";
     case "RECHAZADO":
@@ -98,6 +102,8 @@ export function mensajeEnVivo(idPedido: number, tipo: string | null | undefined)
       return `Tu pedido #${idPedido} está en camino.`;
     case "CANCELADO":
       return `Tu pedido #${idPedido} se canceló.`;
+    case "TRANSF_NO_VISTA":
+      return `Todavía no vemos la transferencia de tu pedido #${idPedido}.`;
     default:
       return null;
   }
@@ -106,7 +112,7 @@ export function mensajeEnVivo(idPedido: number, tipo: string | null | undefined)
 // --- WhatsApp manual (panel) -------------------------------------------------------------
 
 /** The customer alert that fits the order's current state, for the panel's WhatsApp button. */
-export function avisoSugerido(p: Pick<PedidoResponse, "historial" | "aceptadoEn">): TipoAvisoCliente | null {
+export function avisoSugerido(p: Pick<PedidoResponse, "historial" | "aceptadoEn" | "transferenciaNoVistaEn">): TipoAvisoCliente | null {
   switch (ultimoEstado(p)) {
     case "LISTO_PARA_RETIRO":
       return "LISTO";
@@ -118,6 +124,8 @@ export function avisoSugerido(p: Pick<PedidoResponse, "historial" | "aceptadoEn"
     case "EN_PREPARACION":
       return "ACEPTADO";
     case "PENDIENTE":
+      if (p.transferenciaNoVistaEn) return "TRANSF_NO_VISTA";
+      return p.aceptadoEn ? "ACEPTADO" : null;
     case "PAGADO":
       return p.aceptadoEn ? "ACEPTADO" : null;
     default:
@@ -130,6 +138,7 @@ export const ETIQUETA_AVISO: Record<TipoAvisoCliente, string> = {
   LISTO: "Listo para retirar",
   EN_CAMINO: "En camino",
   CANCELADO: "Cancelado",
+  TRANSF_NO_VISTA: "Transferencia sin llegar",
 };
 
 export const ETIQUETA_CANAL: Record<string, string> = {
@@ -149,6 +158,8 @@ export function textoWhatsapp(tipo: TipoAvisoCliente, p: Pick<PedidoResponse, "i
       return `¡Hola! Te escribimos de Rumba Habana 🍦 Tu pedido ${n} está listo para retirar.`;
     case "EN_CAMINO":
       return `¡Hola! Te escribimos de Rumba Habana 🍦 Tu pedido ${n} ya está en camino.`;
+    case "TRANSF_NO_VISTA":
+      return `¡Hola! Te escribimos de Rumba Habana 🍦 Todavía no vemos la transferencia de tu pedido ${n}. ¿Nos mandás el comprobante?`;
     case "CANCELADO": {
       const motivo = motivoCancelacion(p);
       return `¡Hola! Te escribimos de Rumba Habana. Tuvimos que cancelar tu pedido ${n}${motivo ? `: ${motivo}` : "."} Disculpá las molestias.`;

@@ -89,7 +89,7 @@ El sistema sigue una arquitectura de **tres capas** desacopladas:
 | **Infraestructura** | Caddy | HTTPS automático en producción |
 | **Infraestructura** | pgAdmin 4 y Mailpit | Base de datos y mails de prueba (solo desarrollo) |
 | **Base de datos** | Flyway | Versionado del esquema |
-| **Pagos** | Mercado Pago y transferencia | Cobro de los pedidos web |
+| **Pagos** | Transferencia y efectivo en delivery (Mercado Pago integrado, apagado) | Cobro de los pedidos web |
 | **Facturación** | ARCA (WSFE) | Factura A/B y nota de crédito |
 | **Avisos** | SSE, Telegram, email, push, WhatsApp | Local y cliente |
 | **Pruebas** | JUnit 5, Vitest, Playwright, k6 | Unitarias, integración, punta a punta y carga |

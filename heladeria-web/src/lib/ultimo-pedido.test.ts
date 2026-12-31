@@ -24,6 +24,11 @@ describe("resultadoDelPago", () => {
     expect(resultadoDelPago(historial("PENDIENTE", "PAGADO", "EN_PREPARACION"))).toBe("pagado");
     expect(resultadoDelPago(historial("PENDIENTE", "PAGADO", "EN_PREPARACION", "CANCELADO"))).toBe("pagado");
   });
+  it("termina la compra cuando el cliente avisa que transfirió, salvo que se cancele", () => {
+    const avisada = { transferenciaAvisadaEn: "2026-12-31T20:00:00Z" };
+    expect(resultadoDelPago({ ...historial("PENDIENTE"), ...avisada })).toBe("pagado");
+    expect(resultadoDelPago({ ...historial("PENDIENTE", "CANCELADO"), ...avisada })).toBe("fallido");
+  });
   it("falla si se rechazó o venció", () => {
     expect(resultadoDelPago(historial("PENDIENTE", "RECHAZADO"))).toBe("fallido");
     expect(resultadoDelPago(historial("PENDIENTE", "CANCELADO"))).toBe("fallido");

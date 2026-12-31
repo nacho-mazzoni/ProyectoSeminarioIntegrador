@@ -45,7 +45,7 @@ En Telegram, en el grupo de pedidos → **Notificaciones**:
       `/admin/facturas` avisa "ARCA sin configurar" con la factura pendiente. Con el certificado de homologación
       (2.6): la factura sale con CAE, "Imprimir factura" (`I`) imprime el ticket de 80 mm con QR, y el QR abre la
       página de ARCA. Probar también una Factura A con un CUIT y cancelar un pedido facturado (nota de crédito).
-- [ ] **Pagos en la web:** el checkout ofrece Mercado Pago y transferencia, no efectivo.
+- [ ] **Pagos en la web:** retiro, solo transferencia; delivery, transferencia o efectivo. El pop up muestra el alias real.
 - [ ] **Fichaje:** "Empezar turno" y "Terminar turno" en la barra del cajero y del admin; en `/admin/personal`,
       ver las horas, corregir una jornada con motivo, cargar una a mano y bajar el CSV (abrirlo en Excel).
 
@@ -70,7 +70,8 @@ Decime si los borro o si los dejamos.
 4. Pegarla vos en el `.env`, en `MAIL_PASSWORD=`, y pasarme solo el email. El resto lo completo yo
    (`MAIL_HOST=smtp.gmail.com`, `MAIL_PORT=587`, etc.; está explicado en `.env.example`).
 
-### 2.3 Mercado Pago de producción
+### 2.3 Mercado Pago (apagado: cobra comisión; solo si el dueño acepta)
+- [ ] Decisión del dueño. Si acepta: `PAGOS_MERCADO_PAGO_ONLINE=true` y volver a ofrecerlo en el checkout.
 - [ ] Credenciales **de producción** (no las de prueba) de la cuenta de Mercado Pago de la heladería.
 - [ ] **Obligatorio:** el secreto del webhook (`MP_WEBHOOK_SECRET`). Sin él no se valida la firma de los avisos de pago.
 - [ ] Una compra real de monto chico, aprobada y otra rechazada: es lo único del cobro que nunca se probó de verdad.

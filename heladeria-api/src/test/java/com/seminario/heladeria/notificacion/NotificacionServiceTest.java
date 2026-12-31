@@ -48,7 +48,7 @@ class NotificacionServiceTest {
 
     private static AvisoPedidoResponse aviso(String metodoPago, String estado, boolean pendiente) {
         return new AvisoPedidoResponse(7L, "RH-1", Instant.now(), "retiro", null, null, "c@test.com", 1,
-                List.of("1 × Palito"), new BigDecimal("800"), metodoPago, "pendiente", estado, "ONLINE", null, pendiente);
+                List.of("1 × Palito"), new BigDecimal("800"), metodoPago, "pendiente", estado, "ONLINE", null, pendiente, null);
     }
 
     private static PedidoEstadoCambiadoEvent evento(CanalVenta canal, EstadoPedido anterior, EstadoPedido nuevo) {
@@ -150,7 +150,7 @@ class NotificacionServiceTest {
     @Test
     void pedidoTomado_avisaALasPantallasYCierraUnaSolaVez() throws Exception {
         AvisoPedidoResponse tomado = new AvisoPedidoResponse(7L, "RH-1", Instant.now(), "retiro", null, null, null, 1,
-                List.of(), BigDecimal.ONE, "efectivo", "pendiente", "PENDIENTE", "ONLINE", "cajero@rumba.com", false);
+                List.of(), BigDecimal.ONE, "efectivo", "pendiente", "PENDIENTE", "ONLINE", "cajero@rumba.com", false, null);
         when(avisoPedidoService.cargar(7L)).thenReturn(Optional.of(tomado));
         NotificacionEnviada enviado = new NotificacionEnviada();
         enviado.setEstado(NotificacionEnviada.ENVIADO);

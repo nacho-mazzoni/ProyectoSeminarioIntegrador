@@ -5,6 +5,7 @@ import com.seminario.heladeria.dto.response.*;
 import com.seminario.heladeria.facturacion.FacturacionService;
 import com.seminario.heladeria.service.AdminService;
 import com.seminario.heladeria.service.StockSaborService;
+import com.seminario.heladeria.service.TransferenciaService;
 import jakarta.validation.Valid;
 import com.seminario.heladeria.entity.CanalVenta;
 import com.seminario.heladeria.entity.Usuario;
@@ -22,12 +23,14 @@ public class AdminController {
     private final AdminService adminService;
     private final StockSaborService stockSaborService;
     private final FacturacionService facturacionService;
+    private final TransferenciaService transferenciaService;
 
     public AdminController(AdminService adminService, StockSaborService stockSaborService,
-                           FacturacionService facturacionService) {
+                           FacturacionService facturacionService, TransferenciaService transferenciaService) {
         this.adminService = adminService;
         this.stockSaborService = stockSaborService;
         this.facturacionService = facturacionService;
+        this.transferenciaService = transferenciaService;
     }
 
     @GetMapping("/dashboard/stats")
@@ -73,6 +76,14 @@ public class AdminController {
     public ResponseEntity<PedidoResponse> tomarPedido(@PathVariable Long id,
                                                       @AuthenticationPrincipal Usuario operador) {
         return ResponseEntity.ok(adminService.tomarPedido(id, operador));
+    }
+
+    /** The customer said the transfer was sent, but it is not in the account yet: tells them and stops the alert. */
+    @PostMapping("/pedidos/{id}/transferencia-no-vista")
+    public ResponseEntity<PedidoResponse> transferenciaNoVista(@PathVariable Long id,
+                                                               @AuthenticationPrincipal Usuario operador) {
+        transferenciaService.noVista(id, operador);
+        return ResponseEntity.ok(adminService.obtenerPedido(id));
     }
 
     /** A staff member chooses whether a paid order is invoiced ({"facturar": true}) or not (false). */

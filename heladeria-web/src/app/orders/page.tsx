@@ -72,7 +72,7 @@ export default function OrdersPage() {
           <div>
           <p className="font-display text-lg font-semibold">{titulo}</p>
           <p className="mt-1 text-sm text-muted-foreground">Pedido #{lastOrder.order.idPedido} · Seguimiento: <strong className="text-foreground">{lastOrder.order.numeroSeguimiento ?? `RH-${lastOrder.order.idPedido}`}</strong> · {formatPrice(lastOrder.order.total)}</p>
-          {faltaTransferir && <p className="mt-2 text-sm text-muted-foreground">Falta que transfieras y nos mandes el comprobante por WhatsApp. Los datos están abajo, en tu pedido.</p>}
+          {faltaTransferir && !(lastOrderVivo ?? lastOrder.order).transferenciaAvisadaEn && <p className="mt-2 text-sm text-muted-foreground">Falta que transfieras y nos avises con el botón “Ya transferí”. Los datos están abajo, en tu pedido.</p>}
           {pagoPendiente && <p className="mt-2 text-sm text-muted-foreground">Si Mercado Pago rechazó el pago, podés reintentarlo abajo, en tu pedido. Si no se paga, se cancela solo en unos minutos.</p>}
           <button type="button" className="mt-3 text-sm font-medium text-primary underline" onClick={() => { olvidarUltimoPedido(); setLastOrder(null); }}>Cerrar confirmación</button>
           </div>

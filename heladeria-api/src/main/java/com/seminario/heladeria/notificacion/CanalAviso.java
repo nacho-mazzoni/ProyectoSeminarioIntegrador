@@ -24,4 +24,14 @@ public interface CanalAviso {
      * @param nuevo the "new order" record of this channel (with the external message id)
      */
     void avisoCerrado(AvisoPedidoResponse aviso, NotificacionEnviada nuevo) throws Exception;
+
+    /** The customer says the transfer was sent: somebody has to check the account. Returns the external message id. */
+    String transferenciaAvisada(AvisoPedidoResponse aviso) throws Exception;
+
+    /**
+     * Somebody checked the transfer (it arrived, it did not yet, or the order was cancelled): turn that alert off.
+     *
+     * @param avisada the record of {@link #transferenciaAvisada} (with the external message id)
+     */
+    void transferenciaRevisada(AvisoPedidoResponse aviso, NotificacionEnviada avisada) throws Exception;
 }

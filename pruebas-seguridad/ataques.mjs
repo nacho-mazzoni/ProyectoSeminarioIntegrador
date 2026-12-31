@@ -45,7 +45,7 @@ const productos = (await pedir("GET", "/admin/productos", { token: admin })).jso
 const palito = productos.find((p) => p.nombre === "Palito de Crema");
 const sabor = palito.sabores?.find((x) => x.disponible)?.idSabor ?? (await pedir("GET", "/sabores")).json[0].idSabor;
 const linea = (cantidad) => ({ idProducto: palito.idProducto, cantidad, idsSabor: [sabor] });
-const compra = (detalles, extra) => ({ metodoEntrega: "retiro", metodoPago: "mercado_pago", detalles, ...extra });
+const compra = (detalles, extra) => ({ metodoEntrega: "retiro", metodoPago: "transferencia", detalles, ...extra });
 const stock = async () => (await pedir("GET", "/admin/productos", { token: admin })).json.find((p) => p.idProducto === palito.idProducto).stockEnvases;
 
 console.log("\n1. Entrar sin permiso");
@@ -97,7 +97,8 @@ limpio("carrito con cantidad negativa", await pedir("POST", "/carrito/items", { 
 limpio("5.000 líneas en un pedido", await pedir("POST", "/pedidos", { token: tk, cuerpo: compra(Array.from({ length: 5000 }, () => linea(1))) }));
 esperar("el stock no cambió con esos intentos", (await stock()) === antes, `${antes} → ${await stock()}`);
 rechaza("promoción vencida", await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1)], { codigoPromocion: "EXPIRADA" }) }), 400);
-rechaza("efectivo desde la web (no se ofrece)", await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1)], { metodoPago: "efectivo" }) }), 400);
+rechaza("retiro en efectivo (no se ofrece)", await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1)], { metodoPago: "efectivo" }) }), 400);
+rechaza("Mercado Pago apagado", await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1)], { metodoPago: "mercado_pago" }) }), 400);
 rechaza("marcar pagado el propio pedido", await pedir("PUT", `/admin/pedidos/${p1.idPedido}/estado`, { token: tk, cuerpo: { estado: "PAGADO" } }), 403);
 const aviso = (id) => pedir("POST", "/pagos/notificacion", { cuerpo: { type: "payment", data: { id } } });
 limpio("aviso de pago con id que no es número", await aviso("1 OR 1=1"));
@@ -109,7 +110,7 @@ const p2 = (await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1
 const s2 = await stock();
 await Promise.all(Array.from({ length: 10 }, () => pedir("PATCH", `/pedidos/${p2.idPedido}/cancelar`, { token: tk })));
 esperar("10 cancelaciones a la vez devuelven el stock una sola vez", (await stock()) === s2 + 1, `${s2} → ${await stock()}`);
-const transfer = await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1)], { metodoPago: "transferencia" }) });
+const transfer = await pedir("POST", "/pedidos", { token: tk, cuerpo: compra([linea(1)]) });
 await aviso(String(transfer.json.idPedido));
 esperar("aviso de Mercado Pago no paga un pedido por transferencia", (await pedir("GET", `/pedidos/${transfer.json.idPedido}`, { token: tk })).json.estadoPago === "pendiente");
 

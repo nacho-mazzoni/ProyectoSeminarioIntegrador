@@ -5,7 +5,7 @@
 
 ## Pedidos online
 
-- `/admin/pedidos`: vista **Cola** (columnas Por cobrar → Pagados → En preparación → Listos/en camino → Entregados hoy,
+- `/admin/pedidos`: vista **Cola** (columnas Por cobrar → Para preparar → En preparación → Listos/en camino → Entregados hoy,
   botón de avance en la tarjeta, refresco cada 30 s, sonido opcional de pedido nuevo) y vista **Lista** (todos los canales,
   con búsqueda y `?q=`). El detalle se abre en un panel lateral (`PedidoPanel`) con avance, confirmar pago y cancelar con motivo.
 - Las transiciones válidas son las del servidor (`AdminService.validarTransicion`); `lib/pedidos-utils.ts` las replica.
@@ -28,7 +28,7 @@
 
 ## Avisos de pedidos (pantalla + Telegram)
 
-- **Cuándo avisa:** pedido online en efectivo al crearse; Mercado Pago recién cuando se aprueba el pago y transferencia cuando alguien la confirma (uno que nunca
+- **Cuándo avisa:** delivery en efectivo al crearse (se cobra al entregar); Mercado Pago recién cuando se aprueba el pago y transferencia cuando alguien la confirma (uno que nunca
   se paga no avisa). El mostrador nunca avisa. Reglas en `AvisoPedidoService.esPedidoNuevo/esPendiente`
   (`lib/pedidos-utils.ts → puedeTomar` las replica). Pedidos de más de 12 h no suenan (`app.avisos.ventana-horas`).
 - **Todo cambio de estado pasa por `EstadoPedidoRegistro`** (escribe `historial_estado` y publica
@@ -61,6 +61,19 @@
   `TELEGRAM_USUARIOS` (opcional: vacío = Telegram solo avisa), `PUBLIC_WEB_URL` (opcional). Sin token o chat el canal no
   hace nada. Puesta en marcha: bot con @BotFather, grupo "Rumba – Pedidos" con el bot y los celulares, `chat_id` del grupo
   y, en Android, sonido propio y prioridad alta para el grupo.
+
+### Transferencias a revisar ("Ya transferí")
+
+- `POST /api/pedidos/{id}/transferencia-avisada` (dueño del pedido) marca `pago.transferencia_avisada_en` (V22) y publica
+  `TransferenciaAvisadaEvent`: evento SSE `transferencia-avisada` y mensaje de Telegram con el importe y el link al panel.
+  Repetirlo mientras nadie revisó no vuelve a avisar. No prueba el pago: el pedido sigue sin pagar.
+- Suena cada 15 s en pantalla hasta que alguien la revisa, sin la ventana de 12 h (una avisada de noche sigue al otro
+  día). Telegram insiste una vez a los 5 min (`app.avisos.escalar-transferencia-minutos`).
+- La banda ofrece **Revisar**, no Tomar, y Telegram no lleva botón: confirmar suma plata a la caja y exige mirar la cuenta.
+- `POST /api/admin/pedidos/{id}/transferencia-no-vista`: apaga el aviso y le cuenta al cliente (en vivo, email y push;
+  WhatsApp automático no, porque no hay plantilla aprobada). El cliente puede avisar de nuevo y todo vuelve a sonar.
+- Confirmar o cancelar también cierra el aviso y edita el mensaje de Telegram; recién al confirmar sale "Pedido nuevo".
+- Tipos en `notificacion_enviada`: `TRANSF_AVISADA | TRANSF_ESCALADA | TRANSF_CERRADA` (local) y `TRANSF_NO_VISTA` (cliente).
 
 ---
 

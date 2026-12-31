@@ -54,6 +54,7 @@ services:
       # Mismo dominio para la tienda y la API: CORS solo necesita el propio sitio.
       APP_CORS_ALLOWED_ORIGINS: https://${DOMINIO:?Falta DOMINIO en .env}
       PUBLIC_WEB_URL: https://${DOMINIO}
+      PAGOS_MERCADO_PAGO_ONLINE: ${PAGOS_MERCADO_PAGO_ONLINE:-false}
       MP_ACCESS_TOKEN: ${MP_ACCESS_TOKEN:-}
       MP_NOTIFICATION_URL: https://${DOMINIO}/api/pagos/notificacion
       MP_WEBHOOK_SECRET: ${MP_WEBHOOK_SECRET:-}

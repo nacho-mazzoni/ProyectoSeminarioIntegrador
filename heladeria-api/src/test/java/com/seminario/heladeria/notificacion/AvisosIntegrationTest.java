@@ -88,7 +88,8 @@ class AvisosIntegrationTest {
         d.setCantidad(1);
         d.setIdsSabor(List.of(1L));
         PedidoRequest request = new PedidoRequest();
-        request.setMetodoEntrega("retiro");
+        request.setMetodoEntrega("delivery");
+        request.setIdDireccion(1L);
         request.setMetodoPago("efectivo");
         request.setDetalles(List.of(d));
         return request;
@@ -183,8 +184,8 @@ class AvisosIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.tomadoPor").value("admin@heladeria.com"));
 
-        // Cash order: it stays "por cobrar", only the alert goes off.
-        assertThat(ultimoEstado(id)).isEqualTo("PENDIENTE");
+        // Cash is charged on delivery: taking it starts preparing it.
+        assertThat(ultimoEstado(id)).isEqualTo("EN_PREPARACION");
         mockMvc.perform(get("/api/notificaciones/pendientes").with(authentication(como(admin, "CAJERO"))))
                 .andExpect(jsonPath("$[*].idPedido", not(hasItem(id.intValue()))));
         esperar(() -> notificacionRepository.buscar(id, "PANTALLA", "CERRADO"));
@@ -198,11 +199,8 @@ class AvisosIntegrationTest {
     }
 
     @Test
-    void tomarUnPedidoPagado_loPasaAEnPreparacion() {
+    void tomarUnPedido_dejaEnElHistorialQuienLoTomo() {
         Long id = crearPedidoEnEfectivo();
-        CambioEstadoRequest pagado = new CambioEstadoRequest();
-        pagado.setEstado("PAGADO");
-        adminService.cambiarEstadoPedido(id, pagado, admin);
 
         adminService.tomarPedido(id, admin);
 

@@ -1,5 +1,5 @@
 # Pruebas automáticas en cada push y pull request a develop y main (plan_pruebas.md).
-# No necesita secretos: la base es descartable y Mercado Pago, ARCA y los avisos están simulados o apagados.
+# No necesita secretos: la base es descartable y ARCA y los avisos están apagados.
 name: CI
 
 on:

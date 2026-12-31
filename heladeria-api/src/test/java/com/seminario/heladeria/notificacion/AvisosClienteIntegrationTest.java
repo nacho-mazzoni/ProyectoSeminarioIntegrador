@@ -96,7 +96,8 @@ class AvisosClienteIntegrationTest {
         d.setCantidad(1);
         d.setIdsSabor(List.of(1L));
         PedidoRequest request = new PedidoRequest();
-        request.setMetodoEntrega("retiro");
+        request.setMetodoEntrega("delivery");
+        request.setIdDireccion(1L);
         request.setMetodoPago("efectivo");
         request.setDetalles(List.of(d));
         return tx.execute(status -> {
@@ -153,24 +154,17 @@ class AvisosClienteIntegrationTest {
                 .andExpect(status().isOk());
         assertThat(enviado(id, "EMAIL", "ACEPTADO").getEstado()).isEqualTo(NotificacionEnviada.ENVIADO);
 
-        // Cash: confirm the payment and start preparing it. Still a single "accepted" e-mail.
-        CambioEstadoRequest pagado = new CambioEstadoRequest();
-        pagado.setEstado("PAGADO");
-        adminService.cambiarEstadoPedido(id, pagado, admin);
-        CambioEstadoRequest preparar = new CambioEstadoRequest();
-        preparar.setEstado("EN_PREPARACION");
-        adminService.cambiarEstadoPedido(id, preparar, admin);
-
-        CambioEstadoRequest listo = new CambioEstadoRequest();
-        listo.setEstado("LISTO_PARA_RETIRO");
-        adminService.cambiarEstadoPedido(id, listo, admin);
-        assertThat(enviado(id, "EMAIL", "LISTO").getEstado()).isEqualTo(NotificacionEnviada.ENVIADO);
+        // Taking it also started preparing it: still a single "accepted" e-mail.
+        CambioEstadoRequest enCamino = new CambioEstadoRequest();
+        enCamino.setEstado("EN_CAMINO");
+        adminService.cambiarEstadoPedido(id, enCamino, admin);
+        assertThat(enviado(id, "EMAIL", "EN_CAMINO").getEstado()).isEqualTo(NotificacionEnviada.ENVIADO);
 
         verify(mailSender, after(500).times(2)).send(any(MimeMessage.class));
         var captor = org.mockito.ArgumentCaptor.forClass(MimeMessage.class);
         verify(mailSender, times(2)).send(captor.capture());
         assertThat(captor.getAllValues()).extracting(MimeMessage::getSubject)
-                .containsExactly("¡Aceptamos tu pedido #" + id + "!", "Tu pedido #" + id + " está listo para retirar");
+                .containsExactly("¡Aceptamos tu pedido #" + id + "!", "Tu pedido #" + id + " está en camino");
         assertThat(captor.getAllValues().get(0).getAllRecipients()[0].toString()).isEqualTo("cliente@test.com");
 
         // The customer sees when it was accepted, never who took it.
@@ -299,11 +293,11 @@ class AvisosClienteIntegrationTest {
                 .andExpect(status().isNoContent());
         assertThat(pushRepository.existsByIdCliente(2L)).isFalse();
 
-        // Public, no login: push is off in tests (no VAPID keys) and there is no shop WhatsApp.
+        // Public, no login: push is off in tests (no VAPID keys).
         mockMvc.perform(get("/api/avisos/config"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pushClavePublica", nullValue()))
-                .andExpect(jsonPath("$.whatsappLocal", nullValue()))
+                .andExpect(jsonPath("$.whatsappLocal").value("+12025550123"))
                 .andExpect(jsonPath("$.whatsappAutomatico").value(false));
     }
 }

@@ -39,6 +39,7 @@ public class AdminService {
     private final ApplicationEventPublisher eventPublisher;
     private final PagoService pagoService;
     private final TransferenciaService transferenciaService;
+    private final CobroEntregaService cobroEntregaService;
     private final DiaDeCaja diaDeCaja;
 
     public AdminService(ProductoRepository productoRepository,
@@ -56,6 +57,7 @@ public class AdminService {
                         ApplicationEventPublisher eventPublisher,
                         PagoService pagoService,
                         TransferenciaService transferenciaService,
+                        CobroEntregaService cobroEntregaService,
                         DiaDeCaja diaDeCaja) {
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
@@ -72,6 +74,7 @@ public class AdminService {
         this.eventPublisher = eventPublisher;
         this.pagoService = pagoService;
         this.transferenciaService = transferenciaService;
+        this.cobroEntregaService = cobroEntregaService;
         this.diaDeCaja = diaDeCaja;
     }
 
@@ -164,7 +167,7 @@ public class AdminService {
         if (nuevo == EstadoPedido.RECHAZADO) {
             // Same as a rejected Mercado Pago payment: the order will never be prepared.
             stockService.reponerPedido(pedido.getIdPedido(), operador);
-            pagoService.cerrarTransferenciaPendiente(id, "rechazado");
+            pagoService.cerrarPagoPendiente(id, "rechazado");
         }
 
         // Also a Mercado Pago order still unpaid (or rejected) whose customer ended up sending a transfer.
@@ -175,6 +178,9 @@ public class AdminService {
             return pedidoService.buildResponse(pedido);
         }
 
+        if (nuevo == EstadoPedido.ENTREGADO) {
+            cobroEntregaService.cobrarSiEsEfectivo(pedido);
+        }
         estadoPedidoRegistro.registrar(pedido, actual, nuevo, request.getMotivo(), operador);
 
         return pedidoService.buildResponse(pedido);
@@ -182,9 +188,8 @@ public class AdminService {
 
     /**
      * A staff member takes an online order: the alert goes off on every screen and in Telegram.
-     * A paid order also moves to EN_PREPARACION (recorded with the operator); a cash order stays
-     * "por cobrar" until its payment is confirmed. Taking it twice is harmless for the same
-     * person; somebody else gets a clear error.
+     * It also moves to EN_PREPARACION (recorded with the operator): paid already, or in cash and charged on
+     * delivery. Taking it twice is harmless for the same person; somebody else gets a clear error.
      */
     @Transactional
     public PedidoResponse tomarPedido(Long id, Usuario operador) {
@@ -192,6 +197,7 @@ public class AdminService {
             throw new BusinessRuleException("No se pudo identificar a quién toma el pedido");
         }
         Pedido pedido = pedidoService.findById(id);
+        pagoService.bloquear(id); // a customer cancelling at the same moment waits
         if (pedido.getCanal() != CanalVenta.ONLINE) {
             throw new BusinessRuleException("Solo se toman los pedidos online");
         }
@@ -223,11 +229,9 @@ public class AdminService {
         pedido.setTomadoPor(operador);
         pedido.setTomadoEn(ahora);
 
-        if (actual == EstadoPedido.PAGADO) {
-            validarTransicion(pedido, actual, EstadoPedido.EN_PREPARACION);
-            estadoPedidoRegistro.registrar(pedido, actual, EstadoPedido.EN_PREPARACION,
-                    "Tomado por " + nombreCorto(operador.getEmail()), operador);
-        }
+        validarTransicion(pedido, actual, EstadoPedido.EN_PREPARACION);
+        estadoPedidoRegistro.registrar(pedido, actual, EstadoPedido.EN_PREPARACION,
+                "Tomado por " + nombreCorto(operador.getEmail()), operador);
         eventPublisher.publishEvent(new PedidoTomadoEvent(id, operador.getIdUsuario(),
                 nombreCorto(operador.getEmail()), ahora));
         log.info("Pedido {} tomado por {}", id, operador.getEmail());
@@ -249,14 +253,17 @@ public class AdminService {
     }
 
     private void validarTransicion(Pedido pedido, EstadoPedido actual, EstadoPedido nuevo) {
+        // Cash is never "paid" before the delivery: the order goes straight to the kitchen.
+        boolean efectivo = pagoService.esEfectivoSinCobrar(pedido.getIdPedido());
         boolean valida = switch (actual) {
-            case PENDIENTE -> nuevo == EstadoPedido.PAGADO || nuevo == EstadoPedido.RECHAZADO
-                    || nuevo == EstadoPedido.CANCELADO;
+            case PENDIENTE -> nuevo == (efectivo ? EstadoPedido.EN_PREPARACION : EstadoPedido.PAGADO)
+                    || nuevo == EstadoPedido.RECHAZADO || nuevo == EstadoPedido.CANCELADO;
             case PAGADO -> nuevo == EstadoPedido.EN_PREPARACION;
             case EN_PREPARACION -> nuevo == EstadoPedido.CANCELADO
                     || (esRetiro(pedido) ? nuevo == EstadoPedido.LISTO_PARA_RETIRO
                     : esDelivery(pedido) && nuevo == EstadoPedido.EN_CAMINO);
-            case LISTO_PARA_RETIRO, EN_CAMINO -> nuevo == EstadoPedido.ENTREGADO;
+            case EN_CAMINO -> nuevo == EstadoPedido.ENTREGADO || (efectivo && nuevo == EstadoPedido.CANCELADO);
+            case LISTO_PARA_RETIRO -> nuevo == EstadoPedido.ENTREGADO;
             case RECHAZADO, ENTREGADO, CANCELADO -> false;
         };
         if (!valida) {

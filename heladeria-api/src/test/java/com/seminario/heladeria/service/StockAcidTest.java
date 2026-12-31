@@ -46,7 +46,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Seed: product 1 = 1/2 kg pot (10 units, 500 g), 2 = 1 kg pot (5 units, 1000 g); flavours 1 = 50000 g,
  * 2 = 40000 g, 3 = 25000 g.
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.pedidos.max-sin-pagar=1000") // one customer places them all
 @ActiveProfiles("test")
 @Sql("/test-seed.sql")
 @Timeout(60)
@@ -280,7 +280,7 @@ class StockAcidTest {
     private Pedido crearPedidoWeb(PedidoRequest.DetalleRequest... lineas) {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(lineas));
         return pedidoService.crear(clienteRepository.findById(2L).orElseThrow(), request);
     }

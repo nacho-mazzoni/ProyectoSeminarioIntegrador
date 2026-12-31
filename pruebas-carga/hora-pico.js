@@ -1,7 +1,7 @@
 // CP-CARGA-03 · Rush hour: customers browsing, online orders being paid and the counter charging, all at once.
 import { check, sleep } from "k6";
 import {
-  ADMIN, CLIENTE, abrirCajaSiEstaCerrada, aprobarPago, cerrarCaja, fijarStock, login, mirarCatalogo,
+  ADMIN, CLIENTE, abrirCajaSiEstaCerrada, cerrarCaja, confirmarTransferencia, fijarStock, login, mirarCatalogo,
   pedidoOnline, producto, ventaMostrador,
 } from "./lib/comun.js";
 
@@ -23,7 +23,7 @@ export const options = {
     http_req_failed: ["rate<0.01"],
     "http_req_duration{escenario:navegacion}": ["p(95)<500"],
     "http_req_duration{name:crear pedido}": ["p(95)<1000"],
-    "http_req_duration{name:webhook MP}": ["p(95)<1000"],
+    "http_req_duration{name:confirmar transferencia}": ["p(95)<1000"],
     "http_req_duration{name:venta mostrador}": ["p(95)<800"],
     checks: ["rate>0.99"],
     // Every arrival got a free VU: if not, the shop is not keeping up with the requested rate.
@@ -52,7 +52,7 @@ export function comprar(d) {
   const res = pedidoOnline(d.cliente, d.online);
   if (!check(res, { "pedido creado": (r) => r.status === 200 || r.status === 201 })) return;
   const idPedido = res.json("idPedido") || res.json("pedido.idPedido");
-  check(aprobarPago(idPedido), { "pago aprobado": (r) => r.status === 200 });
+  check(confirmarTransferencia(d.admin, idPedido), { "pago aprobado": (r) => r.status === 200 });
 }
 
 export function cobrar(d) {

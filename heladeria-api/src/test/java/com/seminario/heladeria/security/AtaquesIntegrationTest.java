@@ -161,7 +161,7 @@ class AtaquesIntegrationTest {
         List<Pedido> pedidos = IntStream.range(0, 5).mapToObj(i -> pedir(palito(1))).toList();
 
         assertThatThrownBy(() -> pedir(palito(1))).isInstanceOf(BusinessRuleException.class)
-                .hasMessageContaining("5 pedidos sin pagar");
+                .hasMessageContaining("5 pedidos sin confirmar");
 
         pedidoService.cancelar(pedidos.get(0));
         em.flush();

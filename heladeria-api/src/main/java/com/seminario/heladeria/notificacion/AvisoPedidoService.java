@@ -15,9 +15,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reads what the alerts need about an online order and decides when an order is "new" and when
@@ -95,11 +97,17 @@ public class AvisoPedidoService {
                 });
     }
 
-    /** Orders that still wait for somebody, oldest first (the banner and the 30 s fallback poll). */
+    /**
+     * Orders that still wait for somebody, oldest first (the banner and the 30 s fallback poll): the ones to prepare
+     * and the transfers to check. A transfer has no time limit: the customer may already have paid it.
+     */
     @Transactional(readOnly = true)
     public List<AvisoPedidoResponse> pendientes() {
-        return pedidoRepository.findAvisosPendientes(Instant.now().minus(ventana)).stream()
+        return Stream.concat(
+                        pedidoRepository.findAvisosPendientes(Instant.now().minus(ventana)).stream(),
+                        pagoRepository.findTransferenciasPorRevisar().stream().map(Pago::getPedido))
                 .map(this::armar)
+                .sorted(Comparator.comparing(a -> a.transferenciaAvisadaEn() != null ? a.transferenciaAvisadaEn() : a.fecha()))
                 .toList();
     }
 
@@ -146,6 +154,7 @@ public class AvisoPedidoService {
                 p.getIdPedido(), p.getNumeroSeguimiento(), p.getFecha(), p.getMetodoEntrega(), zona, direccion,
                 cliente, cantidad, items, p.getTotal(), metodoPago, pago == null ? null : pago.getEstadoPago(),
                 estado, p.getCanal().name(), tomado ? p.getTomadoPor().getEmail() : null,
-                esPendiente(p.getCanal(), estado, metodoPago, tomado) && p.getFecha().isAfter(Instant.now().minus(ventana)));
+                esPendiente(p.getCanal(), estado, metodoPago, tomado) && p.getFecha().isAfter(Instant.now().minus(ventana)),
+                pago != null && pago.transferenciaPorRevisar() ? pago.getTransferenciaAvisadaEn() : null);
     }
 }

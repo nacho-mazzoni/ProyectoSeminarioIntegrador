@@ -51,6 +51,17 @@ public class AvisosListener {
         ejecutar(() -> avisoClienteService.pedidoTomado(evento), evento);
     }
 
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onTransferenciaAvisada(TransferenciaAvisadaEvent evento) {
+        ejecutar(() -> notificacionService.transferenciaAvisada(evento.idPedido()), evento);
+    }
+
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void onTransferenciaNoVista(TransferenciaNoVistaEvent evento) {
+        ejecutar(() -> notificacionService.transferenciaRevisada(evento.idPedido()), evento);
+        ejecutar(() -> avisoClienteService.transferenciaNoVista(evento.idPedido()), evento);
+    }
+
     private void ejecutar(Runnable tarea, Object evento) {
         try {
             executor.execute(() -> {

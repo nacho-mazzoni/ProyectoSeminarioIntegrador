@@ -292,11 +292,18 @@ public class PagoService {
         pagoRepository.findForUpdateByPedidoIdPedido(idPedido);
     }
 
-    /** The order ended without the transfer arriving: its payment is closed too. */
+    /** Web order in cash whose money has not been collected yet (it is charged on delivery). */
+    public boolean esEfectivoSinCobrar(Long idPedido) {
+        return pagoRepository.findByPedidoIdPedido(idPedido)
+                .filter(p -> EFECTIVO.equals(p.getMetodoPago()) && "pendiente".equals(p.getEstadoPago()))
+                .isPresent();
+    }
+
+    /** The order ended without the transfer or the cash arriving: its payment is closed too. */
     @Transactional
-    public void cerrarTransferenciaPendiente(Long idPedido, String estadoPago) {
+    public void cerrarPagoPendiente(Long idPedido, String estadoPago) {
         pagoRepository.findByPedidoIdPedido(idPedido)
-                .filter(p -> TRANSFERENCIA.equals(p.getMetodoPago()) && "pendiente".equals(p.getEstadoPago()))
+                .filter(p -> !MERCADO_PAGO.equals(p.getMetodoPago()) && "pendiente".equals(p.getEstadoPago()))
                 .ifPresent(p -> {
                     p.setEstadoPago(estadoPago);
                     pagoRepository.save(p);
