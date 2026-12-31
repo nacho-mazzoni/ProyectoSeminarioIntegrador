@@ -99,10 +99,20 @@ public class AvisoClienteService {
         });
     }
 
+    /** Called after the commit of "not in the account yet": the customer checks it and may insist. */
+    public void transferenciaNoVista(Long idPedido) {
+        avisoPedidoService.cargarParaCliente(idPedido).ifPresent(aviso -> {
+            enVivo(aviso, TipoNotificacion.TRANSF_NO_VISTA);
+            avisar(aviso, TipoNotificacion.TRANSF_NO_VISTA);
+        });
+    }
+
     /** Sends the alert through every configured channel that can reach this customer, once per channel. */
     public void avisar(AvisoClienteResponse aviso, TipoNotificacion tipo) {
         for (CanalCliente canal : canales) {
             if (!canal.activo() || !canal.aplica(aviso)) continue;
+            // The Cloud API only sends templates approved by Meta, and there is none for this one.
+            if (tipo == TipoNotificacion.TRANSF_NO_VISTA && canal.canal() == CanalNotificacion.WHATSAPP) continue;
             if (repository.reservar(aviso.idPedido(), canal.canal().name(), tipo.name()) == 0) continue;
             try {
                 String idMensaje = canal.enviar(aviso, tipo);

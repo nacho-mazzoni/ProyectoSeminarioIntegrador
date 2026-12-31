@@ -70,6 +70,8 @@ app:
     ventana-horas: 12
     # Si nadie tomó el pedido en este tiempo, el bot responde "⚠ Pedido #123 sin atender".
     escalar-minutos: 2
+    # Si nadie revisó una transferencia que el cliente dice haber hecho, el bot insiste.
+    escalar-transferencia-minutos: 5
     sse-latido-segundos: 20
     sse-timeout-minutos: 30
   # Avisos al cliente (plan_avisos_cliente.md): email, push y WhatsApp automático.

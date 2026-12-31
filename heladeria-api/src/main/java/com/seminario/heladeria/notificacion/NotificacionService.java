@@ -2,9 +2,11 @@ package com.seminario.heladeria.notificacion;
 
 import com.seminario.heladeria.dto.response.AvisoPedidoResponse;
 import com.seminario.heladeria.entity.CanalVenta;
+import com.seminario.heladeria.entity.EstadoPedido;
 import com.seminario.heladeria.entity.NotificacionEnviada;
 import com.seminario.heladeria.entity.TipoNotificacion;
 import com.seminario.heladeria.repository.NotificacionEnviadaRepository;
+import com.seminario.heladeria.service.PagoService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -58,6 +60,9 @@ public class NotificacionService {
         if (aviso.isEmpty()) {
             return;
         }
+        if (e.anterior() == EstadoPedido.PENDIENTE && PagoService.TRANSFERENCIA.equals(aviso.get().metodoPago())) {
+            cerrarTransferencia(aviso.get()); // confirmed or cancelled: nothing left to check
+        }
         if (AvisoPedidoService.esPedidoNuevo(e.anterior(), e.nuevo(), aviso.get().metodoPago())) {
             avisarNuevo(aviso.get());
         } else if (!aviso.get().pendiente()) {
@@ -72,6 +77,50 @@ public class NotificacionService {
         datos.put("tomadoPor", e.tomadoPor());
         hub.enviar(EVENTO_TOMADO, datos);
         avisoPedidoService.cargar(e.idPedido()).ifPresent(this::cerrar);
+    }
+
+    /** Called after the commit of "Ya transferí": rings on the screens and Telegram until somebody checks it. */
+    public void transferenciaAvisada(Long idPedido) {
+        Optional<AvisoPedidoResponse> aviso = avisoPedidoService.cargar(idPedido);
+        if (aviso.isEmpty() || aviso.get().transferenciaAvisadaEn() == null) {
+            return; // checked before we got here
+        }
+        for (CanalAviso canal : canales) {
+            if (!canal.activo() || !reservar(idPedido, canal, TipoNotificacion.TRANSF_AVISADA)) {
+                continue;
+            }
+            try {
+                String idMensaje = canal.transferenciaAvisada(aviso.get());
+                marcar(idPedido, canal, TipoNotificacion.TRANSF_AVISADA, NotificacionEnviada.ENVIADO, idMensaje);
+            } catch (Exception ex) {
+                log.error("No se pudo avisar la transferencia del pedido {} por {}", idPedido, canal.canal(), ex);
+                marcar(idPedido, canal, TipoNotificacion.TRANSF_AVISADA, NotificacionEnviada.FALLIDO, null);
+            }
+        }
+    }
+
+    /** Called after the commit of "not in the account yet". */
+    public void transferenciaRevisada(Long idPedido) {
+        avisoPedidoService.cargar(idPedido).ifPresent(this::cerrarTransferencia);
+    }
+
+    private void cerrarTransferencia(AvisoPedidoResponse aviso) {
+        for (CanalAviso canal : canales) {
+            if (!canal.activo()) continue;
+            Optional<NotificacionEnviada> avisada = repository.buscar(
+                    aviso.idPedido(), canal.canal().name(), TipoNotificacion.TRANSF_AVISADA.name());
+            if (avisada.isEmpty() || !NotificacionEnviada.ENVIADO.equals(avisada.get().getEstado())
+                    || !reservar(aviso.idPedido(), canal, TipoNotificacion.TRANSF_CERRADA)) {
+                continue;
+            }
+            try {
+                canal.transferenciaRevisada(aviso, avisada.get());
+                marcar(aviso.idPedido(), canal, TipoNotificacion.TRANSF_CERRADA, NotificacionEnviada.ENVIADO, null);
+            } catch (Exception ex) {
+                log.error("No se pudo cerrar el aviso de transferencia del pedido {} en {}", aviso.idPedido(), canal.canal(), ex);
+                marcar(aviso.idPedido(), canal, TipoNotificacion.TRANSF_CERRADA, NotificacionEnviada.FALLIDO, null);
+            }
+        }
     }
 
     /** Sends the "new order" alert through every configured channel, once per channel. */

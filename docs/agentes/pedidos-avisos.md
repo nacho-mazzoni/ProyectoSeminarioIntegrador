@@ -62,6 +62,19 @@
   hace nada. Puesta en marcha: bot con @BotFather, grupo "Rumba – Pedidos" con el bot y los celulares, `chat_id` del grupo
   y, en Android, sonido propio y prioridad alta para el grupo.
 
+### Transferencias a revisar ("Ya transferí")
+
+- `POST /api/pedidos/{id}/transferencia-avisada` (dueño del pedido) marca `pago.transferencia_avisada_en` (V22) y publica
+  `TransferenciaAvisadaEvent`: evento SSE `transferencia-avisada` y mensaje de Telegram con el importe y el link al panel.
+  Repetirlo mientras nadie revisó no vuelve a avisar. No prueba el pago: el pedido sigue sin pagar.
+- Suena cada 15 s en pantalla hasta que alguien la revisa, sin la ventana de 12 h (una avisada de noche sigue al otro
+  día). Telegram insiste una vez a los 5 min (`app.avisos.escalar-transferencia-minutos`).
+- La banda ofrece **Revisar**, no Tomar, y Telegram no lleva botón: confirmar suma plata a la caja y exige mirar la cuenta.
+- `POST /api/admin/pedidos/{id}/transferencia-no-vista`: apaga el aviso y le cuenta al cliente (en vivo, email y push;
+  WhatsApp automático no, porque no hay plantilla aprobada). El cliente puede avisar de nuevo y todo vuelve a sonar.
+- Confirmar o cancelar también cierra el aviso y edita el mensaje de Telegram; recién al confirmar sale "Pedido nuevo".
+- Tipos en `notificacion_enviada`: `TRANSF_AVISADA | TRANSF_ESCALADA | TRANSF_CERRADA` (local) y `TRANSF_NO_VISTA` (cliente).
+
 ---
 
 ## Avisos al cliente (en vivo, email, WhatsApp, push)

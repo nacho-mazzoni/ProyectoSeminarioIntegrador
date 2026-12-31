@@ -26,6 +26,22 @@ function pedido(estados: (string | [string, string])[], extra: Partial<PedidoRes
   };
 }
 
+describe("aviso de transferencia", () => {
+  const base = { metodoPago: "transferencia", estadoPago: "pendiente" };
+  it("tells the customer where the transfer is", () => {
+    expect(fraseDelEstado(pedido(["PENDIENTE"], base))).toContain("Esperamos tu transferencia");
+    expect(fraseDelEstado(pedido(["PENDIENTE"], { ...base, transferenciaAvisadaEn: "2026-12-12T18:05:00Z" }))).toContain("Nos avisaste");
+    expect(fraseDelEstado(pedido(["PENDIENTE"], { ...base, transferenciaNoVistaEn: "2026-12-12T18:09:00Z" }))).toContain("Todavía no vemos");
+  });
+  it("suggests the WhatsApp only while the order is unpaid", () => {
+    const noVista = { ...base, transferenciaNoVistaEn: "2026-12-12T18:09:00Z" };
+    expect(avisoSugerido(pedido(["PENDIENTE"], noVista))).toBe("TRANSF_NO_VISTA");
+    expect(textoWhatsapp("TRANSF_NO_VISTA", pedido(["PENDIENTE"]))).toContain("#42");
+    expect(avisoSugerido(pedido(["PENDIENTE", "PAGADO"], noVista))).toBeNull();
+    expect(avisoSugerido(pedido(["PENDIENTE", "CANCELADO"], noVista))).toBe("CANCELADO");
+  });
+});
+
 describe("seguimiento del pedido", () => {
   it("is accepted once taken, even if it is still to be charged", () => {
     expect(estaAceptado(pedido(["PENDIENTE"]))).toBe(false);

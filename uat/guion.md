@@ -17,7 +17,7 @@ Primero el cajero hace **J1** (abrir la caja): la tienda online solo recibe pedi
 | C5 | Pedir con envío y un código de promoción | Suma el costo de la zona y descuenta bien | |
 | C6 | Aprobar el pago | "Mis pedidos" lo muestra pagado y el carrito queda vacío | |
 | C7 | Hacer otro pedido y rechazar el pago | Queda rechazado, el stock vuelve y el carrito se conserva | |
-| C8 | Hacer un pedido eligiendo "Transferencia bancaria" | Muestra el total, los datos de la cuenta y el botón de WhatsApp con el número de pedido; el carrito queda vacío | |
+| C8 | Hacer un pedido eligiendo "Transferencia bancaria" | Muestra el total, los datos de la cuenta, el botón "Ya transferí" y el de WhatsApp con el número de pedido; el carrito queda vacío. Al tocar "Ya transferí", suena en el mostrador y llega a Telegram | |
 | C9 | Repetir C3 y C6 con la ventana angosta (celular) | Se puede comprar sin problemas | |
 
 ## Cajero
@@ -27,7 +27,7 @@ Primero el cajero hace **J1** (abrir la caja): la tienda online solo recibe pedi
 | J2 | Vender en efectivo, sin factura | El vuelto es correcto | |
 | J3 | Vender con débito, crédito y transferencia | Cada venta aparece con su medio de pago | |
 | J4 | Cargar los gustos de una venta | Baja el stock de esos sabores | |
-| J5 | Confirmar la transferencia de C8 desde Pedidos | Pasa a pagado y suma a "Transferencia" en Caja | |
+| J5 | Desde el aviso de C8: "Todavía no la veo", que el cliente avise de nuevo, y confirmarla | El cliente ve que todavía no llegó y el aviso vuelve a sonar; al confirmarla, pasa a pagado y suma a "Transferencia" en Caja | |
 | J6 | Tomar el pedido de C6, prepararlo y entregarlo | El cliente ve cada estado; llega el mail a la bandeja de prueba | |
 | J7 | Registrar un retiro y cerrar la caja contando el efectivo | La diferencia es la real; si no cuadra, pide una nota | |
 | J8 | Con la caja cerrada, intentar comprar desde la web | Dice "Ahora estamos cerrados" y no deja pedir; al abrir la caja, vuelve a dejar | |

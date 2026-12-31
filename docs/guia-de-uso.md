@@ -20,8 +20,9 @@ negocio. Sirven para aprender el sistema y como guion para mostrarlo.
 **Con Mercado Pago** el pago se confirma solo. Tiene 30 minutos para pagar: si no lo hace, el pedido se cancela y los
 productos vuelven a estar disponibles.
 
-**Con transferencia** ve los datos de la cuenta y un botón para mandar el comprobante por WhatsApp. El local empieza a
-prepararlo cuando una persona confirma que la plata llegó.
+**Con transferencia** ve los datos de la cuenta. Cuando transfiere toca **Ya transferí** y al local le llega el aviso;
+también puede mandar el comprobante por WhatsApp. El local empieza a prepararlo cuando una persona confirma que la plata
+llegó. Si todavía no la ven, se le avisa y puede volver a avisar: el pedido nunca se cancela solo.
 
 **Si se arrepiente**, puede cancelar desde *Mis pedidos* mientras no pagó o mientras lo están preparando; apenas pagó, tiene
 que hablar con el local. Cancelar no devuelve la plata sola: la devolución la hace una persona.
@@ -47,8 +48,13 @@ que hablar con el local. Cancelar no devuelve la plata sola: la devolución la h
 ### Atender pedidos de la web
 1. Cuando entra un pedido suena un aviso, y sigue sonando hasta que alguien lo toma.
 2. **Tomar y preparar** → **Listo para retirar** (o en camino) → **Entregar**. En cada paso, el cliente se entera solo.
-3. Si pagó por transferencia: revisa la cuenta del banco, toca **Confirmar transferencia** y **Sí, llegó**. La caja tiene
-   que estar abierta, porque esa plata se suma al turno.
+3. Si pagó por transferencia: cuando el cliente avisa que transfirió, suena **Revisar transferencia** y llega un mensaje a
+   Telegram. Toca **Revisar**, mira la cuenta del banco y elige:
+   - **Confirmar transferencia** y **Sí, llegó**. La caja tiene que estar abierta, porque esa plata se suma al turno.
+   - **Todavía no la veo**: el aviso se apaga y el cliente se entera. El pedido sigue esperando.
+   - **Cancelar**, si corresponde.
+
+   El aviso del cliente no prueba que haya pagado: siempre hay que mirar la cuenta.
 
 **Si hay demasiado trabajo:** tocando **Web abierta** (arriba) → **Cerrar tienda** se frenan los pedidos de la web sin
 cerrar la caja. Se reanudan igual, con **Abrir tienda**.

@@ -161,7 +161,7 @@ function Pedidos() {
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">{p.cliente ?? CONSUMIDOR_FINAL}</span>
                           <span className="block truncate text-xs">{p.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</span>
-                          {esperaTransferencia(p) && <StatusBadge tono="pendiente">Transferencia, a confirmar</StatusBadge>}
+                          {esperaTransferencia(p) && <StatusBadge tono="pendiente">{p.transferenciaAvisadaEn ? "Avisó que transfirió" : "Transferencia, a confirmar"}</StatusBadge>}
                           {p.tomadoPor && <span className="block truncate text-xs text-muted-foreground">Tomado por {nombreCorto(p.tomadoPor)}</span>}
                           <span className="flex items-center justify-between text-xs">
                             <span className="capitalize text-muted-foreground">{p.metodoEntrega}</span>

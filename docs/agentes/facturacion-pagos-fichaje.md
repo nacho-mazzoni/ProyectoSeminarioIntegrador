@@ -52,7 +52,10 @@ empresas). Falta la Parte 5: certificado y punto de venta de producción.
 - **Transferencia:** `DatosTransferencia` (`TRANSFERENCIA_ALIAS|CBU|TITULAR` + `WHATSAPP_NUMERO_LOCAL`); si falta la
   cuenta o el WhatsApp, `GET /api/pedidos/transferencia` da 204 y la tienda no la ofrece. El pedido queda `PENDIENTE`,
   con el stock reservado y sin vencimiento; el cliente ve los datos y el botón para mandar el comprobante
-  (`TransferenciaPendiente`). No suena ni se puede tomar hasta confirmarla.
+  (`TransferenciaPendiente`). No se puede tomar hasta confirmarla.
+- **"Ya transferí"** (`TransferenciaService.avisar` / `noVista`): el cliente avisa, al local le suena y le llega a
+  Telegram, y una persona confirma, responde "Todavía no la veo" o cancela. Detalle en `pedidos-avisos.md`.
+  **Una transferencia nunca se cancela ni se confirma sola:** el cliente puede haber pagado sin que nadie lo haya visto.
 - **Confirmar** es pasar el pedido a `PAGADO` (`TransferenciaService`): exige la caja abierta, aprueba el pago y pone
   `pedido.id_turno`, así suma a "Transferencia" del turno y no al efectivo esperado. `PagoService.bloquear` evita que
   se confirme y se cancele a la vez. Las de días anteriores siguen en la cola hasta terminar (`findAdminPedidos`).

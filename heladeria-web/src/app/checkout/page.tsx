@@ -377,7 +377,7 @@ export default function CheckoutPage() {
               {[
                 { id: "mercado_pago", label: "Mercado Pago", Icono: CreditCard, detalle: "Tarjeta o dinero en cuenta. Te llevamos a Mercado Pago para terminar el pago." },
                 ...(datosTransferencia
-                  ? [{ id: "transferencia", label: "Transferencia bancaria", Icono: Landmark, detalle: "Transferís a nuestra cuenta y nos mandás el comprobante por WhatsApp." }]
+                  ? [{ id: "transferencia", label: "Transferencia bancaria", Icono: Landmark, detalle: "Transferís a nuestra cuenta y nos avisás desde Mis pedidos." }]
                   : []),
               ].map(({ id, label, Icono, detalle }) => (
                 <Label
@@ -400,7 +400,7 @@ export default function CheckoutPage() {
             {porTransferencia && (
               <p className="mt-4 rounded-2xl bg-secondary/60 p-4 text-sm" role="status">
                 Vas a transferir <strong>{formatPrice(total)}</strong>. Al confirmar registramos tu pedido y te mostramos los datos
-                de la cuenta. Empezamos a prepararlo cuando recibamos el comprobante por WhatsApp.
+                de la cuenta. Cuando transfieras, avisanos con un toque: empezamos a prepararlo apenas la veamos.
               </p>
             )}
           </section>

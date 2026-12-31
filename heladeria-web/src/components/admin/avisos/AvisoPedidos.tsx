@@ -28,7 +28,9 @@ export function AvisoPedidos({ className }: { className?: string }) {
   const { pendientes, tomar, tomando, ver, sonido, alternarSonido } = avisos;
   const primero = pendientes[0];
   const resto = pendientes.length - 1;
-  const espera = minutosDesde(primero.fecha, ahora);
+  // A transfer to check is not taken: somebody looks at the account and answers from the order panel.
+  const revisar = !!primero.transferenciaAvisadaEn;
+  const espera = minutosDesde(primero.transferenciaAvisadaEn ?? primero.fecha, ahora);
 
   return (
     <Banda
@@ -37,11 +39,11 @@ export function AvisoPedidos({ className }: { className?: string }) {
       <BellRing className="size-5 shrink-0 motion-safe:animate-pulse" aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold">
-          <span className="sr-only">Nuevo pedido online: </span>
+          {revisar ? "Revisar transferencia · " : <span className="sr-only">Nuevo pedido online: </span>}
           {resumenAviso(primero)}
         </p>
         <p className="truncate text-xs">
-          {pagoAviso(primero.metodoPago)} · espera {etiquetaEspera(espera)}
+          {revisar ? "El cliente avisó que ya transfirió" : pagoAviso(primero.metodoPago)} · espera {etiquetaEspera(espera)}
           {primero.items.length > 0 && <> · {primero.items.join(" · ")}</>}
         </p>
       </div>
@@ -64,12 +66,20 @@ export function AvisoPedidos({ className }: { className?: string }) {
         >
           {sonido ? <Volume2 /> : <VolumeX />}
         </Button>
-        <Button type="button" variant="outline" className="h-9 border-chocolate/40 bg-crema-claro" onMouseDown={sinFoco} onClick={() => ver(primero.idPedido)}>
-          Ver
-        </Button>
-        <Button type="button" className="h-9" onMouseDown={sinFoco} loading={tomando === primero.idPedido} onClick={() => tomar(primero.idPedido)}>
-          Tomar
-        </Button>
+        {revisar ? (
+          <Button type="button" className="h-9" onMouseDown={sinFoco} onClick={() => ver(primero.idPedido)}>
+            Revisar
+          </Button>
+        ) : (
+          <>
+            <Button type="button" variant="outline" className="h-9 border-chocolate/40 bg-crema-claro" onMouseDown={sinFoco} onClick={() => ver(primero.idPedido)}>
+              Ver
+            </Button>
+            <Button type="button" className="h-9" onMouseDown={sinFoco} loading={tomando === primero.idPedido} onClick={() => tomar(primero.idPedido)}>
+              Tomar
+            </Button>
+          </>
+        )}
       </div>
     </Banda>
   );

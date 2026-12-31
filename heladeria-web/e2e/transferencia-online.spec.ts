@@ -35,20 +35,41 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await cliente.goto("/cart");
   await expect(cliente.getByText("¡Tu carrito está con hambre!")).toBeVisible();
 
-  // 2. With the till closed the transfer cannot be confirmed.
-  await cerrarCajaSiEstaAbierta(request, t);
+  // 2. "Ya transferí" alerts the shop; "not there yet" goes back to the customer, who insists.
+  await cliente.goto("/orders");
+  await datos.getByRole("button", { name: "Ya transferí" }).click();
+  await expect(datos.getByText("Ya le avisamos al local.")).toBeVisible();
+  // The banner shows the oldest alert first: take whatever another test left waiting.
+  const pendientes: { idPedido: number; pendiente: boolean }[] =
+    await (await request.get(`${API_URL}/notificaciones/pendientes`, { headers: auth(t) })).json();
+  for (const p of pendientes.filter((p) => p.pendiente)) {
+    await request.post(`${API_URL}/admin/pedidos/${p.idPedido}/tomar`, { headers: auth(t) });
+  }
   const local = await (await browser.newContext({ storageState: USUARIOS.admin.estado })).newPage();
+  await local.goto("/admin/mostrador");
+  const banda = local.getByRole("status").filter({ hasText: `Pedido #${creado.idPedido}` });
+  await expect(banda.getByText("Revisar transferencia")).toBeVisible();
+  await banda.getByRole("button", { name: "Revisar" }).click();
+  const panel = local.getByRole("dialog");
+  await panel.getByRole("button", { name: "Todavía no la veo" }).click();
+  await expect(panel.getByText(/todavía no había llegado/)).toBeVisible();
+  await expect(banda).toBeHidden();
+  await expect(datos.getByText(/Todavía no vemos tu transferencia/)).toBeVisible();
+  await datos.getByRole("button", { name: "Avisar de nuevo" }).click();
+  await expect(banda).toBeVisible();
+
+  // 3. With the till closed the transfer cannot be confirmed.
+  await cerrarCajaSiEstaAbierta(request, t);
   await local.goto("/admin/pedidos");
   const tarjeta = (columna: string) =>
     local.getByRole("region", { name: columna }).getByRole("listitem").filter({ hasText: creado.numeroSeguimiento });
-  await expect(tarjeta("Esperando pago").getByText("Transferencia, a confirmar")).toBeVisible();
+  await expect(tarjeta("Esperando pago").getByText("Avisó que transfirió")).toBeVisible();
   await tarjeta("Esperando pago").getByRole("button", { name: "Confirmar transferencia" }).click();
-  const panel = local.getByRole("dialog");
   await panel.getByRole("button", { name: "Confirmar transferencia" }).click();
   await panel.getByRole("button", { name: "Sí, llegó" }).click();
   await expect(local.getByText("Abrí la caja antes de confirmar la transferencia")).toBeVisible();
 
-  // 3. With the till open it is paid and joins the shift, without touching the expected cash.
+  // 4. With the till open it is paid and joins the shift, without touching the expected cash.
   const apertura = await request.post(`${API_URL}/caja/turnos`, { headers: auth(t), data: { fondoInicial: 5000 } });
   expect(apertura.ok()).toBeTruthy();
   await panel.getByRole("button", { name: "Sí, llegó" }).click();
@@ -59,7 +80,7 @@ test("CP-E2E-14 · el cliente paga por transferencia y el local la confirma y la
   await local.goto("/admin/caja");
   await expect(local.getByRole("row").filter({ hasText: "Transferencia" }).filter({ hasText: "Web" })).toBeVisible();
 
-  // 4. The customer sees it was received.
+  // 5. The customer sees it was received.
   await cliente.goto("/orders");
   await expect(pedido.getByText("Pago recibido. En un ratito lo confirmamos.")).toBeVisible();
   await expect(datos).toBeHidden();

@@ -248,6 +248,8 @@ export const api = {
       }[]
     }) => postAuth<CheckoutResponse>("/pedidos", data),
       cancelar: (id: number) => patchAuth<PedidoResponse>(`/pedidos/${id}/cancelar`),
+    /** "Ya transferí": alerts the shop so somebody checks the account. */
+    avisarTransferencia: (id: number) => postAuth<PedidoResponse>(`/pedidos/${id}/transferencia-avisada`, {}),
     /** The customer's authorized receipts of one of their orders. */
     comprobantes: (id: number) => getAuth<ComprobanteResponse[]>(`/pedidos/${id}/comprobantes`),
     obtener: (id: number) => getAuth<PedidoResponse>(`/pedidos/${id}`),
@@ -270,6 +272,8 @@ export const api = {
         putAuth<PedidoResponse>(`/admin/pedidos/${id}/estado`, data),
       /** Takes an online order: its alert goes off everywhere (a paid one also starts preparing). */
       tomar: (id: number) => postAuth<PedidoResponse>(`/admin/pedidos/${id}/tomar`, {}),
+      /** The transfer the customer announced is not in the account yet: tells them and stops the alert. */
+      transferenciaNoVista: (id: number) => postAuth<PedidoResponse>(`/admin/pedidos/${id}/transferencia-no-vista`, {}),
       /** Customer alerts of the order (e-mail, push, WhatsApp) and the customer's WhatsApp. */
       avisos: (id: number) => getAuth<AvisosClienteResponse>(`/admin/pedidos/${id}/avisos`),
       /** Records that a staff member opened WhatsApp to tell the customer. */

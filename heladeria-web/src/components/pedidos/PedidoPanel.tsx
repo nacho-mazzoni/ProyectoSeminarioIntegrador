@@ -11,6 +11,7 @@ import type { PedidoResponse } from "@/lib/types";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
 import { FacturacionPanel } from "@/components/pedidos/FacturacionPanel";
+import { TransferenciaPorRevisar } from "@/components/pedidos/TransferenciaPorRevisar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -161,6 +162,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 Confirmar transferencia
               </Button>
             )}
+            {transferencia && <TransferenciaPorRevisar pedido={pedido} />}
             {tomable && (
               <Button size="lg" className="h-12 w-full text-base" loading={procesando} onClick={() => onTomar!(pedido)}>
                 {estado === "PAGADO" ? "Tomar y preparar" : "Tomar pedido"}
