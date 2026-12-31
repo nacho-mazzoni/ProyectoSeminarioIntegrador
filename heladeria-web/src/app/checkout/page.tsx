@@ -456,7 +456,7 @@ export default function CheckoutPage() {
                 {porTransferencia ? (
                   <>
                     Vas a transferir <strong>{formatPrice(total)}</strong>. {!isDelivery && "Los pedidos para retirar se pagan por transferencia. "}
-                    Empezamos a prepararlo cuando vemos la plata en la cuenta.
+                    Una vez que recibamos el pago, empezamos a preparar tu pedido.
                   </>
                 ) : (
                   <>Vas a pagar <strong>{formatPrice(total)}</strong> en efectivo cuando te lo llevemos.</>
