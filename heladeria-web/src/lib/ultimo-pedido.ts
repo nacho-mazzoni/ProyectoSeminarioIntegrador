@@ -1,3 +1,4 @@
+import { quitarAdicionalesSueltos } from "@/lib/cart-utils";
 import type { CartItem, PedidoResponse } from "@/lib/types";
 
 /** The order just placed, kept in the browser until the customer closes its confirmation in /orders. */
@@ -55,7 +56,7 @@ export function lineasCompradas(items: CartItem[]): LineaComprada[] {
 /** Takes out only what was bought: anything added to the cart after paying stays. */
 export function quitarComprados(items: CartItem[], comprados: LineaComprada[]): CartItem[] {
   const cantidades = new Map(comprados.map((c) => [c.id, c.cantidad]));
-  return items
+  return quitarAdicionalesSueltos(items
     .map((i) => ({ ...i, quantity: i.quantity - (cantidades.get(i.id) ?? 0) }))
-    .filter((i) => i.quantity > 0);
+    .filter((i) => i.quantity > 0));
 }

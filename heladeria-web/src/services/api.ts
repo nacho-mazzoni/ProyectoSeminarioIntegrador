@@ -241,10 +241,10 @@ export const api = {
       codigoPromocion?: string
       metodoPago?: string
       detalles: {
-        idProducto: number
+        idProducto?: number
+        idAdicional?: number
         cantidad: number
         idsSabor?: number[]
-        idsAdicional?: number[]
       }[]
     }) => postAuth<CheckoutResponse>("/pedidos", data),
       cancelar: (id: number) => patchAuth<PedidoResponse>(`/pedidos/${id}/cancelar`),
@@ -373,6 +373,13 @@ export const api = {
     actual: () => getAuthOrNull<JornadaResponse>("/jornadas/actual"),
     entrada: () => postAuth<JornadaResponse>("/jornadas/entrada", {}),
     salida: () => postAuth<JornadaResponse>("/jornadas/salida", {}),
+    /** Logging out: ends the open shift, or null when there was none. */
+    salidaAlCerrarSesion: async (): Promise<JornadaResponse | null> => {
+      const res = await http(`${API}/jornadas/salida-al-cerrar-sesion`, { method: "POST", headers: authHeaders() });
+      if (res.status === 204) return null;
+      if (!res.ok) await handleError(res);
+      return res.json();
+    },
     mias: (desde?: string, hasta?: string) => getAuth<JornadaResponse[]>(`/jornadas/mias${query({ desde, hasta })}`),
     /** Everyone's periods (administrators). */
     listar: (desde?: string, hasta?: string, idUsuario?: number) =>

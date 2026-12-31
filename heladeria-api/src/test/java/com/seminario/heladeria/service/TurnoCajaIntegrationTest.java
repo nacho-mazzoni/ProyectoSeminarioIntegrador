@@ -46,6 +46,7 @@ class TurnoCajaIntegrationTest {
 
     @Autowired private TurnoCajaService turnoService;
     @Autowired private VentaMostradorService ventaService;
+    @Autowired private JornadaService jornadaService;
     @Autowired private UsuarioRepository usuarioRepository;
     @Autowired private MockMvc mockMvc;
 
@@ -80,6 +81,34 @@ class TurnoCajaIntegrationTest {
 
         assertThatThrownBy(() -> turnoService.abrir(bd("100"), cajero))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Ya hay un turno");
+    }
+
+    @Test
+    void abrirLaCaja_empiezaLaJornadaDeQuienLaAbre_yCerrarLaCajaNoLaTermina() {
+        turnoService.abrir(bd("0"), cajero);
+        assertThat(jornadaService.actual(cajero)).isPresent();
+
+        turnoService.cerrar(bd("0"), null, cajero);
+        assertThat(jornadaService.actual(cajero)).isPresent();
+    }
+
+    @Test
+    void abrirLaCaja_conLaJornadaYaEmpezada_conservaLaHoraDeEntrada() {
+        var antes = jornadaService.entrada(cajero);
+        turnoService.abrir(bd("0"), cajero);
+
+        assertThat(jornadaService.actual(cajero).orElseThrow().idJornada()).isEqualTo(antes.idJornada());
+    }
+
+    @Test
+    void cerrarSesion_terminaLaJornada_ySinJornadaNoFalla() throws Exception {
+        turnoService.abrir(bd("0"), cajero);
+        var salir = post("/api/jornadas/salida-al-cerrar-sesion").with(authentication(comoRol("CAJERO")));
+
+        mockMvc.perform(salir).andExpect(status().isOk()).andExpect(jsonPath("$.abierta").value(false));
+        assertThat(jornadaService.actual(cajero)).isEmpty();
+        assertThat(turnoService.actual()).as("la caja sigue abierta: cerrarla exige contar el efectivo").isPresent();
+        mockMvc.perform(salir).andExpect(status().isNoContent());
     }
 
     @Test

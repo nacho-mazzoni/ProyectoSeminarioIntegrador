@@ -8,13 +8,14 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, LogIn, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/services/api";
-import type { SaborResponse, AdicionalResponse } from "@/lib/types";
-import { computeUnitPrice, formatPrice } from "@/lib/cart-utils";
+import type { SaborResponse } from "@/lib/types";
+import { admiteAdicionales, computeUnitPrice, formatPrice, totalAdicionales, type AdicionalElegido } from "@/lib/cart-utils";
 import { getProductImage } from "@/lib/product-images";
 import { useCart } from "@/context/cart-context";
 import { useAuth } from "@/context/auth-context";
 import { PageContainer } from "@/components/shared/PageContainer";
 import { QuantitySelector } from "@/components/shared/QuantitySelector";
+import { AdicionalesSelector } from "@/components/shared/AdicionalesSelector";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getTipo } from "@/lib/tipos-helado";
@@ -25,7 +26,7 @@ export default function ProductDetailPage() {
   const { addItem } = useCart();
   const { isAuthenticated, user } = useAuth();
   const [sabores, setSabores] = useState<SaborResponse[]>([]);
-  const [adicionales, setAdicionales] = useState<AdicionalResponse[]>([]);
+  const [adicionales, setAdicionales] = useState<AdicionalElegido[]>([]);
   const [qty, setQty] = useState(1);
 
   const { data: product, isLoading, error } = useQuery({
@@ -51,14 +52,14 @@ export default function ProductDetailPage() {
   }, [product, allSabores]);
 
   const disponiblesSabores = productSabores.filter((s) => s.disponible);
-  const disponiblesAdicionales = allAdicionales.filter((a) => a.disponible);
+  const disponiblesAdicionales = product && admiteAdicionales(product) ? allAdicionales.filter((a) => a.disponible) : [];
 
   const maxSabores = product?.maxSabores ?? 0;
   const requiereSabores = product?.categoria.requiereSabores ?? false;
 
   const unitPrice = useMemo(
-    () => (product ? computeUnitPrice(product, adicionales, sabores.length) : 0),
-    [product, adicionales, sabores.length],
+    () => (product ? computeUnitPrice(product, sabores.length) : 0),
+    [product, sabores.length],
   );
 
   const toggleSabor = (sabor: SaborResponse) => {
@@ -78,13 +79,6 @@ export default function ProductDetailPage() {
     });
   };
 
-  const toggleAdicional = (adicional: AdicionalResponse) =>
-    setAdicionales((prev) =>
-      prev.some((a) => a.idAdicional === adicional.idAdicional)
-        ? prev.filter((a) => a.idAdicional !== adicional.idAdicional)
-        : [...prev, adicional],
-    );
-
   const handleAdd = () => {
     if (requiereSabores && sabores.length === 0) {
       toast.error("Este producto requiere al menos un sabor");
@@ -99,6 +93,8 @@ export default function ProductDetailPage() {
       return;
     }
     addItem(product!, qty, sabores, adicionales);
+    // Back to zero: adding another product from this page must not add them again.
+    setAdicionales([]);
     toast.success(`${qty} × ${product!.nombre} agregado al carrito`);
   };
 
@@ -189,28 +185,7 @@ export default function ProductDetailPage() {
           {disponiblesAdicionales.length > 0 && (
             <fieldset className="space-y-3">
               <legend className="text-sm font-semibold text-foreground">Agregar adicionales</legend>
-              <div className="grid gap-2 sm:grid-cols-2">
-                {disponiblesAdicionales.map((adicional) => {
-                  const active = adicionales.some((a) => a.idAdicional === adicional.idAdicional);
-                  return (
-                    <button
-                      key={adicional.idAdicional}
-                      type="button"
-                      onClick={() => toggleAdicional(adicional)}
-                      aria-pressed={active}
-                      className={cn(
-                        "flex items-center justify-between rounded-2xl border px-4 py-3 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                        active ? "border-primary bg-secondary" : "border-border bg-card hover:bg-secondary",
-                      )}
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        {adicional.nombre}
-                      </span>
-                      <span className="text-muted-foreground">+{formatPrice(adicional.precioExtra)}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <AdicionalesSelector adicionales={disponiblesAdicionales} elegidos={adicionales} onChange={setAdicionales} />
             </fieldset>
           )}
 
@@ -218,7 +193,7 @@ export default function ProductDetailPage() {
             <div className="sticky bottom-3 z-10 flex flex-col gap-4 rounded-3xl border border-border bg-card/95 p-5 shadow-lift backdrop-blur sm:flex-row sm:items-center sm:justify-between lg:static lg:shadow-soft">
               <div className="flex items-center gap-4">
                 <QuantitySelector value={qty} max={product.stockEnvases} onChange={setQty} />
-                <span className="font-display text-2xl font-semibold">{formatPrice(unitPrice * qty)}</span>
+                <span className="font-display text-2xl font-semibold">{formatPrice(unitPrice * qty + totalAdicionales(adicionales))}</span>
               </div>
               <Button size="lg" className="h-12 rounded-full px-8 sm:w-auto" onClick={handleAdd} disabled={product.stockEnvases <= 0}>
                 <ShoppingBag className="size-4" />

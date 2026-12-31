@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus, ReceiptText, Trash2, Undo2, X } from "lucide-react";
-import { formatPrice, lineTotal } from "@/lib/cart-utils";
+import { formatPrice, lineTotal, nombreLinea } from "@/lib/cart-utils";
 import { etiquetaBochas } from "@/lib/mostrador-utils";
 import type { CartItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -10,8 +10,8 @@ import { Button } from "@/components/ui/button";
 interface TicketPanelProps {
   items: CartItem[];
   total: number;
-  /** Units that can still be added for a product (stock minus ticket). */
-  disponible: (idProducto: number) => number;
+  /** Units that can still be added to a line (stock minus ticket). */
+  disponible: (item: CartItem) => number;
   onCantidad: (id: string, cantidad: number) => void;
   onQuitar: (id: string) => void;
   onCancelar: () => void;
@@ -55,14 +55,11 @@ export function TicketPanel({ items, total, disponible, onCantidad, onQuitar, on
               <li key={item.id} className={cn("py-2.5", ultimo && "-mx-4 bg-secondary/40 px-4")} aria-current={ultimo ? "true" : undefined}>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-sm font-semibold leading-snug">{item.product.nombre}</p>
+                    <p className="text-sm font-semibold leading-snug">{nombreLinea(item)}</p>
                     <p className="text-xs tabular-nums text-muted-foreground">{formatPrice(item.unitPrice)} c/u</p>
                     {item.bochas ? <p className="text-xs text-muted-foreground">{etiquetaBochas(item.bochas)}</p> : null}
-                    {item.adicionales.length > 0 && (
-                      <p className="text-xs text-muted-foreground">+ {item.adicionales.map((a) => a.nombre).join(", ")}</p>
-                    )}
                   </div>
-                  <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground" aria-label={`Quitar ${item.product.nombre}`} onClick={() => onQuitar(item.id)}>
+                  <Button type="button" variant="ghost" size="icon" className="size-7 shrink-0 text-muted-foreground" aria-label={`Quitar ${nombreLinea(item)}`} onClick={() => onQuitar(item.id)}>
                     <X />
                   </Button>
                 </div>
@@ -72,7 +69,7 @@ export function TicketPanel({ items, total, disponible, onCantidad, onQuitar, on
                       <Minus />
                     </Button>
                     <span className="w-8 text-center text-base font-semibold tabular-nums">{item.quantity}</span>
-                    <Button type="button" variant="outline" size="icon" className="size-8" aria-label="Sumar unidad" disabled={disponible(item.product.idProducto) <= 0} onClick={() => onCantidad(item.id, item.quantity + 1)}>
+                    <Button type="button" variant="outline" size="icon" className="size-8" aria-label="Sumar unidad" disabled={disponible(item) <= 0} onClick={() => onCantidad(item.id, item.quantity + 1)}>
                       <Plus />
                     </Button>
                   </div>

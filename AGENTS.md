@@ -69,6 +69,9 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
 | Facturación electrónica ARCA, pagos online (Mercado Pago), fichaje del personal | `docs/agentes/facturacion-pagos-fichaje.md` |
 
 - `ArmadoPedido` concentra las reglas de armado (detalles, precios, sabores/bochas, stock) de ambos canales: no duplicarlas.
+- **Un adicional es una línea propia del pedido**, con su cantidad (`detalle_pedido.id_adicional`, V23): cada línea es de un
+  producto o de un adicional (`DetallePedido.getNombre()`), y los adicionales no llevan stock.
+  **Solo van con potes, cucuruchos y vasitos** (los que tienen `gramos_por_unidad` o `gramos_por_bocha`) y nunca se venden solos.
 - **La tienda online abre y cierra con la caja** (`TiendaOnlineService`, lo dispara `TurnoCajaService`); durante el turno
   se puede pausar a mano. Cerrada, `PedidoService.crear` rechaza pedidos web. Toda prueba o script que compre en la web
   necesita la caja abierta.

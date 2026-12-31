@@ -43,6 +43,12 @@ public class JornadaController {
         return ResponseEntity.ok(jornadaService.salida(usuario));
     }
 
+    /** Logging out: ends the open period, or 204 when there was none. */
+    @PostMapping("/api/jornadas/salida-al-cerrar-sesion")
+    public ResponseEntity<JornadaResponse> salidaAlCerrarSesion(@AuthenticationPrincipal Usuario usuario) {
+        return jornadaService.salidaSiHay(usuario).map(ResponseEntity::ok).orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
     @GetMapping("/api/jornadas/mias")
     public ResponseEntity<List<JornadaResponse>> mias(
             @AuthenticationPrincipal Usuario usuario,

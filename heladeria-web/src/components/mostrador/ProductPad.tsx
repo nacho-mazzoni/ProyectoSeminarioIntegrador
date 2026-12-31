@@ -1,9 +1,9 @@
 "use client";
 
 import { IceCreamCone, Plus, SlidersHorizontal } from "lucide-react";
-import { formatPrice } from "@/lib/cart-utils";
+import { admiteAdicionales, AVISO_ADICIONALES, formatPrice } from "@/lib/cart-utils";
 import { maxBochasPermitidas, necesitaElegirBochas, type GrupoCategoria } from "@/lib/mostrador-utils";
-import type { ProductoResponse } from "@/lib/types";
+import type { AdicionalResponse, ProductoResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface ProductPadProps {
@@ -14,6 +14,10 @@ interface ProductPadProps {
   onAgregar: (product: ProductoResponse, bochas?: number) => void;
   /** Opens the full configuration (add-ons, quantity). */
   onConfigurar?: (product: ProductoResponse) => void;
+  /** Add-ons, one tap each. Off until the ticket has a product that takes them. */
+  adicionales: AdicionalResponse[];
+  adicionalesActivos: boolean;
+  onAgregarAdicional: (adicional: AdicionalResponse) => void;
   /** Show the title of every category (the "all" tab). */
   conTitulos: boolean;
 }
@@ -22,7 +26,7 @@ interface ProductPadProps {
  * Product tiles for the register. One tap adds the product; cones and cups carry quick scoop buttons
  * (1 · 2 · 3) so the cashier never opens a dialog for the usual sale. Flavours are loaded after the sale.
  */
-export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitulos }: ProductPadProps) {
+export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, adicionales, adicionalesActivos, onAgregarAdicional, conTitulos }: ProductPadProps) {
   return (
     <div className="space-y-5">
       {grupos.map((g) => (
@@ -95,12 +99,12 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
                     <button
                       type="button"
                       onClick={() => onConfigurar(p)}
-                      aria-label={`Extras y cantidad de ${p.nombre}`}
-                      title="Extras y cantidad"
+                      aria-label={`${admiteAdicionales(p) ? "Extras y cantidad" : "Cantidad"} de ${p.nombre}`}
+                      title={admiteAdicionales(p) ? "Extras y cantidad" : "Cantidad"}
                       className="flex items-center justify-center gap-1 border-t border-border bg-secondary/40 py-1.5 pointer-coarse:min-h-11 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
                       <Plus className="size-3.5" />
-                      Extras y cantidad
+                      {admiteAdicionales(p) ? "Extras y cantidad" : "Cantidad"}
                     </button>
                   )}
                 </div>
@@ -109,6 +113,27 @@ export function ProductPad({ grupos, enTicket, onAgregar, onConfigurar, conTitul
           </div>
         </section>
       ))}
+      {adicionales.length > 0 && (
+        <section aria-labelledby="titulo-adicionales">
+          <h2 id="titulo-adicionales" className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted-foreground">Adicionales</h2>
+          {!adicionalesActivos && <p className="mb-2 text-xs text-muted-foreground">{AVISO_ADICIONALES}.</p>}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+            {adicionales.map((a) => (
+              <button
+                key={a.idAdicional}
+                type="button"
+                disabled={!adicionalesActivos}
+                onClick={() => onAgregarAdicional(a)}
+                aria-label={`Agregar ${a.nombre}`}
+                className="flex min-h-16 min-w-0 flex-col justify-between gap-1 rounded-lg border border-border bg-card p-3 text-left transition-colors enabled:hover:border-primary disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <span className="text-sm font-semibold leading-snug">{a.nombre}</span>
+                <span className="text-base font-semibold tabular-nums text-primary">{formatPrice(a.precioExtra)}</span>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

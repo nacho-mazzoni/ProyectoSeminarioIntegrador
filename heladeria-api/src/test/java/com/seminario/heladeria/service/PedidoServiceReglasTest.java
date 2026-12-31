@@ -115,6 +115,7 @@ class PedidoServiceReglasTest {
 
     @Test
     void crear_cobraAdicionalesYDescuentaStock() {
+        producto.setGramosPorUnidad(500); // a pote
         Adicional salsa = new Adicional();
         salsa.setIdAdicional(7L);
         salsa.setNombre("Salsa");

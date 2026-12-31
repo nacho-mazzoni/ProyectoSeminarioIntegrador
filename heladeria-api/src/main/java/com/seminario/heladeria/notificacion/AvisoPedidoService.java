@@ -128,7 +128,7 @@ public class AvisoPedidoService {
         for (DetallePedido d : detallePedidoRepository.findByPedidoIdPedido(p.getIdPedido())) {
             cantidad += d.getCantidad();
             StringBuilder linea = new StringBuilder()
-                    .append(d.getCantidad()).append(" × ").append(d.getProducto().getNombre());
+                    .append(d.getCantidad()).append(" × ").append(d.getNombre());
             if (d.getCantidadBochas() != null) {
                 linea.append(" de ").append(d.getCantidadBochas()).append(d.getCantidadBochas() == 1 ? " bocha" : " bochas");
             }

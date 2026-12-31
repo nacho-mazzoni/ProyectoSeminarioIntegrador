@@ -7,7 +7,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
-import { formatPrice } from "@/lib/cart-utils";
+import { AVISO_ADICIONALES, buildAdicionalItem, formatPrice, maximoLinea, nombreLinea, puedeLlevarAdicionales, quitarAdicionalesSueltos, separarAdicionales, type AdicionalElegido } from "@/lib/cart-utils";
 import {
   agruparPorCategoria,
   buildItemMostrador,
@@ -46,6 +46,8 @@ const etiquetaFacturacion = (v: PedidoResponse) => (v.facturacion ? FACTURACION_
 
 /** Keyboard shortcuts of the main screen are ignored while a dialog or a text field has them. */
 function atajoBloqueado(e: KeyboardEvent): boolean {
+  // Already used by a dialog: the Esc that closes it must not cancel the sale too.
+  if (e.defaultPrevented) return true;
   if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return true;
   const target = e.target as HTMLElement | null;
   return !!target?.closest("input, textarea, select, [contenteditable='true']");
@@ -84,7 +86,9 @@ export default function MostradorPage() {
   /** Every change of the ticket goes through here so it can be undone. */
   const actualizar = useCallback((fn: (prev: CartItem[]) => CartItem[], conHistorial = true) => {
     const prev = itemsRef.current;
-    const next = fn(prev);
+    const pedido = fn(prev);
+    const next = quitarAdicionalesSueltos(pedido);
+    if (next !== pedido) toast.info(`También se quitaron los adicionales. ${AVISO_ADICIONALES}.`);
     if (next === prev) return;
     if (conHistorial) {
       historial.current.push(prev);
@@ -108,7 +112,7 @@ export default function MostradorPage() {
     try {
       const guardado = sessionStorage.getItem(TICKET_KEY);
       if (guardado) {
-        const recuperado = JSON.parse(guardado) as CartItem[];
+        const recuperado = quitarAdicionalesSueltos(separarAdicionales(JSON.parse(guardado)));
         itemsRef.current = recuperado;
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setItemsState(recuperado);
@@ -157,6 +161,12 @@ export default function MostradorPage() {
     }
     return categoria === "todas" ? todosLosGrupos : todosLosGrupos.filter((g) => g.categoria.idCategoria === categoria);
   }, [productosQuery.data, busquedaDiferida, categoria, todosLosGrupos]);
+  // Offered in the "all" tab or the search.
+  const adicionales = useMemo(() => {
+    const termino = busquedaDiferida.trim().toLowerCase();
+    if (!termino && categoria !== "todas") return [];
+    return (adicionalesQuery.data ?? []).filter((a) => a.disponible && a.nombre.toLowerCase().includes(termino));
+  }, [adicionalesQuery.data, busquedaDiferida, categoria]);
   const total = totalTicket(items);
 
   const disponible = useCallback(
@@ -168,23 +178,37 @@ export default function MostradorPage() {
   );
   const enTicket = useCallback((idProducto: number) => unidadesEnTicket(items, idProducto), [items]);
 
+  /** The lines go to the end: the last one becomes the one the number keys edit. */
+  const agregarLineas = useCallback(
+    (nuevas: CartItem[]) =>
+      actualizar((prev) =>
+        nuevas.reduce((lineas, nueva) => {
+          const existente = lineas.find((i) => i.id === nueva.id);
+          return existente
+            ? [...lineas.filter((i) => i.id !== nueva.id), { ...existente, quantity: Math.min(maximoLinea(nueva), existente.quantity + nueva.quantity) }]
+            : [...lineas, nueva];
+        }, prev),
+      ),
+    [actualizar],
+  );
+  const agregarAdicional = (adicional: AdicionalResponse) => {
+    if (puedeLlevarAdicionales(itemsRef.current)) agregarLineas([buildAdicionalItem(adicional, 1)]);
+    else toast.error(AVISO_ADICIONALES);
+  };
+
   const agregar = useCallback(
-    (product: ProductoResponse, cantidad: number, bochas: number | undefined, adicionales: AdicionalResponse[]) => {
+    (product: ProductoResponse, cantidad: number, bochas: number | undefined, adicionales: AdicionalElegido[]) => {
       const usado = unidadesEnTicket(itemsRef.current, product.idProducto);
       if (cantidad > product.stockEnvases - usado) {
         toast.error(`No hay stock suficiente de ${product.nombre}`);
         return;
       }
-      const nuevo = buildItemMostrador(product, cantidad, bochas, adicionales);
-      // The line goes to the end: it becomes the one the number keys edit.
-      actualizar((prev) => {
-        const existente = prev.find((i) => i.id === nuevo.id);
-        return existente
-          ? [...prev.filter((i) => i.id !== nuevo.id), { ...existente, quantity: existente.quantity + cantidad }]
-          : [...prev, nuevo];
-      });
+      agregarLineas([
+        buildItemMostrador(product, cantidad, bochas),
+        ...adicionales.map((e) => buildAdicionalItem(e.adicional, e.cantidad)),
+      ]);
     },
-    [actualizar],
+    [agregarLineas],
   );
 
   const cambiarCantidad = useCallback(
@@ -195,9 +219,9 @@ export default function MostradorPage() {
         actualizar((prev) => prev.filter((i) => i.id !== id));
         return;
       }
-      const restante = item.product.stockEnvases - unidadesEnTicket(itemsRef.current, item.product.idProducto);
-      if (cantidad > item.quantity && cantidad - item.quantity > restante) {
-        toast.error(`No hay stock suficiente de ${item.product.nombre}`);
+      const usado = item.product ? unidadesEnTicket(itemsRef.current, item.product.idProducto) : item.quantity;
+      if (cantidad > item.quantity && cantidad - item.quantity > maximoLinea(item) - usado) {
+        toast.error(item.product ? `No hay stock suficiente de ${nombreLinea(item)}` : `Hasta ${maximoLinea(item)} unidades de ${nombreLinea(item)}`);
         return;
       }
       actualizar((prev) => prev.map((i) => (i.id === id ? { ...i, quantity: cantidad } : i)));
@@ -341,7 +365,8 @@ export default function MostradorPage() {
     : "md:h-[calc(100dvh-5rem-var(--alto-aviso,0px))] lg:h-[calc(100dvh-5.5rem-var(--alto-aviso,0px))]";
   const cobrar = () => { setTicketOpen(false); setCobroOpen(true); };
   const ticket = {
-    items, total, disponible, puedeDeshacer,
+    items, total, puedeDeshacer,
+    disponible: (item: CartItem) => (item.product ? disponible(item.product.idProducto) : maximoLinea(item) - item.quantity),
     onCantidad: cambiarCantidad,
     onQuitar: quitar,
     onCancelar: () => { setTicketOpen(false); cancelarVenta(); },
@@ -371,6 +396,11 @@ export default function MostradorPage() {
                     e.stopPropagation();
                     if (necesitaElegirBochas(primero)) setProductoConfig(primero);
                     else agregar(primero, 1, undefined, []);
+                    setBusqueda("");
+                  } else if (!primero && adicionales.length > 0) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    agregarAdicional(adicionales[0]);
                     setBusqueda("");
                   }
                 }
@@ -455,7 +485,7 @@ export default function MostradorPage() {
             </div>
           ) : productosQuery.error ? (
             <EmptyState icon={AlertCircle} title="No se pudieron cargar los productos" description={productosQuery.error.message} />
-          ) : grupos.length === 0 ? (
+          ) : grupos.length === 0 && adicionales.length === 0 ? (
             <EmptyState icon={Store} title={busqueda ? "Sin resultados" : "No hay productos disponibles"} description={busqueda ? "Probá con otro nombre." : "Revisá el stock y la disponibilidad de los productos."} />
           ) : (
             <ProductPad
@@ -463,6 +493,9 @@ export default function MostradorPage() {
               enTicket={enTicket}
               onAgregar={agregarRapido}
               onConfigurar={setProductoConfig}
+              adicionales={adicionales}
+              adicionalesActivos={puedeLlevarAdicionales(items)}
+              onAgregarAdicional={agregarAdicional}
               conTitulos={buscando || categoria === "todas"}
             />
           )}

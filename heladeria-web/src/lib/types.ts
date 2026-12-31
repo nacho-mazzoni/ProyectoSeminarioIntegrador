@@ -306,12 +306,13 @@ export interface AvisoPedido {
   transferenciaAvisadaEn?: string | null
 }
 
+/** Una línea es de un producto o de un adicional (con su propia cantidad), nunca de los dos. */
 export interface CartItem {
   id: string
-  product: ProductoResponse
+  product: ProductoResponse | null
+  adicional?: AdicionalResponse
   quantity: number
   sabores: SaborResponse[]
-  adicionales: AdicionalResponse[]
   unitPrice: number
   /** Mostrador: bochas de un cucurucho/vasito (los gustos se cargan después de la venta). */
   bochas?: number
@@ -618,10 +619,10 @@ export interface VentaMostradorRequest {
   /** A quién se factura; vacío = consumidor final. */
   receptor?: ReceptorRequest
   detalles: {
-    idProducto: number
+    idProducto?: number
+    idAdicional?: number
     cantidad: number
     idsSabor?: number[]
-    idsAdicional?: number[]
     /** Mostrador: bochas de un cucurucho/vasito; la venta no lleva gustos. */
     cantidadBochas?: number
   }[]

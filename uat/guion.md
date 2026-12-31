@@ -23,7 +23,7 @@ Primero el cajero hace **J1** (abrir la caja): la tienda online solo recibe pedi
 ## Cajero
 | # | Qué hacer | Tiene que pasar | Resultado |
 |---|---|---|---|
-| J1 | Empezar turno y abrir la caja con un fondo | Queda habilitado para vender y arriba dice "Web abierta" | |
+| J1 | Abrir la caja con un fondo | Empieza el turno de quien la abre, queda habilitado para vender y arriba dice "Web abierta" | |
 | J2 | Vender en efectivo, sin factura | El vuelto es correcto | |
 | J3 | Vender con débito, crédito y transferencia | Cada venta aparece con su medio de pago | |
 | J4 | Cargar los gustos de una venta | Baja el stock de esos sabores | |
