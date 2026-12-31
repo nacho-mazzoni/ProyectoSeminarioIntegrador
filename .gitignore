@@ -19,6 +19,7 @@ build/
 
 # java / maven
 heladeria-api/target/
+heladeria-mcp/target/
 
 # misc
 .DS_Store

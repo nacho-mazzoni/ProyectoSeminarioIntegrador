@@ -136,6 +136,9 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
 - **Todo cambio de estado de un pedido pasa por `EstadoPedidoRegistro`**: no crear `HistorialEstado` a mano.
 - `NotificacionService` (staff) y `AvisoClienteService` (cliente) son los únicos que reparten avisos; un canal que
   falla nunca afecta al pedido.
+- **`heladeria-mcp/` (servidor MCP) es un experimento local y nunca se despliega:** habla por `stdio`, solo acepta una
+  API de `localhost` y solo escribe en el entorno E2E. No sumarlo a ningún compose ni a `deploy/`. Entra por la API
+  REST, nunca directo a la base, y no devuelve datos personales. Detalle: `heladeria-mcp/README.md`.
 - Las reglas del servidor mandan (`AdminService.validarTransicion`, facturación, caja); los `lib/*-utils.ts` del front
   las replican: si cambia una, cambian las dos.
 - **Los importes de caja los tipea siempre la persona:** nada se autocompleta, ni en el front ni en el servidor.
