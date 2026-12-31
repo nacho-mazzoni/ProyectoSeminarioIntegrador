@@ -32,5 +32,15 @@ public interface ProductoRepository extends JpaRepository<Producto, Long>, JpaSp
              WHERE p.idProducto = :id
             """)
     int reponerStock(@Param("id") Long id, @Param("cantidad") int cantidad, @Param("ahora") Instant ahora);
+
+    /** Sets the stock by hand only if it is still {@code visto}. Returns 0 when it changed (or there is no product). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            UPDATE Producto p
+               SET p.stockEnvases = :nuevo, p.updatedAt = :ahora
+             WHERE p.idProducto = :id AND p.stockEnvases = :visto
+            """)
+    int cambiarStock(@Param("id") Long id, @Param("visto") int visto, @Param("nuevo") int nuevo, @Param("ahora") Instant ahora);
+
     List<Producto> findByActivoTrueAndStockEnvasesGreaterThan(int stock);
 }

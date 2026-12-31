@@ -253,6 +253,8 @@ export interface PedidoResponse {
   metodoEntrega: string
   metodoPago?: string
   estadoPago?: string
+  /** Mercado Pago checkout link. */
+  initPoint?: string | null
   total: number
   canal?: CanalVenta
   /** Customer e-mail; null for counter sales to walk-in customers. */
@@ -418,7 +420,10 @@ export interface Pedido {
 
 export interface DashboardStatsResponse {
   totalProductos: number
+  /** Every order placed; the ones neither delivered nor cancelled are in progress. */
   totalPedidos: number
+  pedidosEntregados: number
+  pedidosCancelados: number
   pedidosPendientes: number
   totalUsuarios: number
   ingresosMes: number
@@ -445,7 +450,10 @@ export interface IngresoMensual {
 
 export interface ProductoRequest {
   nombre: string
-  stockEnvases: number
+  /** Required to create. When editing, leave it out unless the person changed it: sales keep moving it. */
+  stockEnvases?: number
+  /** With `stockEnvases` when editing: the stock on screen. If it changed since, the server saves nothing. */
+  stockEnvasesAnterior?: number
   precioBase: number
   maxSabores: number
   idCategoria: number
@@ -554,23 +562,38 @@ export interface RolResponse {
 export interface ReporteDashboardResponse {
   totalUsuarios: number
   totalProductos: number
+  /** Every order placed; the ones neither delivered nor cancelled are in progress. */
   totalPedidos: number
+  pedidosEntregados: number
+  pedidosCancelados: number
   ingresosTotales: number
   topProductos: ReporteRankingItem[]
   topSabores: ReporteRankingItem[]
 }
 
 export interface ReporteIngresosResponse {
+  /** First opening of the till in the period; null if it never opened. */
+  apertura: string | null
+  /** Last close; null while the till is open. */
+  cierre: string | null
+  /** Income of the delivered orders, by delivery date. */
   totalIngresos: number
-  cantidadPedidos: number
+  cantidadVentas: number
   promedio: number
-  porDia: { fecha: string; total: number; cantidad: number }[]
+  /** Every order placed in the period (a rejected payment counts as cancelled). */
+  cantidadPedidos: number
+  pedidosEntregados: number
+  pedidosCancelados: number
+  porDia: { fecha: string; total: number; cantidad: number; entregados: number; cancelados: number }[]
 }
 
 export interface DashboardResponse {
   totalUsuarios: number
   totalProductos: number
+  /** Every order placed; the ones neither delivered nor cancelled are in progress. */
   totalPedidos: number
+  pedidosEntregados: number
+  pedidosCancelados: number
   ingresosTotales: number
   topProductos: { nombre: string; cantidadVendida: number }[]
 }

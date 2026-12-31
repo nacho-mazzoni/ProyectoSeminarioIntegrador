@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agruparCola, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { agruparCola, esperaMercadoPago, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import type { PedidoResponse } from "@/lib/types";
 
 function pedido(estados: string[], metodoEntrega = "retiro", fecha = "2026-12-05T10:00:00Z", id = 1): PedidoResponse {
@@ -50,6 +50,8 @@ describe("pedidos", () => {
     expect(esperaTransferencia(confirmada)).toBe(false);
     expect(puedeTomar(confirmada)).toBe(true);
     expect(esperaTransferencia({ ...transferencia, metodoPago: "mercado_pago" })).toBe(false);
+    expect(esperaMercadoPago({ ...transferencia, metodoPago: "mercado_pago" })).toBe(true);
+    expect(esperaMercadoPago(transferencia)).toBe(false);
   });
 
   it("groups the queue oldest first and drops cancelled orders", () => {

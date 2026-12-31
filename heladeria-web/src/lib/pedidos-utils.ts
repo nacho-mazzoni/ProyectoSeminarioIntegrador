@@ -54,6 +54,14 @@ export function esperaTransferencia(pedido: Pick<PedidoResponse, "historial" | "
   return pedido.canal !== "MOSTRADOR" && pedido.metodoPago === "transferencia" && ultimoEstado(pedido) === "PENDIENTE";
 }
 
+/**
+ * A web order still unpaid in Mercado Pago (or rejected there). It is cancelled by itself when its time runs out; if
+ * the customer sends a transfer instead, somebody confirms it like any other.
+ */
+export function esperaMercadoPago(pedido: Pick<PedidoResponse, "historial" | "canal" | "metodoPago">): boolean {
+  return pedido.canal !== "MOSTRADOR" && pedido.metodoPago === "mercado_pago" && ultimoEstado(pedido) === "PENDIENTE";
+}
+
 export interface ColumnaCola {
   id: string;
   titulo: string;

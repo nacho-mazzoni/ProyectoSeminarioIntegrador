@@ -42,6 +42,8 @@ export default function EditProductPage() {
 
   const form = useForm<FormData>({
     resolver: zodResolver(productoSchema),
+    // Fresh data (e.g. a sale moved the stock) never wipes what the person already typed.
+    resetOptions: { keepDirtyValues: true },
     values: product ? {
       nombre: product.nombre,
       idCategoria: product.categoria.idCategoria,
@@ -56,7 +58,11 @@ export default function EditProductPage() {
   });
 
   const mutation = useMutation({
-    mutationFn: (data: FormData) => api.admin.productos.actualizar(productId, data),
+    mutationFn: ({ stockEnvases, ...data }: FormData) => {
+      // The stock the form was filled in with; sent only if the person typed another one.
+      const visto = product?.stockEnvases;
+      return api.admin.productos.actualizar(productId, stockEnvases === visto ? data : { ...data, stockEnvases, stockEnvasesAnterior: visto });
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["products"] });
       qc.invalidateQueries({ queryKey: ["admin-products"] });
@@ -69,6 +75,8 @@ export default function EditProductPage() {
         Object.entries(error.fieldErrors).forEach(([field, message]) => form.setError(field as keyof FormData, { message }));
       }
       toast.error(error instanceof Error ? error.message : "No se pudo actualizar el producto");
+      // The stock may have moved: bring the current one.
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
     },
   });
 
@@ -109,7 +117,8 @@ export default function EditProductPage() {
           <Label htmlFor="categoria">Categoría</Label>
           <Select
             value={String(idCategoria)}
-            onValueChange={(v) => form.setValue("idCategoria", Number(v))}
+            // Radix reports "" while the form is still being filled in: that is nobody's choice.
+            onValueChange={(v) => { if (v) form.setValue("idCategoria", Number(v)); }}
           >
             <SelectTrigger id="categoria" className="h-11">
               <SelectValue placeholder="Seleccionar categoría" />

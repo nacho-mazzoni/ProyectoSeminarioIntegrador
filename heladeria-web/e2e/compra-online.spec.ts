@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { API_URL, USUARIOS, abrirCajaSiEstaCerrada, auth, notificarPagoMP, producto, stockEnvases, token } from "./support/entorno";
+import { API_URL, USUARIOS, abrirCajaSiEstaCerrada, auth, notificarPagoMP, pedirConMercadoPago, producto, stockEnvases, token } from "./support/entorno";
 
 // CP-E2E-08..09 (plan_pruebas.md): an online order from the cart to the counter, with Mercado Pago simulated.
 
@@ -78,30 +78,58 @@ test("CP-E2E-08 · el cliente paga un pote con Mercado Pago y el local lo prepar
   await local.context().close();
 });
 
-test("CP-E2E-09 · un pago rechazado deja el pedido rechazado y devuelve el stock", async ({ browser, request }) => {
+test("CP-E2E-09 · un pago rechazado deja el pedido esperando y se puede reintentar", async ({ browser, request }) => {
   const pote = await producto(request, "Pote 1/2 Kg");
   const stockAntes = await stockEnvases(request, pote.idProducto);
-  const t = await token(request, "cliente");
-
-  const res = await request.post(`${API_URL}/pedidos`, {
-    headers: auth(t),
-    data: {
-      metodoEntrega: "retiro",
-      metodoPago: "mercado_pago",
-      detalles: [{ idProducto: pote.idProducto, cantidad: 1, idsSabor: [1] }],
-    },
-  });
-  expect(res.ok(), await res.text()).toBeTruthy();
-  const body = await res.json();
-  const idPedido: number = body.idPedido ?? body.pedido?.idPedido;
+  const idPedido = await pedirConMercadoPago(request, pote.idProducto);
   expect(await stockEnvases(request, pote.idProducto)).toBe(stockAntes - 1);
 
   await notificarPagoMP(request, idPedido, false);
-  expect(await stockEnvases(request, pote.idProducto), "el rechazo repone el envase").toBe(stockAntes);
+  expect(await stockEnvases(request, pote.idProducto), "el rechazo no suelta el envase").toBe(stockAntes - 1);
 
   const cliente = await pantalla(browser, "cliente");
   await cliente.goto("/orders");
   const pedido = cliente.getByRole("article").filter({ has: cliente.getByRole("heading", { name: `Pedido #${idPedido}` }) });
-  await expect(pedido.getByText("Rechazado").first()).toBeVisible();
+  await expect(pedido.getByRole("link", { name: "Reintentar el pago" })).toBeVisible();
+
+  // The second attempt goes through: same order, nothing discounted twice.
+  await notificarPagoMP(request, idPedido, true);
+  await cliente.reload();
+  await expect(pedido.getByText("Pagado").first()).toBeVisible();
+  expect(await stockEnvases(request, pote.idProducto)).toBe(stockAntes - 1);
   await cliente.context().close();
+});
+
+test("CP-E2E-18 · con el pago rechazado, el cliente transfiere y el cajero lo confirma", async ({ browser, request }) => {
+  const pote = await producto(request, "Pote 1/2 Kg");
+  const idPedido = await pedirConMercadoPago(request, pote.idProducto);
+  await notificarPagoMP(request, idPedido, false);
+  const t = await token(request, "admin");
+  const leer = async () => (await request.get(`${API_URL}/admin/pedidos/${idPedido}`, { headers: auth(t) })).json();
+  const seguimiento: string = (await leer()).numeroSeguimiento;
+
+  const cliente = await pantalla(browser, "cliente");
+  await cliente.setViewportSize({ width: 390, height: 844 });
+  await cliente.goto("/orders");
+  const pedido = cliente.getByRole("article").filter({ has: cliente.getByRole("heading", { name: `Pedido #${idPedido}` }) });
+  await expect(pedido.getByRole("region", { name: "Datos para transferir" }).getByText("ALIAS.DE.PRUEBA")).toBeVisible();
+  expect(await cliente.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBe(0);
+
+  const local = await pantalla(browser, "admin");
+  await local.goto("/admin/pedidos");
+  await expect(tarjeta(local, "Esperando pago", seguimiento).getByText("Pago rechazado")).toBeVisible();
+  await tarjeta(local, "Esperando pago", seguimiento).getByText(seguimiento).click();
+  const panel = local.getByRole("dialog");
+  await expect(panel.getByRole("button", { name: "Pagó por transferencia" })).toBeVisible();
+  await panel.getByRole("button", { name: "Pagó por transferencia" }).click();
+  await panel.getByRole("button", { name: "Sí, llegó" }).click();
+  await expect(panel.getByRole("button", { name: "Tomar y preparar" })).toBeVisible();
+
+  const pagado = await leer();
+  expect(pagado.historial.at(-1).estado).toBe("PAGADO");
+  expect(pagado.metodoPago).toBe("transferencia");
+  await local.goto("/admin");
+  await expect(local.getByText(/Caja abierta desde el/)).toBeVisible();
+  await cliente.context().close();
+  await local.context().close();
 });

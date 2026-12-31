@@ -44,7 +44,7 @@ public class Herramientas {
     private static final Map<String, Object> LIMITE = Map.of("type", "integer", "minimum", 1,
             "maximum", PEDIDOS_MAXIMO, "description", "Cuántos traer (por defecto " + PEDIDOS_POR_DEFECTO + ")");
     private static final String SOLO_ENTREGADOS =
-            "Cuenta solo pedidos entregados, por fecha de entrega (ambas fechas incluidas, hora argentina).";
+            "Cuenta solo pedidos entregados, por fecha de entrega (ambas fechas incluidas; el día va de la apertura al cierre de la caja).";
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final ApiClient admin;
@@ -75,12 +75,15 @@ public class Herramientas {
                         "Si la tienda online está abierta, los adicionales con id y precio, y las zonas de envío con su costo.",
                         esquema(Map.of(), List.of()), a -> opcionesDeCompra()),
                 lectura("resumen_ventas",
-                        "Ingresos, cantidad de pedidos, promedio y detalle por día entre dos fechas. " + SOLO_ENTREGADOS,
+                        "Ingresos y pedidos entre dos fechas, con detalle por día (ambas fechas incluidas). Cada día va de la "
+                                + "apertura al cierre de la caja, aunque pase la medianoche. "
+                                + "totalIngresos, cantidadVentas y promedio cuentan lo entregado, por fecha de entrega. cantidadPedidos cuenta "
+                                + "todos los pedidos realizados, por fecha del pedido, separados en entregados y cancelados (el resto sigue en curso).",
                         rangoDeFechas(Map.of()),
                         this::resumenVentas),
                 lectura("estado_del_negocio",
                         "Panorama actual: ingresos del mes, pedidos por estado, productos más vendidos y sabores bajo el mínimo. "
-                                + "ingresosMes y pedidosEntregados cuentan solo pedidos entregados.",
+                                + "ingresosMes cuenta solo pedidos entregados; totalPedidos, todos los realizados.",
                         esquema(Map.of("canal", CANAL), List.of()), this::estadoDelNegocio),
                 lectura("pedidos_de_hoy",
                         "Pedidos creados hoy y transferencias web de días anteriores que siguen abiertas, el más nuevo "
@@ -143,7 +146,7 @@ public class Herramientas {
 
     private JsonNode resumenVentas(Map<String, Object> args) {
         return campos(admin.get("/api/admin/reportes/ingresos", filtrosDeFecha(args)),
-                "totalIngresos", "cantidadPedidos", "promedio", "porDia");
+                "apertura", "cierre", "totalIngresos", "cantidadVentas", "promedio", "cantidadPedidos", "pedidosEntregados", "pedidosCancelados", "porDia");
     }
 
     private JsonNode pedidosEntregados(Map<String, Object> args) {
@@ -170,10 +173,8 @@ public class Herramientas {
         Map<String, Object> filtros = new HashMap<>();
         filtros.put("canal", args.get("canal"));
         JsonNode stats = admin.get("/api/admin/dashboard/stats", filtros);
-        ObjectNode salida = campos(stats, "ingresosMes", "pedidosPorEstado", "productosMasVendidos", "saboresBajoMinimo");
-        // The API calls it "totalPedidos", but it only counts the delivered ones.
-        salida.set("pedidosEntregados", stats.path("totalPedidos"));
-        return salida;
+        return campos(stats, "ingresosMes", "totalPedidos", "pedidosEntregados", "pedidosCancelados", "pedidosPorEstado",
+                "productosMasVendidos", "saboresBajoMinimo");
     }
 
     private JsonNode pedidosDeHoy(Map<String, Object> args) {

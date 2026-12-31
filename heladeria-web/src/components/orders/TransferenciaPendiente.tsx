@@ -9,13 +9,14 @@ import { useDatosTransferencia } from "@/hooks/use-datos-transferencia";
 import { Button } from "@/components/ui/button";
 
 /** What the customer still has to do: transfer the total and send the receipt by WhatsApp. */
-export function TransferenciaPendiente({ order }: { order: PedidoResponse }) {
+export function TransferenciaPendiente({ order, alternativa = false }: { order: PedidoResponse; /** Mercado Pago failed: the transfer is plan B. */ alternativa?: boolean }) {
   const { data } = useDatosTransferencia(true);
+  if (alternativa && !data) return null;
 
   return (
     <section aria-label="Datos para transferir" className="mt-4 space-y-3 rounded-2xl bg-secondary p-4 text-sm">
       <p>
-        Transferí <strong className="text-base">{formatPrice(order.total)}</strong> y mandanos el comprobante por WhatsApp.
+        {alternativa ? "O transferí" : "Transferí"} <strong className="text-base">{formatPrice(order.total)}</strong> y mandanos el comprobante por WhatsApp.
         Cuando lo confirmemos, empezamos a prepararlo.
       </p>
       {data && (

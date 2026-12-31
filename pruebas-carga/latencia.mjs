@@ -120,7 +120,7 @@ for (const r of ["/admin/dashboard/stats", "/admin/dashboard/ingresos-mensuales?
   "/admin/usuarios", "/admin/roles", "/admin/jornadas", "/jornadas/mias", `/admin/sabores/${idsSabor[0]}/movimientos`])
   await medir(`GET ${r.split("?")[0].replace(/\d+/, "{id}")}`, "GET", r, admin);
 await medir("Editar producto", "PUT", `/admin/productos/${pote.idProducto}`, admin,
-  { nombre: pote.nombre, stockEnvases: 100000, precioBase: pote.precioBase, maxSabores: pote.maxSabores, gramosPorUnidad: pote.gramosPorUnidad, idCategoria: pote.categoria.idCategoria, idsSabor: pote.sabores.map((s) => s.idSabor) });
+  { nombre: pote.nombre, precioBase: pote.precioBase, maxSabores: pote.maxSabores, gramosPorUnidad: pote.gramosPorUnidad, idCategoria: pote.categoria.idCategoria, idsSabor: pote.sabores.map((s) => s.idSabor) });
 await medir("Prender/apagar producto", "PATCH", `/admin/productos/${pote.idProducto}/disponibilidad?activo=true`, admin);
 await medir("Cargar producción", "POST", `/admin/sabores/${idsSabor[0]}/produccion`, admin, { baldes: 1 });
 await medir("Ajustar stock", "POST", `/admin/sabores/${idsSabor[0]}/ajustes`, admin, { tipo: "MERMA", gramos: 10, motivo: "latencia" });

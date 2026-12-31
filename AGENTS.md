@@ -45,8 +45,9 @@ Guía paso a paso: `deploy/README.md`. `docker-compose.prod.yml` (postgres + bac
 **Caddy** con HTTPS automático; solo Caddy publica puertos) y un `.env` en el servidor copiado de
 `deploy/env.prod.example` (`DOMINIO` arma `NEXT_PUBLIC_API_URL`, CORS, `PUBLIC_WEB_URL` y el webhook de MP).
 - Mismo dominio para todo: `https://DOMINIO/api/*` → API, el resto → Next.js.
-- `TZ=America/Argentina/Buenos_Aires` en la API: "hoy" (caja, ventas del día, dashboard) usa
-  `ZoneId.systemDefault()`; en UTC las ventas después de las 21 h caerían en el día siguiente.
+- Fechas y horas en zona de Buenos Aires: `HeladeriaApplication` fija esa zona aunque el servidor esté en UTC, los
+  reportes la llevan escrita en el SQL (`ZonaHoraria`) y el panel la usa en `lib/fechas.ts`. Los contenedores
+  llevan además `TZ=America/Argentina/Buenos_Aires`.
 - `server.forward-headers-strategy: native` (perfil `prod`): la IP real del cliente para el límite de login.
 - Administradores: **solo** con `deploy/crear-admin.sh` (`AdminInicialRunner`, se activa con
   `ADMIN_INICIAL_EMAIL`, crea el admin y termina; el panel rechaza el rol Administrador). La base de producción
@@ -132,6 +133,15 @@ El detalle de cada módulo vive aparte: **leé su archivo antes de tocar ese mó
 - **La tienda online abre y cierra con la caja** (`TiendaOnlineService`, lo dispara `TurnoCajaService`); durante el turno
   se puede pausar a mano. Cerrada, `PedidoService.crear` rechaza pedidos web. Toda prueba o script que compre en la web
   necesita la caja abierta.
+- **Reportes:** se cuentan todos los pedidos realizados (por fecha del pedido), separados en entregados y cancelados;
+  la plata cuenta solo lo entregado, por fecha de entrega.
+- **El día va de la apertura al cierre de la caja** (`DiaDeCaja`), aunque pase la medianoche, y lleva la fecha en que abrió;
+  varios turnos abiertos en una misma fecha son un solo día. Nunca cortar por fecha calendario.
+- **Un pago rechazado no cancela el pedido:** sigue `PENDIENTE` con el stock reservado hasta que paga, el cajero confirma
+  una transferencia o vence solo.
+- `Producto` y `Sabor` llevan `@DynamicUpdate`: sin eso, editar un nombre pisa el stock que acaba de bajar una venta.
+- Editar un producto solo toca el stock si se manda `stockEnvases` con `stockEnvasesAnterior` (el que veía la persona); si
+  cambió entremedio, no se guarda nada y se avisa.
 - `StockService` es el único que mueve stock; el stock de un sabor solo cambia por movimientos.
 - **Todo cambio de estado de un pedido pasa por `EstadoPedidoRegistro`**: no crear `HistorialEstado` a mano.
 - `NotificacionService` (staff) y `AvisoClienteService` (cliente) son los únicos que reparten avisos; un canal que
@@ -189,6 +199,8 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 - **Carga y estrés (k6, `pruebas-carga/`):** `./pruebas-carga/correr.sh catalogo|pedidos-concurrentes|hora-pico|estres`
   con el entorno E2E levantado. k6 corre en Docker dentro de la red `rumba-e2e_default`; cada escenario repone el
   stock que tocó y cierra la caja si la abrió. Resultados de referencia en `plan_pruebas.md` (sección 5).
+- **ACID del stock:** `StockAcidTest` (atomicidad, consistencia, aislamiento, contra `heladeria_test`) y
+  `node pruebas-acid/durabilidad.mjs` (mata PostgreSQL en plena venta; crea y borra su propio contenedor).
 - **Latencia y ataques** (con el entorno E2E levantado): cargar `pruebas-carga/volumen.sql` (comando en su encabezado),
   `node pruebas-carga/latencia.mjs` y, al final, `node pruebas-seguridad/ataques.mjs` (bloquea la IP por un minuto).
 - La API pública responde 404 a un producto sin stock: para leer stock en una prueba, usar `/api/admin/productos`.
@@ -198,7 +210,7 @@ Plan completo: `plan_pruebas.md` (niveles, casos por módulo con su prueba, veri
 ## Base de datos (Flyway)
 
 - El esquema vive en `heladeria-api/src/main/resources/db/migration/` y lo aplica Flyway al arrancar la API.
-- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores** · **V19 índice del último estado y `usuario.version_sesion`** · **V20 tienda online abierta/cerrada**.
+- Migraciones: V1 esquema · V2 roles · V3 triggers · V4 estado/disponibilidad · V5 seguimiento de pago · V6 operador/historial · V7 venta mostrador · V8 stock de sabores · **V9 bochas** · **V10 gustos posventa** · **V11 baja de `stock_baldes`/`cap_balde`** · **V12 turnos de caja** · **V13 avisos de pedidos** · **V14 avisos al cliente** · **V15 decisión de facturar** · **V16 comprobantes ARCA** · **V17 jornadas** · **V18 apariencia de sabores** · **V19 índice del último estado y `usuario.version_sesion`** · **V20 tienda online abierta/cerrada** · **V21 stock de envases nunca negativo**.
 - Datos de demo: `db/seed/` (V1_1, V8_1 y V18_1), solo en perfiles `local`, `docker` y `e2e`.
 - **Nunca editar una migración aplicada**: cada cambio es un `V<n>__descripcion.sql` nuevo.
   Única excepción (14 dic 2026, aprobada): a V1 se le quitó `detalle_pedido.cantidad_bochas` (la agrega V9); con ella

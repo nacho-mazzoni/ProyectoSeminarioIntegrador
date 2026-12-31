@@ -38,7 +38,6 @@ public class PagoService {
     private final PagoRepository pagoRepository;
     private final HistorialEstadoRepository historialEstadoRepository;
     private final MercadoPagoGateway mercadoPagoGateway;
-    private final StockService stockService;
     private final EstadoPedidoRegistro estadoPedidoRegistro;
     private final String notificationUrl;
     private final String accessToken;
@@ -49,7 +48,6 @@ public class PagoService {
     public PagoService(PagoRepository pagoRepository,
                        HistorialEstadoRepository historialEstadoRepository,
                        MercadoPagoGateway mercadoPagoGateway,
-                       StockService stockService,
                        EstadoPedidoRegistro estadoPedidoRegistro,
                        @Value("${mercadopago.notification-url:}") String notificationUrl,
                        @Value("${mercadopago.access-token:}") String accessToken,
@@ -57,7 +55,6 @@ public class PagoService {
         this.pagoRepository = pagoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
         this.mercadoPagoGateway = mercadoPagoGateway;
-        this.stockService = stockService;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.notificationUrl = notificationUrl;
         this.accessToken = accessToken;
@@ -163,8 +160,9 @@ public class PagoService {
      * Processes a Mercado Pago payment notification. Status, reference and amount are always
      * read from the Mercado Pago API, never from the notification body.
      *
-     * <p>Order flow (spec): PENDIENTE -> PAGADO when approved, PENDIENTE -> RECHAZADO when
-     * rejected (stock is released). Repeated notifications are ignored.</p>
+     * <p>PENDIENTE -> PAGADO when approved. A rejected payment leaves the order PENDIENTE with its stock held: the
+     * customer may try again or send a transfer, and {@code PagoExpiracionJob} cancels it if nobody pays in time.
+     * Repeated notifications are ignored.</p>
      */
     public void procesarNotificacionMP(Long paymentId) throws MPException, MPApiException {
         // Outside the transaction: a slow Mercado Pago must not keep a database connection busy.
@@ -194,7 +192,13 @@ public class PagoService {
             return;
         }
         if (!MERCADO_PAGO.equals(pago.getMetodoPago())) {
-            log.warn("Pago MP {} referencia al pedido {} que no es de Mercado Pago", paymentId, idPedido);
+            if ("approved".equals(pagoMP.status())) {
+                // The staff had already confirmed a transfer for it: the customer paid twice.
+                log.error("Pago MP {} aprobado para el pedido {}, que se cobró por otro medio: requiere revisión/reembolso manual",
+                        paymentId, idPedido);
+            } else {
+                log.warn("Pago MP {} referencia al pedido {} que no es de Mercado Pago", paymentId, idPedido);
+            }
             return;
         }
         if ("aprobado".equals(pago.getEstadoPago())) {
@@ -207,7 +211,7 @@ public class PagoService {
             case "approved" -> aprobar(pago, pagoMP, paymentId);
             case "rejected", "cancelled" -> rechazar(pago);
             case "pending", "in_process", "authorized" -> {
-                if ("pendiente".equals(pago.getEstadoPago())) {
+                if ("pendiente".equals(pago.getEstadoPago()) || "rechazado".equals(pago.getEstadoPago())) {
                     pago.setEstadoPago("en_proceso");
                     pagoRepository.save(pago);
                 }
@@ -241,21 +245,16 @@ public class PagoService {
         registrarEstado(pedido, EstadoPedido.PAGADO, "Pago aprobado via Mercado Pago (pago #" + paymentId + ")");
     }
 
+    /** Only the payment: the order waits for another attempt, a transfer or its expiration. */
     private void rechazar(Pago pago) {
         if (!"pendiente".equals(pago.getEstadoPago()) && !"en_proceso".equals(pago.getEstadoPago())) {
             return;
         }
-        Pedido pedido = pago.getPedido();
         pago.setEstadoPago("rechazado");
         pagoRepository.save(pago);
-
-        if (EstadoPedido.PENDIENTE.name().equals(getUltimoEstado(pedido.getIdPedido()))) {
-            stockService.reponerPedido(pedido.getIdPedido());
-            registrarEstado(pedido, EstadoPedido.RECHAZADO, "Pago rechazado via Mercado Pago");
-        }
     }
 
-    /** Only called from PENDIENTE (both callers check it first). */
+    /** Only called from PENDIENTE (the caller checks it first). */
     private void registrarEstado(Pedido pedido, EstadoPedido estado, String notas) {
         estadoPedidoRegistro.registrar(pedido, EstadoPedido.PENDIENTE, estado, notas, null);
     }
@@ -304,11 +303,11 @@ public class PagoService {
                 });
     }
 
-    /** Mercado Pago payments still waiting for the buyer after the preference expired. */
+    /** Mercado Pago payments still unpaid (or rejected) after the preference expired. */
     @Transactional(readOnly = true)
     public List<Pago> findPagosMPVencidos(Instant limite) {
         return pagoRepository.findByMetodoPagoAndEstadoPagoInAndCreatedAtBefore(
-                MERCADO_PAGO, List.of("pendiente"), limite);
+                MERCADO_PAGO, List.of("pendiente", "rechazado"), limite);
     }
 
     public Optional<Pago> findByPedido(Long idPedido) {

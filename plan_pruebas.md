@@ -100,13 +100,15 @@ Lo único que no se prueba así es la pantalla de Mercado Pago; queda en la list
 | CP-E2E-06 | La API rechaza al cliente en rutas del staff | Cliente | `acceso.spec.ts` | 403 en pedidos admin, caja, gustos y jornadas; 401/403 sin token |
 | CP-E2E-07 | El administrador no compra en la tienda | Admin | `acceso.spec.ts` | El carrito lo manda al panel |
 | CP-E2E-08 | **Compra online completa**: pote con 2 sabores (el 3.º queda bloqueado), retiro, pago aprobado, en la cola: Tomar y preparar → Listo para retirar → Entregar | Cliente + Admin | `compra-online.spec.ts` | Envase descontado, historial `PENDIENTE → PAGADO → EN_PREPARACION → LISTO_PARA_RETIRO → ENTREGADO`, el cliente lo ve "Entregado" |
-| CP-E2E-09 | Pago rechazado | Cliente | `compra-online.spec.ts` | Pedido "Rechazado" y envase repuesto |
+| CP-E2E-09 | Pago rechazado | Cliente | `compra-online.spec.ts` | El pedido sigue esperando con el envase reservado; el reintento lo deja pagado |
 | CP-E2E-10 | Sin caja abierta el mostrador pide abrirla | Admin | `mostrador-caja.spec.ts` | "Abrir caja" deshabilitado hasta tipear el fondo; después aparece el POS |
 | CP-E2E-11 | Venta en efectivo con vuelto | Admin | `mostrador-caja.spec.ts` | Vuelto $200 sobre $1.000; sin elegir "Factura" o "Sin factura" no confirma; envase descontado |
 | CP-E2E-12 | Retiro y cierre de caja | Admin | `mostrador-caja.spec.ts` | Esperado = fondo + ventas − retiro; un conteo mal pide explicación y no deja cerrar; el correcto "Cuadra" y cierra |
 | CP-E2E-13 | Fichaje: empezar y terminar turno | Admin | `fichaje.spec.ts` | Terminar pide confirmación; "Seguir trabajando" no cierra |
 | CP-E2E-14 | Pago por transferencia en la web | Cliente + Admin | `transferencia-online.spec.ts` | Carrito vacío y datos para transferir; con la caja cerrada no se confirma; con la caja abierta suma a "Transferencia" |
 | CP-E2E-15 | La tienda online abre y cierra con la caja | Cliente + Admin | `tienda-cerrada.spec.ts` | Cerrar la caja: aviso, checkout deshabilitado y la API rechaza el pedido; no se abre sin caja; al abrir la caja se puede pedir; pausa durante el turno |
+| CP-E2E-18 | Pago rechazado que termina en transferencia | Cliente + Admin | `compra-online.spec.ts` | El cliente ve la cuenta; el cajero toca "Pagó por transferencia" y queda pagado en el turno |
+| CP-E2E-19 | Editar un producto con la pantalla desactualizada | Admin | `productos-stock.spec.ts` | Cambiar el precio no toca el stock; cambiar el stock avisa que hubo una venta y no guarda |
 | CP-E2E-16 | El panel entra en tablet (horizontal y vertical) y celular | Admin | `responsive.spec.ts` | Siete pantallas del panel sin desborde a lo ancho en 1180, 768 y 360 px |
 | CP-E2E-17 | La tienda entra en el celular | Cliente | `responsive.spec.ts` | Sin desborde en 360 px; en el carrito el subtotal va arriba del botón |
 
@@ -179,7 +181,7 @@ sección 8.
 | CP-07 | Carrito | Ítems con sabores y adicionales; límite de sabores | Unit + Front + E2E | `CarritoServiceTest`, `CarritoControllerTest`, `cart-utils.test.ts`, CP-E2E-08 |
 | CP-08 | Pedidos online | Armado, precios, promociones y validaciones (`ArmadoPedido`) | Unit | `PedidoServiceTest`, `PedidoServiceReglasTest` |
 | CP-09 | Pedidos online | La web no acepta efectivo, ni transferencia sin cuenta configurada | Unit | `PedidoServiceReglasTest`, `DatosTransferenciaTest` |
-| CP-10 | Pagos | Aprobado → `PAGADO`; rechazado → `RECHAZADO` y repone stock; monto distinto no aprueba; notificación repetida ignorada | Unit + E2E | `PagoServiceNotificacionTest`, CP-E2E-08/09 |
+| CP-10 | Pagos | Aprobado → `PAGADO`; rechazado → el pedido espera, y vence solo o se confirma por transferencia; monto distinto no aprueba; notificación repetida ignorada | Unit + E2E | `PagoServiceNotificacionTest`, `PagoVencidoIntegrationTest`, CP-E2E-08/09/18 |
 | CP-28 | Pagos | **Pedido que nunca se paga:** a los 35 min (30 del link de Mercado Pago + 5 de margen) se cancela solo y devuelve envases y gramos; dentro del plazo no se toca; uno pagado nunca se cancela; correrlo dos veces no repone dos veces; un pago que llega después de cancelado queda registrado para reembolso y no revive el pedido | Integ | `PagoVencidoIntegrationTest` |
 | CP-29 | Pagos | **Transferencia web:** no pasa por Mercado Pago; no se toma sin confirmar; confirmar exige la caja abierta y suma al turno una sola vez, sin tocar el efectivo esperado; cancelar repone el stock; la de ayer sigue en la cola | Integ + Front + E2E | `TransferenciaIntegrationTest`, `pedidos-utils.test.ts`, CP-E2E-14 |
 | CP-32 | Pedidos | **Tienda online:** abre y cierra con la caja y no se abre sin ella; cerrada no entran pedidos ni se toca el stock; la pausan el admin y el cajero, no el cliente; queda quién lo hizo | Integ + E2E | `TiendaOnlineIntegrationTest`, CP-E2E-15 |
@@ -188,6 +190,7 @@ sección 8.
 | CP-13 | Stock | Descuento atómico, sin sobreventa con ventas simultáneas | Unit + Integ + Carga | `StockServiceTest`, `StockServiceIntegrationTest`, `StockConcurrenciaTest`, CP-CARGA-02 |
 | CP-14 | Stock | Sabor a 0 se apaga solo y se reactiva solo si fue automático; producción, ajustes y mermas | Unit + Integ | `StockSaborServiceTest`, `StockServiceIntegrationTest`, `stock-utils.test.ts` |
 | CP-15 | Stock | Cancelar repone exactamente lo descontado (idempotente) | Integ | `StockServiceIntegrationTest`, `GustosMostradorIntegrationTest` |
+| CP-33 | Stock | **ACID:** una venta que falla o pierde la conexión no deja nada; la base rechaza stock negativo; stock = inicial + movimientos; sin lecturas sucias, bloqueos cruzados ni ediciones que pisen ventas; lo confirmado sobrevive a la caída de PostgreSQL | Integ + Script | `StockAcidTest`, `pruebas-acid/durabilidad.mjs` |
 | CP-16 | Mostrador | Venta con turno abierto, vuelto, medios de pago, sin gustos en la venta | Unit + Integ + Front + E2E | `VentaMostradorServiceTest`, `VentaMostradorIntegrationTest`, `mostrador-utils.test.ts`, CP-E2E-10/11 |
 | CP-17 | Gustos | Registrar u omitir gustos después de la venta, una sola vez | Integ + Front | `GustosMostradorIntegrationTest`, `gustos-utils.test.ts` |
 | CP-18 | Caja | Un solo turno abierto; esperado = fondo + efectivo − retiros; diferencia exige notas | Integ + Front + E2E | `TurnoCajaIntegrationTest`, `caja-utils.test.ts`, CP-E2E-12 |
@@ -198,7 +201,7 @@ sección 8.
 | CP-23 | Facturación | Receptor: B a consumidor final, A con CUIT válido, tope para identificarse; IVA incluido | Unit + Front | `ReceptorFacturaTest`, `factura-utils.test.ts` |
 | CP-24 | Fichaje | Entrada/salida, una jornada abierta, sin superposiciones, "a revisar" > 14 h, correcciones con motivo | Integ + Front + E2E | `JornadaIntegrationTest`, `jornadas-utils.test.ts`, CP-E2E-13 |
 | CP-25 | Clientes | Perfil, direcciones con zona, baja de cuenta | Unit + Ctrl | `ClienteServiceTest`, `ClienteControllerTest`, `DireccionServiceTest`, `DireccionControllerTest` |
-| CP-26 | Reportes | Ventas por canal, rankings (solo gustos cargados), dashboard | Unit | `ReporteServiceTest` |
+| CP-26 | Reportes | Ventas por canal, rankings (solo gustos cargados), dashboard; se cuentan todos los pedidos, con entregados y cancelados aparte; el día va de la apertura al cierre de la caja | Unit + Integ + Front | `ReporteServiceTest`, `ReporteZonaHorariaIntegrationTest`, `fechas.test.ts` |
 | CP-27 | Base de datos | Las migraciones corren desde una base vacía y coinciden con las entidades | Integ | `HeladeriaApplicationTests` (Flyway + `ddl-auto: validate`) |
 | CP-31 | Seguridad | Sesiones, permisos, límites y datos mal formados: un ataque nunca da un error interno ni un acceso | Integ + Script | `AtaquesIntegrationTest`, `ataques.mjs` |
 | CP-30 | Rendimiento | Tiempos de respuesta en carga normal y en hora pico; degradación sin errores al saturarse | Carga + Script | CP-CARGA-01/03/04, `latencia.mjs` |

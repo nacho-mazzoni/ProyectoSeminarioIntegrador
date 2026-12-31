@@ -15,8 +15,13 @@ public class ProductoRequest {
     @Size(max = 150, message = "El nombre admite hasta 150 caracteres")
     private String nombre;
 
-    @NotNull(message = "El stock es obligatorio") @PositiveOrZero(message = "No puede ser negativo")
+    /** Required to create. When editing, null leaves the stock alone (sales keep moving it meanwhile). */
+    @PositiveOrZero(message = "No puede ser negativo")
     private Integer stockEnvases;
+
+    /** When editing the stock: the one the person was looking at. If it changed since, nothing is saved. */
+    @PositiveOrZero(message = "No puede ser negativo")
+    private Integer stockEnvasesAnterior;
 
     @NotNull(message = "El precio es obligatorio") @Positive(message = "Debe ser un valor positivo")
     @Digits(integer = 8, fraction = 2, message = "Precio inválido")
@@ -47,6 +52,9 @@ public class ProductoRequest {
 
     public Integer getStockEnvases() { return stockEnvases; }
     public void setStockEnvases(Integer stockEnvases) { this.stockEnvases = stockEnvases; }
+
+    public Integer getStockEnvasesAnterior() { return stockEnvasesAnterior; }
+    public void setStockEnvasesAnterior(Integer stockEnvasesAnterior) { this.stockEnvasesAnterior = stockEnvasesAnterior; }
 
     public BigDecimal getPrecioBase() { return precioBase; }
     public void setPrecioBase(BigDecimal precioBase) { this.precioBase = precioBase; }
