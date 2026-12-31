@@ -29,7 +29,6 @@ class PagoServiceNotificacionTest {
     @Mock private PagoRepository pagoRepository;
     @Mock private HistorialEstadoRepository historialEstadoRepository;
     @Mock private MercadoPagoGateway gateway;
-    @Mock private StockService stockService;
     @Mock private org.springframework.context.ApplicationEventPublisher publisher;
 
     private PagoService pagoService;
@@ -37,7 +36,7 @@ class PagoServiceNotificacionTest {
 
     @BeforeEach
     void setUp() {
-        pagoService = new PagoService(pagoRepository, historialEstadoRepository, gateway, stockService,
+        pagoService = new PagoService(pagoRepository, historialEstadoRepository, gateway,
                 new EstadoPedidoRegistro(historialEstadoRepository, publisher), "", "TEST-token", 30);
 
         Pedido pedido = new Pedido();
@@ -97,28 +96,25 @@ class PagoServiceNotificacionTest {
     }
 
     @Test
-    void rechazado_pasaARechazadoYReponeStock() throws Exception {
+    void rechazado_dejaElPedidoEsperando() throws Exception {
         notificacion("rejected", "2500");
-        estadoActual("PENDIENTE");
 
         pagoService.procesarNotificacionMP(1L);
 
         assertThat(pago.getEstadoPago()).isEqualTo("rechazado");
-        verify(stockService).reponerPedido(42L);
-        ArgumentCaptor<HistorialEstado> captor = ArgumentCaptor.forClass(HistorialEstado.class);
-        verify(historialEstadoRepository).save(captor.capture());
-        assertThat(captor.getValue().getEstado()).isEqualTo("RECHAZADO");
+        verify(historialEstadoRepository, never()).save(any());
     }
 
     @Test
-    void rechazadoRepetido_noReponeStockDosVeces() throws Exception {
+    void rechazado_yDespuesAprobado_quedaPagado() throws Exception {
         pago.setEstadoPago("rechazado");
-        notificacion("rejected", "2500");
+        notificacion("approved", "2500");
+        estadoActual("PENDIENTE");
 
         pagoService.procesarNotificacionMP(1L);
 
-        verifyNoInteractions(stockService);
-        verify(historialEstadoRepository, never()).save(any());
+        assertThat(pago.getEstadoPago()).isEqualTo("aprobado");
+        verify(historialEstadoRepository).save(any());
     }
 
     @Test

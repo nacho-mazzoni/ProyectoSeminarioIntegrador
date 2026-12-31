@@ -1,9 +1,12 @@
 package com.seminario.heladeria.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 import java.time.Instant;
 
+/** Only changed columns are written: editing the name or price never overwrites the stock a sale just took. */
 @Entity
+@DynamicUpdate
 @Table(name = "sabor")
 public class Sabor {
 

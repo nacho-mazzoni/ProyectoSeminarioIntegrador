@@ -38,6 +38,7 @@ export function fijarStock(tokenAdmin, p, stock) {
   const body = {
     nombre: p.nombre,
     stockEnvases: stock,
+    stockEnvasesAnterior: stockActual(tokenAdmin, p.idProducto),
     precioBase: p.precioBase,
     maxSabores: p.maxSabores,
     maxBochas: p.maxBochas,

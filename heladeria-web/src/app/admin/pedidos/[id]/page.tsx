@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { api } from "@/services/api";
 import { formatPrice } from "@/lib/cart-utils";
 import { CONSUMIDOR_FINAL, metodoPagoLabel } from "@/lib/mostrador-utils";
-import { esperaTransferencia } from "@/lib/pedidos-utils";
+import { esperaMercadoPago, esperaTransferencia } from "@/lib/pedidos-utils";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { TicketImprimible } from "@/components/mostrador/TicketImprimible";
 import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
@@ -243,8 +243,8 @@ export default function AdminOrderDetailPage() {
                     className="shrink-0"
                      onClick={() => {
                        if (!nuevoEstado) return;
-                       const pregunta = nuevoEstado === "PAGADO" && esperaTransferencia(order)
-                         ? `¿Ya viste los ${formatPrice(order.total)} en la cuenta? Se suman a la caja abierta y no se puede deshacer.`
+                       const pregunta = nuevoEstado === "PAGADO" && (esperaTransferencia(order) || esperaMercadoPago(order))
+                         ? `¿Ya viste la transferencia de ${formatPrice(order.total)} en la cuenta? Se suman a la caja abierta y no se puede deshacer.`
                          : `¿Confirmás cambiar el estado a ${ESTADO_LABELS[nuevoEstado] ?? nuevoEstado}?`;
                        if (!confirm(pregunta)) return;
                         if (nuevoEstado === "CANCELADO" && !motivo.trim()) {

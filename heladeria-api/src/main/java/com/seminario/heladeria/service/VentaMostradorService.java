@@ -15,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.*;
 
 /**
@@ -34,6 +33,7 @@ public class VentaMostradorService {
     private final PedidoService pedidoService;
     private final TurnoCajaService turnoCajaService;
     private final FacturacionService facturacionService;
+    private final DiaDeCaja diaDeCaja;
 
     public VentaMostradorService(PedidoRepository pedidoRepository,
                                  EstadoPedidoRegistro estadoPedidoRegistro,
@@ -41,7 +41,8 @@ public class VentaMostradorService {
                                  PagoService pagoService,
                                  PedidoService pedidoService,
                                  TurnoCajaService turnoCajaService,
-                                 FacturacionService facturacionService) {
+                                 FacturacionService facturacionService,
+                                 DiaDeCaja diaDeCaja) {
         this.pedidoRepository = pedidoRepository;
         this.estadoPedidoRegistro = estadoPedidoRegistro;
         this.armadoPedido = armadoPedido;
@@ -49,6 +50,7 @@ public class VentaMostradorService {
         this.pedidoService = pedidoService;
         this.turnoCajaService = turnoCajaService;
         this.facturacionService = facturacionService;
+        this.diaDeCaja = diaDeCaja;
     }
 
     /**
@@ -122,10 +124,9 @@ public class VentaMostradorService {
     /** Same, optionally limited to one cash shift ({@code idTurno} wins over the date). */
     @Transactional(readOnly = true)
     public ResumenCajaResponse resumenDelDia(LocalDate fecha, Long idTurno) {
-        LocalDate dia = fecha != null ? fecha : LocalDate.now();
-        ZoneId zona = ZoneId.systemDefault();
-        Instant desde = dia.atStartOfDay(zona).toInstant();
-        Instant hasta = dia.plusDays(1).atStartOfDay(zona).toInstant();
+        LocalDate dia = fecha != null ? fecha : diaDeCaja.actual();
+        Instant desde = diaDeCaja.inicio(dia);
+        Instant hasta = diaDeCaja.inicio(dia.plusDays(1));
 
         List<Pedido> pedidos = idTurno != null
                 ? pedidoRepository.findByTurnoIdTurnoOrderByFechaDesc(idTurno)

@@ -43,6 +43,17 @@ export async function stockEnvases(request: APIRequestContext, idProducto: numbe
   return (await res.json()).stockEnvases;
 }
 
+/** Orders one "Pote 1/2 Kg" through the API, to be paid with Mercado Pago. */
+export async function pedirConMercadoPago(request: APIRequestContext, idProducto: number): Promise<number> {
+  const res = await request.post(`${API_URL}/pedidos`, {
+    headers: auth(await token(request, "cliente")),
+    data: { metodoEntrega: "retiro", metodoPago: "mercado_pago", detalles: [{ idProducto, cantidad: 1, idsSabor: [1] }] },
+  });
+  expect(res.ok(), await res.text()).toBeTruthy();
+  const body = await res.json();
+  return body.idPedido ?? body.pedido?.idPedido;
+}
+
 /**
  * What Mercado Pago does when a payment ends: it calls the webhook. The e2e profile's simulated gateway
  * reads payment id N as "order N approved" and -N as "order N rejected".

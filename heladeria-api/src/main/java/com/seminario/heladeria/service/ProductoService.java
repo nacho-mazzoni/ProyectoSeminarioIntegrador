@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 
@@ -133,6 +134,9 @@ public class ProductoService {
 
     @Transactional
     public ProductoResponse crearProducto(ProductoRequest request) {
+        if (request.getStockEnvases() == null) {
+            throw new BusinessRuleException("El stock es obligatorio");
+        }
         Categoria categoria = categoriaRepository.findById(request.getIdCategoria())
                 .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
 
@@ -161,15 +165,36 @@ public class ProductoService {
         return ProductoResponse.from(productoRepository.save(producto));
     }
 
+    /**
+     * Changes the stock only if the person typed another number, and only if it is still the one they saw: a sale made
+     * meanwhile is never overwritten. Runs before loading the product, which then reads the new value.
+     */
+    private void cambiarStock(Long id, ProductoRequest request) {
+        Integer nuevo = request.getStockEnvases();
+        Integer visto = request.getStockEnvasesAnterior();
+        if (nuevo == null || nuevo.equals(visto)) {
+            return;
+        }
+        if (visto == null) {
+            throw new BusinessRuleException("Para cambiar el stock indicá también el que había (stockEnvasesAnterior)");
+        }
+        if (productoRepository.cambiarStock(id, visto, nuevo, Instant.now()) == 0) {
+            int actual = productoRepository.findById(id)
+                    .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado")).getStockEnvases();
+            throw new BusinessRuleException("El stock cambió mientras editabas: había " + visto + " y ahora hay " + actual
+                    + ". No se guardó nada: revisalo y volvé a guardar");
+        }
+    }
+
     @Transactional
     public ProductoResponse actualizarProducto(Long id, ProductoRequest request) {
+        cambiarStock(id, request);
         Producto producto = productoRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Producto no encontrado"));
         Categoria categoria = categoriaRepository.findById(request.getIdCategoria())
                 .orElseThrow(() -> new ResourceNotFoundException("Categoría no encontrada"));
 
         producto.setNombre(request.getNombre());
-        producto.setStockEnvases(request.getStockEnvases());
         producto.setPrecioBase(request.getPrecioBase());
         producto.setMaxSabores(request.getMaxSabores());
         conservarConsumo(producto, request);

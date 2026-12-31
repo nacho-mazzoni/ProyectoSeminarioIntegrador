@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel, CONSUMIDOR_FINAL, etiquetaBochas } from "@/lib/mostrador-utils";
-import { esperaTransferencia, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { esperaMercadoPago, esperaTransferencia, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import { nombreCorto } from "@/lib/avisos-utils";
 import type { PedidoResponse } from "@/lib/types";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
@@ -44,6 +44,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
   // Taking a paid order already moves it to "en preparación": one button instead of two.
   const accion = tomable && estado === "PAGADO" ? null : siguienteAccion(pedido);
   const transferencia = esperaTransferencia(pedido);
+  const mercadoPago = esperaMercadoPago(pedido);
   const delivery = pedido.metodoEntrega.toLowerCase() === "delivery";
 
   return (
@@ -143,7 +144,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
               </Button>
             </div>
           </div>
-        ) : transferencia && confirmandoPago ? (
+        ) : (transferencia || mercadoPago) && confirmandoPago ? (
           <div className="space-y-3">
             <p className="text-sm">
               ¿Ya viste los <strong className="tabular-nums">{formatPrice(pedido.total)}</strong> en la cuenta? El pedido pasa a pagado y el
@@ -161,6 +162,17 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 Confirmar transferencia
               </Button>
             )}
+            {mercadoPago && (
+              <>
+                <p className="text-sm text-muted-foreground">
+                  {pedido.estadoPago === "rechazado" ? "Mercado Pago rechazó el pago." : "Todavía no pagó en Mercado Pago."} Si no
+                  paga a tiempo, se cancela solo.
+                </p>
+                <Button variant="outline" className="w-full" disabled={procesando} onClick={() => setConfirmandoPago(true)}>
+                  Pagó por transferencia
+                </Button>
+              </>
+            )}
             {tomable && (
               <Button size="lg" className="h-12 w-full text-base" loading={procesando} onClick={() => onTomar!(pedido)}>
                 {estado === "PAGADO" ? "Tomar y preparar" : "Tomar pedido"}
@@ -172,7 +184,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 {accion.etiqueta}
               </Button>
             )}
-            {estado === "PENDIENTE" && !transferencia && (
+            {estado === "PENDIENTE" && !transferencia && !mercadoPago && (
               <Button variant="outline" className="w-full" disabled={procesando} onClick={() => onCambiarEstado(pedido, "PAGADO")}>
                 Confirmar pago manualmente
               </Button>

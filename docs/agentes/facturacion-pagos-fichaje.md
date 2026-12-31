@@ -56,6 +56,11 @@ empresas). Falta la Parte 5: certificado y punto de venta de producción.
 - **Confirmar** es pasar el pedido a `PAGADO` (`TransferenciaService`): exige la caja abierta, aprueba el pago y pone
   `pedido.id_turno`, así suma a "Transferencia" del turno y no al efectivo esperado. `PagoService.bloquear` evita que
   se confirme y se cancele a la vez. Las de días anteriores siguen en la cola hasta terminar (`findAdminPedidos`).
+- **Pago rechazado por Mercado Pago:** el pago queda `rechazado` y el pedido sigue `PENDIENTE`, con el stock reservado. El
+  cliente puede reintentar con el mismo link (`initPoint`) o transferir; `PagoExpiracionJob` lo cancela a los 35 min.
+- **Mercado Pago que terminó en transferencia:** el mismo `TransferenciaService` confirma un pedido de Mercado Pago sin pagar
+  (botón "Pagó por transferencia"): el pago pasa a `transferencia` y entra en el turno. Si después llega un pago aprobado
+  de Mercado Pago, queda un error en el log: el cliente pagó dos veces y hay que devolverle uno.
 - Cancelar un pedido con la transferencia ya confirmada no devuelve la plata ni la resta de la caja: se arregla a mano.
 - El mostrador sigue con efectivo, débito, crédito y transferencia.
 

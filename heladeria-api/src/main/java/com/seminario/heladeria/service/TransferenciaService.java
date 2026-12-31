@@ -12,8 +12,12 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
-/** A person confirms that the transfer of a web order arrived: it is paid and joins the open cash shift. */
+/**
+ * A person confirms that the transfer of a web order arrived: it is paid and joins the open cash shift. Also for an
+ * order that started with Mercado Pago and was never paid there: the customer sent a transfer instead.
+ */
 @Slf4j
 @Service
 public class TransferenciaService {
@@ -38,16 +42,19 @@ public class TransferenciaService {
     public void confirmar(Pedido pedido, Usuario operador) {
         Pago pago = pagoRepository.findForUpdateByPedidoIdPedido(pedido.getIdPedido())
                 .orElseThrow(() -> new BusinessRuleException("El pedido no tiene un pago registrado"));
-        if (!"pendiente".equals(pago.getEstadoPago())) {
+        boolean eraMercadoPago = PagoService.MERCADO_PAGO.equals(pago.getMetodoPago());
+        if (!"pendiente".equals(pago.getEstadoPago())
+                && !(eraMercadoPago && List.of("rechazado", "en_proceso").contains(pago.getEstadoPago()))) {
             throw new BusinessRuleException("La transferencia ya no está pendiente");
         }
         pedido.setTurno(turnoCajaService.turnoAbierto("Abrí la caja antes de confirmar la transferencia"));
+        pago.setMetodoPago(PagoService.TRANSFERENCIA);
         pago.setEstadoPago("aprobado");
         pago.setFechaPago(Instant.now());
         pago.setMontoRecibido(pago.getMonto());
         pagoRepository.save(pago);
         estadoPedidoRegistro.registrar(pedido, EstadoPedido.PENDIENTE, EstadoPedido.PAGADO,
-                "Transferencia confirmada", operador);
+                eraMercadoPago ? "Transferencia confirmada (iba a pagar con Mercado Pago)" : "Transferencia confirmada", operador);
         log.info("Transferencia del pedido {} (${}) confirmada por {}", pedido.getIdPedido(), pago.getMonto(),
                 operador == null ? "?" : operador.getEmail());
     }

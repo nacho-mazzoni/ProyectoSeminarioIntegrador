@@ -29,9 +29,9 @@ public class ReporteController {
 
     @GetMapping("/pedidos")
     public ResponseEntity<ReportePedidosResponse> pedidos(
-             @RequestParam(required = false) String periodo,
-             @RequestParam(defaultValue = "#{T(java.time.Instant).now().minus(30, T(java.time.temporal.ChronoUnit).DAYS)}") Instant desde,
-            @RequestParam(defaultValue = "#{T(java.time.Instant).now()}") Instant hasta,
+            @RequestParam(required = false) String periodo,
+            @RequestParam(required = false) Instant desde,
+            @RequestParam(required = false) Instant hasta,
             @RequestParam(required = false) String canal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
@@ -45,8 +45,6 @@ public class ReporteController {
             @RequestParam(required = false) Instant desde,
             @RequestParam(required = false) Instant hasta,
             @RequestParam(required = false) String canal) {
-        if (desde == null) desde = Instant.now().minus(java.time.Duration.ofDays(30));
-        if (hasta == null) hasta = Instant.now();
         var rango = reporteService.rango(periodo, desde, hasta);
         return ResponseEntity.ok(reporteService.getIngresos(rango.desde(), rango.hasta(), CanalVenta.parseFiltro(canal)));
     }
