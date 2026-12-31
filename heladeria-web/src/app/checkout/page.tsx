@@ -46,7 +46,8 @@ export default function CheckoutPage() {
   const [whatsapp, setWhatsapp] = useState("");
   const [aceptaWhatsapp, setAceptaWhatsapp] = useState(false);
   const { data: avisosConfig } = useQuery({ queryKey: ["avisos-config"], queryFn: api.avisos.config, staleTime: 30 * 60_000 });
-  const pideWhatsapp = !!user && !user.telefonoWhatsapp;
+  // Checks the phone as typed: accounts older than the WhatsApp alerts have it without its E.164 form.
+  const pideWhatsapp = !!user && !user.telefono;
 
   useEffect(() => {
     if (isReady) {
