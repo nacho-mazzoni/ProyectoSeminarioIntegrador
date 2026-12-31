@@ -1,5 +1,6 @@
 package com.seminario.heladeria.service;
 
+import com.seminario.heladeria.config.ZonaHoraria;
 import com.seminario.heladeria.dto.request.*;
 import com.seminario.heladeria.dto.response.*;
 import com.seminario.heladeria.entity.*;
@@ -15,7 +16,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +39,7 @@ public class AdminService {
     private final ApplicationEventPublisher eventPublisher;
     private final PagoService pagoService;
     private final TransferenciaService transferenciaService;
+    private final DiaDeCaja diaDeCaja;
 
     public AdminService(ProductoRepository productoRepository,
                         PedidoRepository pedidoRepository,
@@ -54,7 +55,8 @@ public class AdminService {
                         EstadoPedidoRegistro estadoPedidoRegistro,
                         ApplicationEventPublisher eventPublisher,
                         PagoService pagoService,
-                        TransferenciaService transferenciaService) {
+                        TransferenciaService transferenciaService,
+                        DiaDeCaja diaDeCaja) {
         this.productoRepository = productoRepository;
         this.pedidoRepository = pedidoRepository;
         this.historialEstadoRepository = historialEstadoRepository;
@@ -70,6 +72,7 @@ public class AdminService {
         this.eventPublisher = eventPublisher;
         this.pagoService = pagoService;
         this.transferenciaService = transferenciaService;
+        this.diaDeCaja = diaDeCaja;
     }
 
     @Transactional(readOnly = true)
@@ -79,7 +82,8 @@ public class AdminService {
 
         stats.setTotalProductos(productoRepository.count());
         stats.setTotalUsuarios(usuarioRepository.count());
-        stats.setIngresosMes(pedidoRepository.sumIngresosMesActual(filtroCanal));
+        stats.setIngresosMes(pedidoRepository.sumIngresosDesde(
+                diaDeCaja.inicio(diaDeCaja.actual().withDayOfMonth(1)), filtroCanal));
 
         // One pass over the history gives every count.
         List<DashboardStatsResponse.EstadoCount> pedidosPorEstado = new ArrayList<>();
@@ -90,7 +94,9 @@ public class AdminService {
             ));
         }
         stats.setPedidosPorEstado(pedidosPorEstado);
-        stats.setTotalPedidos(contar(pedidosPorEstado, "ENTREGADO"));
+        stats.setTotalPedidos(pedidosPorEstado.stream().mapToLong(DashboardStatsResponse.EstadoCount::getCantidad).sum());
+        stats.setPedidosEntregados(contar(pedidosPorEstado, "ENTREGADO"));
+        stats.setPedidosCancelados(contar(pedidosPorEstado, "CANCELADO") + contar(pedidosPorEstado, "RECHAZADO"));
         stats.setPedidosPendientes(contar(pedidosPorEstado, "PENDIENTE"));
 
         List<DashboardStatsResponse.ProductoVendido> productosMasVendidos = new ArrayList<>();
@@ -115,11 +121,12 @@ public class AdminService {
                 .mapToLong(DashboardStatsResponse.EstadoCount::getCantidad).sum();
     }
 
+    /** Orders of the current business day: after midnight, with the till open, the queue does not lose any. */
     @Transactional(readOnly = true)
     public List<PedidoResponse> listarPedidos(String estado, CanalVenta canal) {
-        LocalDate hoy = LocalDate.now();
-        Instant desde = hoy.atStartOfDay(ZoneId.systemDefault()).toInstant();
-        Instant hasta = hoy.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        LocalDate hoy = diaDeCaja.actual();
+        Instant desde = diaDeCaja.inicio(hoy);
+        Instant hasta = diaDeCaja.inicio(hoy.plusDays(1));
         String filtro = estado == null || estado.isBlank() ? null : EstadoPedido.parse(estado).name();
         return pedidoService.buildResponses(
                 pedidoRepository.findAdminPedidos(desde, hasta, filtro, CanalVenta.nombreOrNull(canal)));
@@ -160,7 +167,10 @@ public class AdminService {
             pagoService.cerrarTransferenciaPendiente(id, "rechazado");
         }
 
-        if (nuevo == EstadoPedido.PAGADO && PagoService.TRANSFERENCIA.equals(pedidoService.metodoPago(id))) {
+        // Also a Mercado Pago order still unpaid (or rejected) whose customer ended up sending a transfer.
+        String metodoPago = pedidoService.metodoPago(id);
+        if (nuevo == EstadoPedido.PAGADO
+                && (PagoService.TRANSFERENCIA.equals(metodoPago) || PagoService.MERCADO_PAGO.equals(metodoPago))) {
             transferenciaService.confirmar(pedido, operador);
             return pedidoService.buildResponse(pedido);
         }
@@ -265,10 +275,10 @@ public class AdminService {
     @Transactional(readOnly = true)
     public List<IngresoMensualResponse> getIngresosMensuales(int meses, CanalVenta canal) {
         int clamped = Math.max(3, Math.min(12, meses));
-        LocalDate to = LocalDate.now();
+        LocalDate to = diaDeCaja.actual();
         LocalDate from = to.minusMonths(clamped - 1).withDayOfMonth(1);
-        Instant desde = from.atStartOfDay(ZoneId.systemDefault()).toInstant();
-        Instant hasta = to.withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Instant desde = from.atStartOfDay(ZonaHoraria.ARGENTINA).toInstant();
+        Instant hasta = to.withDayOfMonth(1).atStartOfDay(ZonaHoraria.ARGENTINA).toInstant();
 
         List<Object[]> rows = pedidoRepository.sumIngresosPorMes(desde, hasta, CanalVenta.nombreOrNull(canal));
         List<IngresoMensualResponse> result = new ArrayList<>();

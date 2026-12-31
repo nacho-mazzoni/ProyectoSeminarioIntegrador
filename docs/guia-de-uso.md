@@ -56,6 +56,9 @@ que hablar con el local. Cancelar no devuelve la plata sola: la devolución la h
 
    El aviso del cliente no prueba que haya pagado: siempre hay que mirar la cuenta.
 
+   Si Mercado Pago le rechazó el pago, el pedido queda esperando unos 35 minutos y después se cancela solo. Si en ese
+   tiempo manda el comprobante de una transferencia, abre el pedido y toca **Pagó por transferencia**.
+
 **Si hay demasiado trabajo:** tocando **Web abierta** (arriba) → **Cerrar tienda** se frenan los pedidos de la web sin
 cerrar la caja. Se reanudan igual, con **Abrir tienda**.
 
@@ -74,8 +77,8 @@ Puede hacer todo lo del cajero y además:
 
 | Quiere… | Va a… | Qué tiene que saber |
 |---|---|---|
-| Ver cómo va el negocio | **Dashboard** | Ventas, lo más vendido y sabores por acabarse. Los ingresos cuentan pedidos entregados |
-| Cambiar un precio o pausar un producto | **Productos** | El precio se cambia tocándolo en la lista. Los pedidos ya hechos conservan el suyo |
+| Ver cómo va el negocio | **Dashboard** | Ventas, lo más vendido y sabores por acabarse. El día empieza cuando se abre la caja y termina cuando se cierra, aunque pase la medianoche. Los ingresos cuentan pedidos entregados; "Pedidos realizados" cuenta todos y separa entregados y cancelados |
+| Cambiar un precio o pausar un producto | **Productos** | El precio se cambia tocándolo en la lista. Los pedidos ya hechos conservan el suyo. Si cambias el stock y justo se vendió uno, el sistema avisa y no guarda: revisa el número y vuelve a guardar |
 | Cargar helado producido | **Sabores** → producción | Se carga en baldes. Un sabor agotado se apaga solo y vuelve al cargar producción |
 | Anotar una pérdida | **Sabores** → merma | Pide el motivo y queda en el historial |
 | Crear un sabor | **Sabores** | Elige color, vetas, fruta o chips, con vista previa de la tienda |

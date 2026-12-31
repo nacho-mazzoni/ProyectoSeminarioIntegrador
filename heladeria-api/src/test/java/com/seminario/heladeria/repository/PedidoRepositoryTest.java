@@ -51,19 +51,21 @@ class PedidoRepositoryTest {
     }
 
     @Test
-    void sumIngresosMesActual_shouldOnlyCountEntregadoOrders() {
+    void sumIngresosDesde_shouldOnlyCountEntregadoOrders() {
         // Seed: pedido 1 PENDIENTE (5000), pedido 2 ENTREGADO (2400)
-        BigDecimal ingresos = pedidoRepository.sumIngresosMesActual(null);
+        BigDecimal ingresos = pedidoRepository.sumIngresosDesde(
+                LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant(), null);
 
         assertThat(ingresos).isEqualByComparingTo(new BigDecimal("2400.00"));
     }
 
     @Test
-    void sumIngresosMesActual_shouldReturnZeroWhenNoEntregadoOrders() {
+    void sumIngresosDesde_shouldReturnZeroWhenNoEntregadoOrders() {
         // This month's ENTREGADO orders are counted; if none, returns 0
         // The seed has pedido 2 ENTREGADO 3 days ago (current month), so it returns 2400.
         // We verify it doesn't count PENDIENTE (pedido 1 = 5000).
-        BigDecimal ingresos = pedidoRepository.sumIngresosMesActual(null);
+        BigDecimal ingresos = pedidoRepository.sumIngresosDesde(
+                LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant(), null);
 
         assertThat(ingresos).isNotEqualByComparingTo(new BigDecimal("5000.00"));
         assertThat(ingresos).isNotEqualByComparingTo(new BigDecimal("7400.00"));

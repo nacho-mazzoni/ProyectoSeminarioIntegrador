@@ -362,6 +362,9 @@ export const api = {
       getAuth<ReporteDashboardResponse>(`/admin/reportes/dashboard${query({ canal })}`),
     ingresos: (desde?: string, hasta?: string, canal?: CanalVenta) =>
       getAuth<ReporteIngresosResponse>(`/admin/reportes/ingresos${query({ desde, hasta, canal })}`),
+    /** The current business day: from the opening of the till to its close, even after midnight. */
+    ingresosDelDia: (canal?: CanalVenta) =>
+      getAuth<ReporteIngresosResponse>(`/admin/reportes/ingresos${query({ periodo: "dia", canal })}`),
   },
   /** Turnos de caja: los importes siempre los tipea la persona. */
   /** Staff time clock (server time). */

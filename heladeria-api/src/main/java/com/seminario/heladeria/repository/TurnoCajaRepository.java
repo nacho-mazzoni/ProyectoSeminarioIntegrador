@@ -16,6 +16,11 @@ public interface TurnoCajaRepository extends JpaRepository<TurnoCaja, Long> {
     /** Plain read of the open shift (there is at most one). */
     Optional<TurnoCaja> findFirstByFechaCierreIsNull();
 
+    /** For {@code DiaDeCaja}. */
+    Optional<TurnoCaja> findFirstByOrderByFechaAperturaDesc();
+    Optional<TurnoCaja> findFirstByFechaAperturaGreaterThanEqualOrderByFechaAperturaAsc(Instant desde);
+    boolean existsByFechaAperturaBefore(Instant limite);
+
     /**
      * Open shift locked FOR SHARE: sales hold it while they are written, so closing (which locks it FOR UPDATE)
      * waits for the sales in flight and a sale never lands in a shift that was just counted.

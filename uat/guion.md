@@ -16,7 +16,7 @@ Primero el cajero hace **J1** (abrir la caja): la tienda online solo recibe pedi
 | C4 | Armar un cucurucho con bochas extra y un adicional | El total es el mismo que cobrarían en el local | |
 | C5 | Pedir con envío y un código de promoción | Suma el costo de la zona y descuenta bien | |
 | C6 | Aprobar el pago | "Mis pedidos" lo muestra pagado y el carrito queda vacío | |
-| C7 | Hacer otro pedido y rechazar el pago | Queda rechazado, el stock vuelve y el carrito se conserva | |
+| C7 | Hacer otro pedido y rechazar el pago | El pedido queda esperando y se puede reintentar; si no se paga, se cancela solo a los 35 minutos y el stock vuelve | |
 | C8 | Hacer un pedido eligiendo "Transferencia bancaria" | Muestra el total, los datos de la cuenta, el botón "Ya transferí" y el de WhatsApp con el número de pedido; el carrito queda vacío. Al tocar "Ya transferí", suena en el mostrador y llega a Telegram | |
 | C9 | Repetir C3 y C6 con la ventana angosta (celular) | Se puede comprar sin problemas | |
 

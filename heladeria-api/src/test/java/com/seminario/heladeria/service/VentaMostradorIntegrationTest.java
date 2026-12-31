@@ -114,11 +114,12 @@ class VentaMostradorIntegrationTest {
         assertThat(productoRepository.findById(3L).orElseThrow().getStockEnvases()).isEqualTo(18);
 
         // Seed: order 2 is ONLINE, delivered this month for $2400.
-        assertThat(pedidoRepository.countPedidosEntregados(null)).isEqualTo(2);
-        assertThat(pedidoRepository.countPedidosEntregados("MOSTRADOR")).isEqualTo(1);
-        assertThat(pedidoRepository.countPedidosEntregados("ONLINE")).isEqualTo(1);
-        assertThat(pedidoRepository.sumIngresosMesActual("MOSTRADOR")).isEqualByComparingTo("1600.00");
-        assertThat(pedidoRepository.sumIngresosMesActual("ONLINE")).isEqualByComparingTo("2400.00");
+        assertThat(historialEstadoRepository.countByUltimoEstado("ENTREGADO", null)).isEqualTo(2);
+        assertThat(historialEstadoRepository.countByUltimoEstado("ENTREGADO", "ONLINE")).isEqualTo(1);
+        assertThat(pedidoRepository.sumIngresosDesde(
+                LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant(), "MOSTRADOR")).isEqualByComparingTo("1600.00");
+        assertThat(pedidoRepository.sumIngresosDesde(
+                LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant(), "ONLINE")).isEqualByComparingTo("2400.00");
         assertThat(historialEstadoRepository.countByUltimoEstado("ENTREGADO", "MOSTRADOR")).isEqualTo(1);
         assertThat(pedidoRepository.findProductosMasVendidos("MOSTRADOR"))
                 .singleElement()

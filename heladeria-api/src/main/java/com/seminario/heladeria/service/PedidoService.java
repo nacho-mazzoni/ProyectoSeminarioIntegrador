@@ -136,7 +136,7 @@ public class PedidoService {
             pagoService.marcarCancelado(pago);
             return true;
         }
-        if (EstadoPedido.CANCELADO.name().equals(estadoActual)) {
+        if (EstadoPedido.CANCELADO.name().equals(estadoActual) || EstadoPedido.RECHAZADO.name().equals(estadoActual)) {
             pagoService.marcarCancelado(pago);
         }
         return false;

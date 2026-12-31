@@ -13,7 +13,8 @@
   Los gustos se cargan **después** (ver "Gustos del mostrador").
 - `ArmadoPedido` concentra las reglas de armado (detalles, precios, sabores/bochas, stock) para ambos canales: no duplicarlas.
 - `POST /api/mostrador/ventas` (CAJERO, ADMINISTRADOR): la venta nace `ENTREGADO` con pago `aprobado` y **exige un turno de caja abierto** (queda en `pedido.id_turno`). `GET /api/mostrador/ventas/resumen?fecha=&idTurno=` alimenta `/admin/caja`.
-- Reportes y dashboard aceptan `?canal=ONLINE|MOSTRADOR` (sin parámetro = todos).
+- Reportes y dashboard aceptan `?canal=ONLINE|MOSTRADOR` (sin parámetro = todos). `/reportes/ingresos`: `cantidadVentas` (entregadas,
+  por fecha de entrega) y `cantidadPedidos` = todos los realizados, con `pedidosEntregados` y `pedidosCancelados`.
 - El cajero entra a `/admin/mostrador` al iniciar sesión (`staffHome()` en `lib/utils.ts`).
 - POS (`/admin/mostrador`): sin scroll de página; categorías con `F1–F8`, `/` busca, `1–9` cantidad de la última línea, `+`/`−`, `Backspace` quita, `Ctrl+Z` deshace, `Enter` cobra, `Esc` cancela; en el cobro `F1–F4` eligen el medio. Si no hay turno abierto muestra la apertura de caja.
 - POS por tamaño: desde 768 px, productos y ticket lado a lado sin scroll de página (el alto descuenta la barra del rol);

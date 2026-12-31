@@ -65,6 +65,7 @@ class ProductoServiceTest {
         ProductoRequest request = new ProductoRequest();
         request.setNombre("Pote 2 Kg");
         request.setStockEnvases(10);
+        request.setStockEnvasesAnterior(10); // ignored when creating
         request.setPrecioBase(new BigDecimal("8000.00"));
         request.setMaxSabores(4);
         request.setIdCategoria(1L);
@@ -131,6 +132,7 @@ class ProductoServiceTest {
         ProductoRequest request = new ProductoRequest();
         request.setNombre("Producto Actualizado");
         request.setStockEnvases(20);
+        request.setStockEnvasesAnterior(10);
         request.setPrecioBase(new BigDecimal("5000.00"));
         request.setMaxSabores(1); // Helado Palito requires flavours
         request.setIdCategoria(2L);
@@ -140,6 +142,32 @@ class ProductoServiceTest {
         assertThat(result.getNombre()).isEqualTo("Producto Actualizado");
         assertThat(result.getStockEnvases()).isEqualTo(20);
         assertThat(result.getCategoria().getNombre()).isEqualTo("Helado Palito");
+    }
+
+    @Test
+    void actualizarProducto_sinTocarElStock_loDejaComoEsta() {
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(500);
+        request.setStockEnvases(null);
+        assertThat(productoService.actualizarProducto(1L, request).getStockEnvases()).isEqualTo(10);
+
+        // The same number the person was looking at: they did not change it.
+        request.setStockEnvases(50);
+        request.setStockEnvasesAnterior(50);
+        assertThat(productoService.actualizarProducto(1L, request).getStockEnvases()).isEqualTo(10);
+    }
+
+    @Test
+    void actualizarProducto_siElStockCambioMientrasTanto_avisaYNoGuardaNada() {
+        ProductoRequest request = requestPote();
+        request.setGramosPorUnidad(500);
+        request.setStockEnvases(30);
+        request.setStockEnvasesAnterior(12); // there were 12 on screen; now there are 10
+        assertThatThrownBy(() -> productoService.actualizarProducto(1L, request))
+                .hasMessageContaining("había 12 y ahora hay 10");
+
+        request.setStockEnvasesAnterior(null);
+        assertThatThrownBy(() -> productoService.actualizarProducto(1L, request)).hasMessageContaining("stockEnvasesAnterior");
     }
 
     private Long crearPote() {
