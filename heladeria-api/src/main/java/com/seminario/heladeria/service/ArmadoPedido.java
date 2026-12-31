@@ -28,6 +28,7 @@ public class ArmadoPedido {
     /** Together they keep every sum of units and grams far from the limit of an int. */
     public static final int MAX_LINEAS = 100;
     public static final int MAX_CANTIDAD = 1000;
+    private static final String SIN_HELADO = "Los adicionales van con un pote, un cucurucho o un vasito";
 
     private final ProductoRepository productoRepository;
     private final SaborRepository saborRepository;
@@ -65,6 +66,7 @@ public class ArmadoPedido {
         for (PedidoRequest.DetalleRequest detReq : detalles) {
             subtotal = subtotal.add(construirDetalle(pedido, detReq));
         }
+        validarAdicionales(detalles);
         stockService.descontar(pedido, detalles);
         return subtotal;
     }
@@ -83,6 +85,9 @@ public class ArmadoPedido {
 
     /** Validates and saves one order line. Returns its subtotal (unit price x quantity). */
     private BigDecimal construirDetalle(Pedido pedido, PedidoRequest.DetalleRequest detReq) {
+        if (detReq.getIdAdicional() != null) {
+            return construirDetalleAdicional(pedido, detReq);
+        }
         if (detReq.getIdProducto() == null) {
             throw new BusinessRuleException("El producto es obligatorio");
         }
@@ -94,12 +99,7 @@ public class ArmadoPedido {
         if (!Boolean.TRUE.equals(producto.getActivo())) {
             throw new BusinessRuleException("El producto no está disponible: " + producto.getNombre());
         }
-        if (detReq.getCantidad() == null || detReq.getCantidad() <= 0) {
-            throw new BusinessRuleException("La cantidad debe ser positiva");
-        }
-        if (detReq.getCantidad() > MAX_CANTIDAD) {
-            throw new BusinessRuleException("Se pueden pedir hasta " + MAX_CANTIDAD + " unidades por producto");
-        }
+        validarCantidad(detReq.getCantidad());
 
         List<Long> idsSabor = detReq.getIdsSabor() != null ? detReq.getIdsSabor() : List.of();
         List<Long> idsAdicional = detReq.getIdsAdicional() != null ? detReq.getIdsAdicional() : List.of();
@@ -135,14 +135,13 @@ public class ArmadoPedido {
         }
         detalle.setSabores(sabores);
 
+        if (!idsAdicional.isEmpty() && !admiteAdicionales(producto)) {
+            throw new BusinessRuleException(SIN_HELADO);
+        }
         BigDecimal precioAdicionales = BigDecimal.ZERO;
         Set<DetallePedidoAdicional> adicionales = new HashSet<>();
         for (Long idAdicional : idsAdicional) {
-            Adicional adic = adicionalRepository.findById(idAdicional)
-                    .orElseThrow(() -> new ResourceNotFoundException("Adicional no encontrado: " + idAdicional));
-            if (!Boolean.TRUE.equals(adic.getDisponible())) {
-                throw new BusinessRuleException("El adicional no está disponible: " + adic.getNombre());
-            }
+            Adicional adic = adicionalDisponible(idAdicional);
             if (adic.getPrecioExtra() != null) {
                 precioAdicionales = precioAdicionales.add(adic.getPrecioExtra());
             }
@@ -159,6 +158,62 @@ public class ArmadoPedido {
         detallePedidoRepository.save(detalle);
 
         return precioUnitario.multiply(BigDecimal.valueOf(detReq.getCantidad()));
+    }
+
+    /** Potes, cones and cups: the products with loose ice cream. Must match cart-utils.ts. */
+    static boolean admiteAdicionales(Producto producto) {
+        return StockService.consumeSabores(producto);
+    }
+
+    /** Add-ons are never sold alone: the order needs a product that takes them. */
+    private void validarAdicionales(List<PedidoRequest.DetalleRequest> detalles) {
+        boolean lleva = detalles.stream().anyMatch(d -> d.getIdAdicional() != null);
+        if (lleva && detalles.stream()
+                .filter(d -> d.getIdProducto() != null)
+                .noneMatch(d -> productoRepository.findById(d.getIdProducto()).map(ArmadoPedido::admiteAdicionales).orElse(false))) {
+            throw new BusinessRuleException(SIN_HELADO);
+        }
+    }
+
+    /** An add-on sold as its own line: no flavours, no scoops and no stock to discount. */
+    private BigDecimal construirDetalleAdicional(Pedido pedido, PedidoRequest.DetalleRequest detReq) {
+        if (detReq.getIdProducto() != null || tiene(detReq.getIdsSabor()) || tiene(detReq.getIdsAdicional())
+                || detReq.getCantidadBochas() != null) {
+            throw new BusinessRuleException("Un adicional va en su propia línea del pedido");
+        }
+        validarCantidad(detReq.getCantidad());
+        Adicional adicional = adicionalDisponible(detReq.getIdAdicional());
+
+        DetallePedido detalle = new DetallePedido();
+        detalle.setCantidad(detReq.getCantidad());
+        detalle.setPedido(pedido);
+        detalle.setAdicional(adicional);
+        detalle.setPrecioUnitHist(adicional.getPrecioExtra());
+        detallePedidoRepository.save(detalle);
+
+        return adicional.getPrecioExtra().multiply(BigDecimal.valueOf(detReq.getCantidad()));
+    }
+
+    private Adicional adicionalDisponible(Long idAdicional) {
+        Adicional adicional = adicionalRepository.findById(idAdicional)
+                .orElseThrow(() -> new ResourceNotFoundException("Adicional no encontrado: " + idAdicional));
+        if (!Boolean.TRUE.equals(adicional.getDisponible())) {
+            throw new BusinessRuleException("El adicional no está disponible: " + adicional.getNombre());
+        }
+        return adicional;
+    }
+
+    private static boolean tiene(List<Long> ids) {
+        return ids != null && !ids.isEmpty();
+    }
+
+    private static void validarCantidad(Integer cantidad) {
+        if (cantidad == null || cantidad <= 0) {
+            throw new BusinessRuleException("La cantidad debe ser positiva");
+        }
+        if (cantidad > MAX_CANTIDAD) {
+            throw new BusinessRuleException("Se pueden pedir hasta " + MAX_CANTIDAD + " unidades por producto");
+        }
     }
 
     /**

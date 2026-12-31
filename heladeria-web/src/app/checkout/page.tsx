@@ -206,10 +206,10 @@ export default function CheckoutPage() {
         metodoPago,
         ...(promocion ? { codigoPromocion: promocion.codigo } : {}),
         detalles: items.map((i) => ({
-          idProducto: i.product.idProducto,
+          idProducto: i.product?.idProducto,
+          idAdicional: i.adicional?.idAdicional,
           cantidad: i.quantity,
           idsSabor: i.sabores.length > 0 ? i.sabores.map((s) => s.idSabor) : undefined,
-          idsAdicional: i.adicionales.length > 0 ? i.adicionales.map((a) => a.idAdicional) : undefined,
         })),
       };
       if (porTransferencia) {

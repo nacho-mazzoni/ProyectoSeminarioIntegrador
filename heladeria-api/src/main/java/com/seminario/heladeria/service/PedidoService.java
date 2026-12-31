@@ -282,9 +282,9 @@ public class PedidoService {
             dr.setIdDetalle(d.getIdDetalle());
             dr.setCantidad(d.getCantidad());
             dr.setPrecioUnitHist(d.getPrecioUnitHist());
-            dr.setProducto(d.getProducto().getNombre());
+            dr.setProducto(d.getNombre());
             dr.setCantidadBochas(d.getCantidadBochas());
-            dr.setMaxSabores(d.getProducto().getMaxSabores());
+            dr.setMaxSabores(d.getProducto() != null ? d.getProducto().getMaxSabores() : null);
             dr.setGustosEstado(d.getGustosEstado().name());
             dr.setSabores(d.getSabores().stream()
                     .map(s -> s.getSabor().getNombre())

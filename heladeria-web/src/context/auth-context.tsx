@@ -4,6 +4,9 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useQueryClient } from "@tanstack/react-query";
 import type { UsuarioResponse } from "@/lib/types";
 import { api } from "@/services/api";
+import { formatearMinutos } from "@/lib/jornadas-utils";
+import { isStaff } from "@/lib/utils";
+import { toast } from "sonner";
 
 interface AuthContextValue {
   user: UsuarioResponse | null;
@@ -11,6 +14,7 @@ interface AuthContextValue {
   isReady: boolean;
   login: (email: string, password: string) => Promise<UsuarioResponse>;
   register: (email: string, password: string, telefono?: string) => Promise<void>;
+  /** The person logs out: staff also end their work shift. */
   logout: () => void;
   refreshUser: () => Promise<void>;
 }
@@ -74,16 +78,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     persist(res.token, res.usuario);
   };
 
-  const logout = () => {
+  const limpiarSesion = () => {
     queryClient.clear();
     persist(null, null);
+  };
+
+  const logout = () => {
+    if (isStaff(user?.rol)) {
+      // Sent before the token is erased; the screen does not wait for it.
+      api.jornadas.salidaAlCerrarSesion()
+        .then((j) => { if (j) toast.success(`Turno terminado · ${formatearMinutos(j.minutos)}`); })
+        .catch(() => toast.error("Cerraste la sesión, pero no pudimos terminar tu turno. Ingresá de nuevo y tocá \"Terminar turno\".", { duration: 15_000 }));
+    }
+    limpiarSesion();
   };
   const refreshUser = async () => {
     try {
       const u = await api.auth.me();
       persist(localStorage.getItem(TOKEN_KEY), u);
     } catch {
-      logout();
+      // Not chosen by the person (expired session, no connection): their work shift goes on.
+      limpiarSesion();
     }
   };
 

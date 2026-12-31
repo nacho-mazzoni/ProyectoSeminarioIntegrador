@@ -15,6 +15,12 @@ public interface JornadaRepository extends JpaRepository<Jornada, Long> {
     /** The person's open period (there is at most one: unique partial index). */
     Optional<Jornada> findFirstByUsuarioIdUsuarioAndSalidaIsNull(Long idUsuario);
 
+    /** Opens a period unless the person already has one open (then 0, and nothing changes). */
+    @Modifying(flushAutomatically = true)
+    @Query(value = "INSERT INTO jornada (id_usuario, entrada) VALUES (:idUsuario, :ahora) "
+            + "ON CONFLICT (id_usuario) WHERE salida IS NULL DO NOTHING", nativeQuery = true)
+    int abrirSiFalta(@Param("idUsuario") Long idUsuario, @Param("ahora") Instant ahora);
+
     /** Closes the open period; 0 when there was none (e.g. two clicks at once: only one closes it). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query(value = "UPDATE jornada SET salida = :ahora WHERE id_usuario = :idUsuario AND salida IS NULL AND entrada < :ahora",

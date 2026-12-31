@@ -42,8 +42,9 @@ public class PedidoRequest {
 
     public static class DetalleRequest {
 
-        @NotNull(message = "El producto es obligatorio")
+        /** Each line is a product or an add-on, never both ({@code ArmadoPedido} checks it). */
         private Long idProducto;
+        private Long idAdicional;
 
         @NotNull(message = "La cantidad es obligatoria")
         @Positive(message = "La cantidad debe ser positiva")
@@ -52,6 +53,7 @@ public class PedidoRequest {
 
         @Size(max = 50, message = "Demasiados sabores")
         private List<Long> idsSabor;
+        /** Add-ons inside a product line, one of each per unit. The web sends them as their own lines. */
         @Size(max = 50, message = "Demasiados adicionales")
         private List<Long> idsAdicional;
 
@@ -64,6 +66,9 @@ public class PedidoRequest {
 
         public Long getIdProducto() { return idProducto; }
         public void setIdProducto(Long idProducto) { this.idProducto = idProducto; }
+
+        public Long getIdAdicional() { return idAdicional; }
+        public void setIdAdicional(Long idAdicional) { this.idAdicional = idAdicional; }
 
         public Integer getCantidad() { return cantidad; }
         public void setCantidad(Integer cantidad) { this.cantidad = cantidad; }

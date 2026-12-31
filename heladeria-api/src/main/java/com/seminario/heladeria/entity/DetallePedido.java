@@ -41,8 +41,13 @@ public class DetallePedido {
     private Pedido pedido;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "id_producto", nullable = false)
+    @JoinColumn(name = "id_producto")
     private Producto producto;
+
+    /** Set when the line is an add-on sold on its own, with its own quantity; then there is no product. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "id_adicional")
+    private Adicional adicional;
 
     @OneToMany(mappedBy = "detallePedido", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<DetallePedidoSabor> sabores = new HashSet<>();
@@ -86,6 +91,12 @@ public class DetallePedido {
 
     public Set<DetallePedidoSabor> getSabores() { return sabores; }
     public void setSabores(Set<DetallePedidoSabor> sabores) { this.sabores = sabores; }
+
+    public Adicional getAdicional() { return adicional; }
+    public void setAdicional(Adicional adicional) { this.adicional = adicional; }
+
+    /** What the line sells: the name of its product or of its add-on. */
+    public String getNombre() { return producto != null ? producto.getNombre() : adicional.getNombre(); }
 
     public Set<DetallePedidoAdicional> getAdicionales() { return adicionales; }
     public void setAdicionales(Set<DetallePedidoAdicional> adicionales) { this.adicionales = adicionales; }

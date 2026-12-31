@@ -35,6 +35,9 @@ export function AperturaCaja({ titulo = "Abrí la caja para empezar a vender" }:
       queryClient.setQueryData(["turno-actual"], turno);
       queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
       queryClient.invalidateQueries({ queryKey: ["tienda-online"] });
+      // Opening the till also clocks the person in.
+      queryClient.invalidateQueries({ queryKey: ["jornada-actual"] });
+      queryClient.invalidateQueries({ queryKey: ["jornadas"] });
       toast.success("Caja abierta. La tienda online ya recibe pedidos");
     },
     onError: (err) => {
@@ -55,7 +58,7 @@ export function AperturaCaja({ titulo = "Abrí la caja para empezar a vender" }:
           <LockOpen className="size-6" aria-hidden="true" />
         </span>
         <h2 className="text-title">{titulo}</h2>
-        <p className="text-sm text-muted-foreground">Contá el efectivo que hay en la caja e ingresalo. También se abre la tienda online.</p>
+        <p className="text-sm text-muted-foreground">Contá el efectivo que hay en la caja e ingresalo. También se abre la tienda online y empieza tu turno.</p>
       </div>
       <form onSubmit={enviar} className="space-y-4 rounded-lg border border-border bg-card p-5">
         <div className="space-y-1.5">

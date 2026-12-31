@@ -11,6 +11,7 @@ import {
   totalTicket,
   unidadesEnTicket,
 } from "@/lib/mostrador-utils";
+import { buildAdicionalItem } from "@/lib/cart-utils";
 import type { ProductoResponse } from "@/lib/types";
 
 const helados = { idCategoria: 1, nombre: "Helados", requiereSabores: true };
@@ -59,7 +60,7 @@ describe("mostrador", () => {
   });
 
   it("computes the ticket total with the same pricing as the cart", () => {
-    const items = [buildItemMostrador(cucurucho, 2, 2, []), buildItemMostrador(agua, 1, undefined, [])];
+    const items = [buildItemMostrador(cucurucho, 2, 2), buildItemMostrador(agua, 1, undefined)];
 
     // (1000 + 400 extra scoop) * 2 + 800
     expect(totalTicket(items)).toBe(3600);
@@ -80,23 +81,32 @@ describe("mostrador", () => {
   });
 
   it("never sends flavours from the counter and prices by scoops", () => {
-    const item = buildItemMostrador(cucurucho, 1, 2, []);
+    const item = buildItemMostrador(cucurucho, 1, 2);
 
     expect(item.sabores).toEqual([]);
     expect(item.unitPrice).toBe(1400);
     expect(toVentaRequest([item], "debito", false).detalles[0]).not.toHaveProperty("idsSabor");
-    expect(toVentaRequest([buildItemMostrador(agua, 1, undefined, [])], "debito", false).detalles[0])
+    expect(toVentaRequest([buildItemMostrador(agua, 1, undefined)], "debito", false).detalles[0])
       .not.toHaveProperty("cantidadBochas");
   });
 
+  it("sends add-ons as their own lines, with their quantity", () => {
+    const vasito = buildAdicionalItem({ idAdicional: 7, nombre: "Vasito", precioExtra: 100, disponible: true }, 4);
+    const items = [buildItemMostrador(agua, 1, undefined), vasito];
+
+    expect(totalTicket(items)).toBe(1200);
+    expect(unidadesEnTicket(items, 2)).toBe(1);
+    expect(toVentaRequest(items, "debito", false).detalles).toEqual([{ idProducto: 2, cantidad: 1 }, { idAdicional: 7, cantidad: 4 }]);
+  });
+
   it("only sends the cash received for cash payments", () => {
-    const items = [buildItemMostrador(cucurucho, 1, 1, [])];
+    const items = [buildItemMostrador(cucurucho, 1, 1)];
 
     expect(toVentaRequest(items, "efectivo", true, 2000)).toEqual({
       metodoPago: "efectivo",
       facturar: true,
       montoRecibido: 2000,
-      detalles: [{ idProducto: 1, cantidad: 1, cantidadBochas: 1, idsAdicional: [] }],
+      detalles: [{ idProducto: 1, cantidad: 1, cantidadBochas: 1 }],
     });
     expect(toVentaRequest(items, "debito", false, 2000)).not.toHaveProperty("montoRecibido");
     expect(toVentaRequest(items, "debito", false, 2000).facturar).toBe(false);

@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Minus, Plus } from "lucide-react";
-import { computeUnitPrice, formatPrice } from "@/lib/cart-utils";
+import { admiteAdicionales, computeUnitPrice, formatPrice, totalAdicionales, type AdicionalElegido } from "@/lib/cart-utils";
 import { maxBochasPermitidas, necesitaElegirBochas } from "@/lib/mostrador-utils";
 import type { AdicionalResponse, ProductoResponse } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { AdicionalesSelector } from "@/components/shared/AdicionalesSelector";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,7 +23,7 @@ interface BochasDialogProps {
   /** Units that can still be added (stock minus what is already in the ticket). */
   maxCantidad: number;
   onClose: () => void;
-  onConfirm: (product: ProductoResponse, cantidad: number, bochas: number | undefined, adicionales: AdicionalResponse[]) => void;
+  onConfirm: (product: ProductoResponse, cantidad: number, bochas: number | undefined, adicionales: AdicionalElegido[]) => void;
 }
 
 /**
@@ -47,19 +48,12 @@ function BochasDialogBody({
   const conBochas = necesitaElegirBochas(product);
   const maxBochas = maxBochasPermitidas(product);
   const [bochas, setBochas] = useState(1);
-  const [extras, setExtras] = useState<AdicionalResponse[]>([]);
+  const [extras, setExtras] = useState<AdicionalElegido[]>([]);
   const [cantidad, setCantidad] = useState(1);
 
-  const adicionales = todosLosAdicionales.filter((a) => a.disponible);
+  const adicionales = admiteAdicionales(product) ? todosLosAdicionales.filter((a) => a.disponible) : [];
   const valido = cantidad >= 1 && cantidad <= maxCantidad;
-  const precioUnitario = computeUnitPrice(product, extras, conBochas ? bochas : undefined);
-
-  const toggleExtra = (adicional: AdicionalResponse) =>
-    setExtras((prev) =>
-      prev.some((a) => a.idAdicional === adicional.idAdicional)
-        ? prev.filter((a) => a.idAdicional !== adicional.idAdicional)
-        : [...prev, adicional],
-    );
+  const precioUnitario = computeUnitPrice(product, conBochas ? bochas : undefined);
 
   const confirmar = () => {
     if (valido) onConfirm(product, cantidad, conBochas ? bochas : undefined, extras);
@@ -111,25 +105,7 @@ function BochasDialogBody({
         {adicionales.length > 0 && (
           <div>
             <p className="mb-2 text-sm font-semibold">Adicionales</p>
-            <div className="flex flex-wrap gap-2">
-              {adicionales.map((a) => {
-                const activo = extras.some((e) => e.idAdicional === a.idAdicional);
-                return (
-                  <button
-                    key={a.idAdicional}
-                    type="button"
-                    aria-pressed={activo}
-                    onClick={() => toggleExtra(a)}
-                    className={cn(
-                      "rounded-md border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                      activo ? "border-primary bg-secondary font-semibold" : "border-border hover:bg-secondary/60",
-                    )}
-                  >
-                    {a.nombre} +{formatPrice(a.precioExtra)}
-                  </button>
-                );
-              })}
-            </div>
+            <AdicionalesSelector adicionales={adicionales} elegidos={extras} onChange={setExtras} />
           </div>
         )}
 
@@ -157,7 +133,7 @@ function BochasDialogBody({
               <Plus />
             </Button>
           </div>
-          <span className="text-2xl font-semibold tabular-nums">{formatPrice(precioUnitario * cantidad)}</span>
+          <span className="text-2xl font-semibold tabular-nums">{formatPrice(precioUnitario * cantidad + totalAdicionales(extras))}</span>
         </div>
       </div>
 

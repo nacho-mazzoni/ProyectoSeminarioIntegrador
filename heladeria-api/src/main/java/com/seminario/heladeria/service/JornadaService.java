@@ -96,6 +96,21 @@ public class JornadaService {
         return armar(cerrada);
     }
 
+    /** Opening the till clocks the person in; whoever was already in keeps their time. */
+    @Transactional
+    public void entradaSiFalta(Usuario usuario) {
+        exigirPersonal(usuario);
+        if (jornadaRepository.abrirSiFalta(usuario.getIdUsuario(), ahora()) > 0) {
+            log.info("Entrada de {} al abrir la caja", usuario.getEmail());
+        }
+    }
+
+    /** Logging out clocks the person out; empty when they were not in. */
+    @Transactional
+    public Optional<JornadaResponse> salidaSiHay(Usuario usuario) {
+        return actual(usuario).map(abierta -> salida(usuario));
+    }
+
     /** The person's own periods (to see their hours). */
     @Transactional(readOnly = true)
     public List<JornadaResponse> mias(Usuario usuario, LocalDate desde, LocalDate hasta) {

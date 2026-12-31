@@ -49,6 +49,45 @@ test("CP-E2E-11 · venta en efectivo con vuelto y sin factura", async ({ page, r
   expect(await stockEnvases(request, palito.idProducto)).toBe(stockAntes - 1);
 });
 
+test("CP-E2E-22 · los adicionales se venden con su propia cantidad", async ({ page, request }, info) => {
+  // Read, not fixed: productos-stock.spec.ts changes this price.
+  const { precioBase } = await producto(request, "Pote 1/2 Kg");
+  await page.goto("/admin/mostrador");
+  const ticket = page.getByRole("complementary", { name: "Ticket de la venta" });
+  // Never alone, nor with a palito.
+  await page.getByRole("button", { name: "Agregar Palito de Crema" }).click();
+  await expect(page.getByRole("button", { name: "Agregar Cremora" })).toBeDisabled();
+  await page.getByRole("button", { name: "Cantidad de Palito de Crema" }).click();
+  const cantidad = page.getByRole("dialog", { name: "Palito de Crema" });
+  await expect(cantidad.getByRole("button", { name: /Agregar al ticket/ })).toBeVisible();
+  await expect(cantidad.getByText("Adicionales")).toHaveCount(0);
+  // Esc closes the dialog, not the sale.
+  await page.keyboard.press("Escape");
+  await expect(cantidad).toBeHidden();
+  await ticket.getByRole("button", { name: "Quitar Palito de Crema" }).click();
+
+  await page.getByRole("button", { name: "Extras y cantidad de Pote 1/2 Kg" }).click();
+  const extras = page.getByRole("dialog", { name: "Pote 1/2 Kg" });
+  const cremora = extras.getByRole("group", { name: "Cantidad de Cremora" });
+  for (let i = 0; i < 3; i++) await cremora.getByRole("button", { name: "Sumar unidad" }).click();
+  await expect(extras.getByText(monto(precioBase + 3 * 200))).toBeVisible();
+  await info.attach("extras", { body: await page.screenshot(), contentType: "image/png" });
+  await extras.getByRole("button", { name: /Agregar al ticket/ }).click();
+  // One more from its own tile joins the same line.
+  await page.getByRole("button", { name: "Agregar Cremora" }).click();
+  await expect(ticket.getByRole("listitem").filter({ hasText: "Cremora" })).toContainText("4");
+  await expect(ticket.getByText(monto(precioBase + 4 * 200)).first()).toBeVisible();
+  await info.attach("ticket", { body: await page.screenshot(), contentType: "image/png" });
+
+  // By card, so the cash of the next test does not change.
+  await page.getByRole("button", { name: /^Cobrar/ }).click();
+  const cobro = page.getByRole("dialog", { name: "Cobrar" });
+  await cobro.getByRole("button", { name: /Débito/ }).click();
+  await cobro.getByRole("button", { name: /^Sin factura/ }).click();
+  await cobro.getByRole("button", { name: /Confirmar cobro/ }).click();
+  await expect(page.getByText(/Venta registrada/).first()).toBeVisible();
+});
+
 test("CP-E2E-12 · retiro y cierre de caja que cuadra", async ({ page }) => {
   await page.goto("/admin/caja");
   await expect(page.getByText(monto(FONDO + PALITO)).first()).toBeVisible();

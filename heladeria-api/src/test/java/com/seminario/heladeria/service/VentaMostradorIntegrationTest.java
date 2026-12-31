@@ -63,6 +63,7 @@ class VentaMostradorIntegrationTest {
     @Autowired private ReporteService reporteService;
     @Autowired private TurnoCajaService turnoCajaService;
     @Autowired private VentaMostradorService ventaMostradorService;
+    @Autowired private StockService stockService;
     @Autowired private EntityManager entityManager;
     @Autowired private JdbcTemplate jdbcTemplate;
 
@@ -146,6 +147,53 @@ class VentaMostradorIntegrationTest {
             assertThat(m.cantidad()).isEqualTo(1);
             assertThat(m.total()).isEqualByComparingTo(new BigDecimal("1600.00"));
         });
+    }
+
+    @Test
+    void adicionalesEnSuPropiaLinea_llevanSuCantidadYNoTocanElStock() throws Exception {
+        String respuesta = mockMvc.perform(post("/api/mostrador/ventas").with(authentication(comoRol("CAJERO")))
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                                {"metodoPago":"debito","facturar":false,
+                                 "detalles":[{"idProducto":2,"cantidad":1},{"idAdicional":1,"cantidad":4}]}
+                                """))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.total").value(4500.00 + 4 * 200.00))
+                .andExpect(jsonPath("$.detalles.length()").value(2))
+                .andExpect(jsonPath("$.detalles[?(@.cantidad == 4)].producto").value("Cremora"))
+                .andExpect(jsonPath("$.detalles[?(@.cantidad == 4)].precioUnitHist").value(200.00))
+                .andReturn().getResponse().getContentAsString();
+        Long idPedido = ((Number) com.jayway.jsonpath.JsonPath.read(respuesta, "$.idPedido")).longValue();
+        entityManager.flush();
+        entityManager.clear();
+
+        assertThat(productoRepository.findById(2L).orElseThrow().getStockEnvases()).isEqualTo(4);
+        stockService.reponerPedido(idPedido);
+        assertThat(productoRepository.findById(2L).orElseThrow().getStockEnvases()).isEqualTo(5);
+    }
+
+    @Test
+    void adicionalesSinPoteCucuruchoNiVasito_seRechazan() throws Exception {
+        for (String detalles : List.of("{\"idAdicional\":1,\"cantidad\":2}",
+                "{\"idProducto\":3,\"cantidad\":1},{\"idAdicional\":1,\"cantidad\":1}",
+                "{\"idProducto\":3,\"cantidad\":1,\"idsAdicional\":[1]}",
+                "{\"idProducto\":2,\"cantidad\":1},{\"idProducto\":3,\"cantidad\":1,\"idsAdicional\":[1]}")) {
+            mockMvc.perform(post("/api/mostrador/ventas").with(authentication(comoRol("CAJERO")))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"metodoPago\":\"debito\",\"facturar\":false,\"detalles\":[" + detalles + "]}"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.message").value("Los adicionales van con un pote, un cucurucho o un vasito"));
+        }
+    }
+
+    @Test
+    void lineaDeAdicionalMalFormada_devuelve400() throws Exception {
+        for (String linea : List.of("{\"cantidad\":1}", "{\"idProducto\":3,\"idAdicional\":1,\"cantidad\":1}",
+                "{\"idAdicional\":1,\"cantidad\":0}", "{\"idAdicional\":1,\"cantidad\":1,\"cantidadBochas\":2}")) {
+            mockMvc.perform(post("/api/mostrador/ventas").with(authentication(comoRol("CAJERO")))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"metodoPago\":\"debito\",\"facturar\":false,\"detalles\":[" + linea + "]}"))
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Test

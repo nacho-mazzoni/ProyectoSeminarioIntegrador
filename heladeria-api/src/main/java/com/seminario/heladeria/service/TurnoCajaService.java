@@ -37,15 +37,18 @@ public class TurnoCajaService {
     private final RetiroCajaRepository retiroRepository;
     private final DetallePedidoRepository detallePedidoRepository;
     private final TiendaOnlineService tiendaOnline;
+    private final JornadaService jornadaService;
 
     public TurnoCajaService(TurnoCajaRepository turnoRepository,
                             RetiroCajaRepository retiroRepository,
                             DetallePedidoRepository detallePedidoRepository,
-                            TiendaOnlineService tiendaOnline) {
+                            TiendaOnlineService tiendaOnline,
+                            JornadaService jornadaService) {
         this.turnoRepository = turnoRepository;
         this.retiroRepository = retiroRepository;
         this.detallePedidoRepository = detallePedidoRepository;
         this.tiendaOnline = tiendaOnline;
+        this.jornadaService = jornadaService;
     }
 
     @Transactional
@@ -67,6 +70,7 @@ public class TurnoCajaService {
             throw new BusinessRuleException("Ya hay un turno de caja abierto");
         }
         tiendaOnline.cambiar(true, usuario);
+        jornadaService.entradaSiFalta(usuario);
         log.info("Turno de caja {} abierto por {} con ${}", turno.getIdTurno(), usuario.getEmail(), turno.getFondoInicial());
         return armar(turno);
     }

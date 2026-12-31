@@ -12,6 +12,7 @@ negocio. Sirven para aprender el sistema y como guion para mostrarlo.
 | 1. Mira | Entra a la tienda y recorre **Menú** y **Sabores** | No necesita cuenta. Solo ve lo que hay: lo agotado no se puede pedir |
 | 2. Se registra | **Crear cuenta** con su email, o **Ingresar** | Hace falta para comprar, así sabe a quién avisarle |
 | 3. Arma | Elige un pote y toca los sabores | Un contador (por ejemplo, 2/2) muestra cuántos lleva. Al llegar al máximo no deja sumar otro |
+| 3b. Suma adicionales | Con **+** y **−** elige cuántos quiere de cada uno | Van aparte en el carrito: un kilo puede llevar 4 vasitos. Solo con potes, cucuruchos y vasitos: solos no se venden |
 | 4. Junta | **Agregar al carrito** y después **Finalizar pedido** | El carrito queda guardado aunque cierre la página |
 | 5. Elige la entrega | **Retiro en local** o envío a su dirección | El costo del envío depende de la zona y se suma antes de pagar |
 | 6. Paga | **Transferencia bancaria**; si es con envío, también **Efectivo** | Ver abajo |
@@ -33,13 +34,14 @@ que hablar con el local. Cancelar no devuelve la plata sola: la devolución la h
 ## 2. El cajero
 
 ### Al empezar
-1. Inicia sesión y toca **Empezar turno**: marca su hora de entrada.
+1. Inicia sesión. Si va a abrir la caja, su turno empieza solo al abrirla; si no, toca **Empezar turno**: marca su hora de entrada.
 2. En **Mostrador**, cuenta el efectivo que hay, lo escribe y toca **Abrir caja**. El sistema nunca completa un importe
    por su cuenta: siempre lo escribe la persona que contó.
    Al abrir la caja se abre también la tienda online: arriba dice **Web abierta**.
 
 ### Vender en el mostrador
 1. Toca los productos (o los busca por nombre). En cucuruchos y vasitos indica cuántas bochas.
+   Los adicionales están al final de la lista y se habilitan cuando el ticket tiene un pote, un cucurucho o un vasito.
 2. Toca **Cobrar** y elige efectivo, débito, crédito o transferencia. En efectivo, escribe con cuánto pagan y el sistema
    dice el vuelto.
 3. Elige **Factura** o **Sin factura**. Es obligatorio decidir, y queda registrado quién lo decidió.
@@ -67,7 +69,8 @@ cerrar la caja. Se reanudan igual, con **Abrir tienda**.
 2. **Cerrar caja**: cuenta el efectivo y lo escribe. Si **Cuadra**, cierra. Si falta o sobra, tiene que explicar por qué.
    Al cerrar la caja se cierra también la tienda online, hasta que se vuelva a abrir: los clientes ven el menú, pero no
    pueden pedir. Los pedidos que ya estaban hechos siguen: conviene revisarlos antes de irse.
-3. **Terminar turno**: marca su hora de salida.
+3. **Cerrar sesión**: marca también su hora de salida. Para seguir con la sesión abierta, toca **Terminar turno**.
+   Cerrar sesión no cierra la caja: antes hay que contar el efectivo.
 
 ---
 

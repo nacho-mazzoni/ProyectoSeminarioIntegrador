@@ -12,6 +12,10 @@
   (`detalle_pedido.cantidad_bochas`, V9; el precio sale de las bochas). Mandar `idsSabor` desde el mostrador se rechaza.
   Los gustos se cargan **después** (ver "Gustos del mostrador").
 - `ArmadoPedido` concentra las reglas de armado (detalles, precios, sabores/bochas, stock) para ambos canales: no duplicarlas.
+- **Adicionales:** línea aparte (`{idAdicional, cantidad}`, V23), desde su botón o "Extras y cantidad".
+  Solo si el pedido tiene un pote, cucurucho o vasito (`ArmadoPedido.admiteAdicionales`, replicada en `cart-utils.ts`): al quitar
+  el último, se van con él. No llevan stock ni gustos y no entran en "más vendidos". `idsAdicional` dentro de un producto (uno por unidad) se sigue
+  aceptando por compatibilidad y así se ven los pedidos viejos; la web ya no lo manda.
 - `POST /api/mostrador/ventas` (CAJERO, ADMINISTRADOR): la venta nace `ENTREGADO` con pago `aprobado` y **exige un turno de caja abierto** (queda en `pedido.id_turno`). `GET /api/mostrador/ventas/resumen?fecha=&idTurno=` alimenta `/admin/caja`.
 - Reportes y dashboard aceptan `?canal=ONLINE|MOSTRADOR` (sin parámetro = todos). `/reportes/ingresos`: `cantidadVentas` (entregadas,
   por fecha de entrega) y `cantidadPedidos` = todos los realizados, con `pedidosEntregados` y `pedidosCancelados`.

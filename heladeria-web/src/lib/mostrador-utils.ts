@@ -1,6 +1,5 @@
 import { computeUnitPrice } from "@/lib/cart-utils";
 import type {
-  AdicionalResponse,
   CartItem,
   CategoriaResponse,
   MetodoPagoMostrador,
@@ -52,17 +51,14 @@ export function buildItemMostrador(
   product: ProductoResponse,
   quantity: number,
   bochas: number | undefined,
-  adicionales: AdicionalResponse[],
 ): CartItem {
-  const adicKey = adicionales.map((a) => a.idAdicional).sort().join("-");
   return {
-    id: `${product.idProducto}:b${bochas ?? 0}:${adicKey}`,
+    id: `${product.idProducto}:b${bochas ?? 0}:`,
     product,
     quantity,
     sabores: [],
-    adicionales,
     bochas,
-    unitPrice: computeUnitPrice(product, adicionales, bochas),
+    unitPrice: computeUnitPrice(product, bochas),
   };
 }
 
@@ -95,7 +91,7 @@ export function agruparPorCategoria(productos: ProductoResponse[]): GrupoCategor
 /** Units of a product already in the ticket (all its configurations). */
 export function unidadesEnTicket(items: CartItem[], idProducto: number): number {
   return items
-    .filter((i) => i.product.idProducto === idProducto)
+    .filter((i) => i.product?.idProducto === idProducto)
     .reduce((sum, i) => sum + i.quantity, 0);
 }
 
@@ -142,10 +138,9 @@ export function toVentaRequest(
     ...(facturar && receptor ? { receptor } : {}),
     ...(metodoPago === "efectivo" && montoRecibido !== undefined ? { montoRecibido: redondear(montoRecibido) } : {}),
     detalles: items.map((i) => ({
-      idProducto: i.product.idProducto,
+      ...(i.product ? { idProducto: i.product.idProducto } : { idAdicional: i.adicional?.idAdicional }),
       cantidad: i.quantity,
       ...(i.bochas ? { cantidadBochas: i.bochas } : {}),
-      idsAdicional: i.adicionales.map((a) => a.idAdicional),
     })),
   };
 }
