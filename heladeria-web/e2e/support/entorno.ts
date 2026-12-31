@@ -43,26 +43,23 @@ export async function stockEnvases(request: APIRequestContext, idProducto: numbe
   return (await res.json()).stockEnvases;
 }
 
-/** Orders one "Pote 1/2 Kg" through the API, to be paid with Mercado Pago. */
-export async function pedirConMercadoPago(request: APIRequestContext, idProducto: number): Promise<number> {
+/** Orders one unit through the API, to be paid by transfer. */
+export async function pedirPorTransferencia(request: APIRequestContext, idProducto: number): Promise<number> {
   const res = await request.post(`${API_URL}/pedidos`, {
     headers: auth(await token(request, "cliente")),
-    data: { metodoEntrega: "retiro", metodoPago: "mercado_pago", detalles: [{ idProducto, cantidad: 1, idsSabor: [1] }] },
+    data: { metodoEntrega: "retiro", metodoPago: "transferencia", detalles: [{ idProducto, cantidad: 1, idsSabor: [1] }] },
   });
   expect(res.ok(), await res.text()).toBeTruthy();
-  const body = await res.json();
-  return body.idPedido ?? body.pedido?.idPedido;
+  return (await res.json()).idPedido;
 }
 
-/**
- * What Mercado Pago does when a payment ends: it calls the webhook. The e2e profile's simulated gateway
- * reads payment id N as "order N approved" and -N as "order N rejected".
- */
-export async function notificarPagoMP(request: APIRequestContext, idPedido: number, aprobado = true) {
-  const res = await request.post(`${API_URL}/pagos/notificacion`, {
-    data: { type: "payment", data: { id: String(aprobado ? idPedido : -idPedido) } },
+/** Moves an order as the staff does (PAGADO = the transfer arrived). Needs the till open. */
+export async function cambiarEstado(request: APIRequestContext, idPedido: number, estado: string, motivo?: string) {
+  const res = await request.put(`${API_URL}/admin/pedidos/${idPedido}/estado`, {
+    headers: auth(await token(request, "admin")),
+    data: { estado, motivo },
   });
-  expect(res.status(), "webhook de Mercado Pago").toBe(200);
+  expect(res.ok(), await res.text()).toBeTruthy();
 }
 
 /** Opens the till if needed: the online store only takes orders with it open. */

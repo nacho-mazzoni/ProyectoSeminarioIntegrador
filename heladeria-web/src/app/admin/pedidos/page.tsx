@@ -9,7 +9,7 @@ import { api } from "@/services/api";
 import { useAuth } from "@/context/auth-context";
 import { formatPrice } from "@/lib/cart-utils";
 import { CONSUMIDOR_FINAL } from "@/lib/mostrador-utils";
-import { COLUMNAS_COLA, agruparCola, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { COLUMNAS_COLA, agruparCola, cobraAlEntregar, esperaTransferencia, etiquetaEspera, minutosDesde, puedeTomar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import { nombreCorto } from "@/lib/avisos-utils";
 import { useAvisos } from "@/components/admin/avisos/AvisosProvider";
 import type { PedidoResponse } from "@/lib/types";
@@ -65,7 +65,7 @@ function Pedidos() {
         prev?.map((p) => (p.idPedido === actualizado.idPedido ? actualizado : p)));
       queryClient.invalidateQueries({ queryKey: ["admin-orders"] });
       queryClient.invalidateQueries({ queryKey: ["admin-dashboard"] });
-      // A confirmed transfer adds to the open cash shift.
+      // A confirmed transfer, or cash collected on delivery, adds to the open cash shift.
       queryClient.invalidateQueries({ queryKey: ["turno-actual"] });
       queryClient.invalidateQueries({ queryKey: ["caja-resumen"] });
     },
@@ -147,7 +147,7 @@ function Pedidos() {
                   {items.length === 0 && <li className="px-1 py-4 text-center text-xs text-muted-foreground">Sin pedidos</li>}
                   {items.map((p) => {
                     const tomable = puedeTomar(p);
-                    const accion = tomable && ultimoEstado(p) === "PAGADO" ? null : siguienteAccion(p);
+                    const accion = tomable ? null : siguienteAccion(p);
                     const espera = minutosDesde(p.fecha, ahora);
                     const urgente = col.id !== "entregado" && espera >= 30;
                     return (
@@ -161,8 +161,9 @@ function Pedidos() {
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">{p.cliente ?? CONSUMIDOR_FINAL}</span>
                           <span className="block truncate text-xs">{p.detalles.map((d) => `${d.cantidad} × ${d.producto}`).join(", ")}</span>
-                          {esperaTransferencia(p) && <StatusBadge tono="pendiente">Transferencia, a confirmar</StatusBadge>}
+                          {esperaTransferencia(p) && <StatusBadge tono="pendiente">{p.transferenciaAvisadaEn ? "Avisó que transfirió" : "Transferencia, a confirmar"}</StatusBadge>}
                           {p.estadoPago === "rechazado" && ultimoEstado(p) === "PENDIENTE" && <StatusBadge tono="error">Pago rechazado</StatusBadge>}
+                          {cobraAlEntregar(p) && <StatusBadge tono="pendiente">Efectivo, se cobra al entregar</StatusBadge>}
                           {p.tomadoPor && <span className="block truncate text-xs text-muted-foreground">Tomado por {nombreCorto(p.tomadoPor)}</span>}
                           <span className="flex items-center justify-between text-xs">
                             <span className="capitalize text-muted-foreground">{p.metodoEntrega}</span>
@@ -181,12 +182,12 @@ function Pedidos() {
                             disabled={avisos.tomando !== null}
                             onClick={() => avisos.tomar(p.idPedido)}
                           >
-                            {ultimoEstado(p) === "PAGADO" ? "Tomar y preparar" : "Tomar"}
+                            Tomar y preparar
                           </Button>
                         )}
                         {accion && (
                           <Button
-                            className={cn("h-9 w-full", tomable ? "rounded-none border-t border-primary-foreground/20" : "rounded-t-none")}
+                            className="h-9 w-full rounded-t-none"
                             disabled={cambiar.isPending}
                             onClick={() => onCambiarEstado(p, accion.estado)}
                           >

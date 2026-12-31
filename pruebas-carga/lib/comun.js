@@ -62,24 +62,24 @@ export function stockActual(tokenAdmin, idProducto) {
   return lista.find((x) => x.idProducto === idProducto).stockEnvases;
 }
 
-/** An online order of one product, paid with (simulated) Mercado Pago. */
+/** An online order of one product, to be paid by transfer. */
 export function pedidoOnline(tokenCliente, p, tags) {
   const detalle = { idProducto: p.idProducto, cantidad: 1 };
   const sabor = (p.sabores || []).find((s) => s.disponible !== false);
   if (p.maxSabores > 0 && sabor) detalle.idsSabor = [sabor.idSabor];
   return http.post(
     `${API}/pedidos`,
-    JSON.stringify({ metodoEntrega: "retiro", metodoPago: "mercado_pago", detalles: [detalle] }),
+    JSON.stringify({ metodoEntrega: "retiro", metodoPago: "transferencia", detalles: [detalle] }),
     json(tokenCliente, Object.assign({ name: "crear pedido" }, tags)),
   );
 }
 
-/** What Mercado Pago does when the payment ends (the e2e profile reads id N as "order N approved"). */
-export function aprobarPago(idPedido, tags) {
-  return http.post(
-    `${API}/pagos/notificacion`,
-    JSON.stringify({ type: "payment", data: { id: String(idPedido) } }),
-    json(null, Object.assign({ name: "webhook MP" }, tags)),
+/** The cashier saw the transfer in the account (needs the till open). */
+export function confirmarTransferencia(tokenAdmin, idPedido, tags) {
+  return http.put(
+    `${API}/admin/pedidos/${idPedido}/estado`,
+    JSON.stringify({ estado: "PAGADO" }),
+    json(tokenAdmin, Object.assign({ name: "confirmar transferencia" }, tags)),
   );
 }
 

@@ -104,10 +104,31 @@ public class TelegramNotificador implements CanalAviso {
         });
     }
 
-    /** Replies to the original message: "⚠ Pedido #123 sin atender". */
+    @Override
+    public String transferenciaAvisada(AvisoPedidoResponse aviso) {
+        String texto = TelegramMensajes.transferencia(aviso, urlPanel);
+        return String.valueOf(conReintentos("aviso de transferencia del pedido " + aviso.idPedido(),
+                () -> client.enviarMensaje(chatId, texto, null, null)));
+    }
+
+    @Override
+    public void transferenciaRevisada(AvisoPedidoResponse aviso, NotificacionEnviada avisada) {
+        if (avisada.getIdMensajeExterno() == null) return;
+        long idMensaje = Long.parseLong(avisada.getIdMensajeExterno());
+        String texto = TelegramMensajes.transferencia(aviso, urlPanel) + "\n\n"
+                + TelegramMensajes.cierreTransferencia(aviso, Instant.now());
+        conReintentos("cierre de la transferencia del pedido " + aviso.idPedido(), () -> {
+            client.editarMensaje(chatId, idMensaje, texto);
+            return null;
+        });
+    }
+
+    /** Replies to the original message: "⚠ Pedido #123 sin atender", or that nobody checked its transfer. */
     public void escalar(AvisoPedidoResponse aviso, String idMensajeOriginal) {
         Long responderA = idMensajeOriginal == null ? null : Long.valueOf(idMensajeOriginal);
-        String texto = TelegramMensajes.escalado(aviso, Instant.now());
+        String texto = aviso.transferenciaAvisadaEn() != null
+                ? TelegramMensajes.transferenciaEscalada(aviso, Instant.now())
+                : TelegramMensajes.escalado(aviso, Instant.now());
         conReintentos("escalamiento del pedido " + aviso.idPedido(),
                 () -> client.enviarMensaje(chatId, texto, null, responderA));
     }

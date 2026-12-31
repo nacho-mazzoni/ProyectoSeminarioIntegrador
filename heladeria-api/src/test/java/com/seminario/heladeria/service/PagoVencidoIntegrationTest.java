@@ -36,6 +36,7 @@ import static org.mockito.Mockito.when;
  * putting the stock back on sale. Runs against PostgreSQL with Mercado Pago mocked.
  */
 @SpringBootTest(properties = {
+        "app.pagos.mercado-pago-online=true",
         "mercadopago.access-token=TEST-solo-pruebas",
         "mercadopago.preference-ttl-minutes=30",
 })

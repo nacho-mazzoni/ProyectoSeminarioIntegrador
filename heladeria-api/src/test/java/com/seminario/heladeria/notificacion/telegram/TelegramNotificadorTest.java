@@ -31,7 +31,7 @@ class TelegramNotificadorTest {
         return new AvisoPedidoResponse(123L, "RH-ABC", Instant.parse("2026-12-07T00:30:00Z"), "delivery", "Zona Norte",
                 "Av. Siempre Viva 123", "c@test.com", 3,
                 List.of("2 × Pote 1/2 Kg (Chocolate, Vainilla) + Cremora", "1 × Palito <Limón>"),
-                new BigDecimal("12500.00"), "efectivo", "pendiente", "PENDIENTE", "ONLINE", null, true);
+                new BigDecimal("12500.00"), "efectivo", "pendiente", "PENDIENTE", "ONLINE", null, true, null);
     }
 
     @Test
@@ -100,7 +100,7 @@ class TelegramNotificadorTest {
         AvisoPedidoResponse a = aviso();
         AvisoPedidoResponse tomado = new AvisoPedidoResponse(a.idPedido(), a.numeroSeguimiento(), a.fecha(), a.metodoEntrega(),
                 a.zona(), a.direccion(), a.cliente(), a.cantidadItems(), a.items(), a.total(), a.metodoPago(), a.estadoPago(),
-                a.estado(), a.canal(), "cajero@rumba.com", false);
+                a.estado(), a.canal(), "cajero@rumba.com", false, null);
 
         notificador("-100123", "").avisoCerrado(tomado, nuevo);
 

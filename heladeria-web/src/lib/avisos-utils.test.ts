@@ -51,7 +51,7 @@ describe("avisos", () => {
   it("nombres y medios de pago", () => {
     expect(nombreCorto("cajero@rumba.com")).toBe("cajero");
     expect(nombreCorto(null)).toBe("alguien");
-    expect(pagoAviso("efectivo")).toBe("Efectivo, a cobrar");
+    expect(pagoAviso("efectivo")).toBe("Efectivo, se cobra al entregar");
     expect(pagoAviso("mercado_pago")).toBe("Pagado con Mercado Pago");
   });
 });

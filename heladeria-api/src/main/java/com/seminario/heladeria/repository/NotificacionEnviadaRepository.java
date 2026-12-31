@@ -53,6 +53,28 @@ public interface NotificacionEnviadaRepository extends JpaRepository<Notificacio
     List<NotificacionEnviada> findParaEscalar(@Param("canal") String canal, @Param("limite") Instant limite,
                                               @Param("desde") Instant desde);
 
+    /** Same as {@link #findParaEscalar} for the transfers the customer says were sent. */
+    @Query(value = """
+        SELECT n.* FROM notificacion_enviada n
+        WHERE n.canal = :canal AND n.tipo = 'TRANSF_AVISADA' AND n.estado = 'ENVIADO' AND n.fecha < :limite
+          AND n.fecha > :desde
+          AND NOT EXISTS (SELECT 1 FROM notificacion_enviada o
+                          WHERE o.id_pedido = n.id_pedido AND o.canal = n.canal
+                            AND o.tipo IN ('TRANSF_ESCALADA', 'TRANSF_CERRADA'))
+        ORDER BY n.fecha
+        """, nativeQuery = true)
+    List<NotificacionEnviada> findTransferenciasParaEscalar(@Param("canal") String canal, @Param("limite") Instant limite,
+                                                            @Param("desde") Instant desde);
+
+    /** The customer insists after "not there yet": forgets that round so the alerts go out again. */
+    @Modifying
+    @Transactional
+    @Query(value = """
+        DELETE FROM notificacion_enviada WHERE id_pedido = :idPedido
+          AND tipo IN ('TRANSF_AVISADA', 'TRANSF_ESCALADA', 'TRANSF_CERRADA', 'TRANSF_NO_VISTA')
+        """, nativeQuery = true)
+    int olvidarTransferencia(@Param("idPedido") Long idPedido);
+
     /** Every alert of an order, oldest first (the panel shows which ones reached the customer). */
     List<NotificacionEnviada> findByIdPedidoOrderByFechaAsc(Long idPedido);
 

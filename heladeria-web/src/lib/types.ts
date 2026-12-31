@@ -263,6 +263,10 @@ export interface PedidoResponse {
   vendedor?: string | null
   montoRecibido?: number | null
   vuelto?: number | null
+  /** The customer said the transfer was sent and nobody checked it yet. */
+  transferenciaAvisadaEn?: string | null
+  /** The shop looked for the transfer and it was not in the account yet. */
+  transferenciaNoVistaEn?: string | null
   /** Online: e-mail of the staff member who took the order (null until somebody does). */
   tomadoPor?: string | null
   tomadoEn?: string | null
@@ -298,6 +302,8 @@ export interface AvisoPedido {
   canal: CanalVenta
   tomadoPor?: string | null
   pendiente: boolean
+  /** Set = it waits for somebody to check the transfer, not to be taken. */
+  transferenciaAvisadaEn?: string | null
 }
 
 export interface CartItem {
@@ -691,7 +697,7 @@ export interface UsuarioRequest {
 }
 
 /** Aviso al cliente que pide el panel: ACEPTADO, LISTO, EN_CAMINO o CANCELADO. */
-export type TipoAvisoCliente = "ACEPTADO" | "LISTO" | "EN_CAMINO" | "CANCELADO"
+export type TipoAvisoCliente = "ACEPTADO" | "LISTO" | "EN_CAMINO" | "CANCELADO" | "TRANSF_NO_VISTA"
 
 /** Cómo llegarle al cliente de un pedido y qué avisos ya salieron (panel del pedido). */
 export interface AvisosClienteResponse {

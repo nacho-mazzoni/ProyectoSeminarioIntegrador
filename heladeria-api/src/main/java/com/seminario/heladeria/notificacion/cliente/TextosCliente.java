@@ -27,6 +27,7 @@ public final class TextosCliente {
             case CANCELADO -> rechazado(a)
                     ? "No pudimos cobrar tu pedido " + a.etiqueta()
                     : "Cancelamos tu pedido " + a.etiqueta();
+            case TRANSF_NO_VISTA -> "Todavía no vemos tu transferencia del pedido " + a.etiqueta();
             default -> "Novedades de tu pedido " + a.etiqueta();
         };
     }
@@ -47,6 +48,8 @@ public final class TextosCliente {
                         : "Tuvimos que cancelarlo.";
                 yield a.motivo() == null || a.motivo().isBlank() ? base : base + " Motivo: " + a.motivo().trim();
             }
+            case TRANSF_NO_VISTA -> "Buscamos los " + precio(a.total()) + " en la cuenta y todavía no llegaron. Fijate que "
+                    + "la transferencia haya salido y avisanos de nuevo desde Mis pedidos. Tu pedido sigue reservado.";
             default -> "Mirá el estado de tu pedido en la web.";
         };
     }

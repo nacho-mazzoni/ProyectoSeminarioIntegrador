@@ -85,6 +85,7 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
           refrescar(); // whatever arrived while we were disconnected
           break;
         case "pedido-nuevo":
+        case "transferencia-avisada":
           try {
             const aviso = JSON.parse(datos) as AvisoPedido;
             queryClient.setQueryData<AvisoPedido[]>(CLAVE_PENDIENTES, (prev = []) =>

@@ -42,8 +42,8 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
     List<Pedido> findByTurnoIdTurnoOrderByFechaDesc(Long idTurno);
 
     /**
-     * Orders of the day, plus the web orders by transfer still open from earlier days: the receipt may arrive the next
-     * day, and the order must not disappear from the queue.
+     * Orders of the day, plus the web orders by transfer or cash still open from earlier days: the money may arrive the
+     * next day, and the order must not disappear from the queue.
      */
     @Query(value = """
         SELECT p.* FROM pedido p
@@ -51,7 +51,7 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
                       ORDER BY e.fecha_hora DESC, e.id_hist DESC LIMIT 1) h ON true
         WHERE ((p.fecha >= :desde AND p.fecha < :hasta)
             OR (p.fecha < :desde AND p.canal = 'ONLINE' AND h.estado NOT IN ('ENTREGADO', 'CANCELADO', 'RECHAZADO')
-                AND EXISTS (SELECT 1 FROM pago pg WHERE pg.id_pedido = p.id_pedido AND pg.metodo_pago = 'transferencia')))
+                AND EXISTS (SELECT 1 FROM pago pg WHERE pg.id_pedido = p.id_pedido AND pg.metodo_pago IN ('transferencia', 'efectivo'))))
           AND (CAST(:estado AS varchar) IS NULL OR h.estado = CAST(:estado AS varchar))
           AND (CAST(:canal AS varchar) IS NULL OR p.canal = CAST(:canal AS varchar))
         ORDER BY p.fecha DESC
@@ -73,11 +73,11 @@ public interface PedidoRepository extends JpaRepository<Pedido, Long> {
         """, nativeQuery = true)
     List<Pedido> findAvisosPendientes(@Param("desde") Instant desde);
 
-    /** Web orders of a customer that still wait for the money and hold stock meanwhile. */
+    /** Web orders of a customer that still wait for the money (or, in cash, for the shop to take them) and hold stock. */
     @Query(value = """
         SELECT COUNT(*) FROM pedido p JOIN pago pg ON pg.id_pedido = p.id_pedido
         WHERE p.id_cliente = :idCliente AND pg.estado_pago IN ('pendiente', 'rechazado')
-          AND pg.metodo_pago IN ('mercado_pago', 'transferencia')
+          AND pg.metodo_pago IN ('mercado_pago', 'transferencia', 'efectivo')
           AND (SELECT h.estado FROM historial_estado h WHERE h.id_pedido = p.id_pedido
                 ORDER BY h.fecha_hora DESC, h.id_hist DESC LIMIT 1) = 'PENDIENTE'
         """, nativeQuery = true)

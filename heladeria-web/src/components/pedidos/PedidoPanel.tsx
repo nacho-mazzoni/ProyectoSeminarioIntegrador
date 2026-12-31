@@ -5,12 +5,13 @@ import Link from "next/link";
 import { ExternalLink, Loader2 } from "lucide-react";
 import { formatPrice } from "@/lib/cart-utils";
 import { metodoPagoLabel, CONSUMIDOR_FINAL, etiquetaBochas } from "@/lib/mostrador-utils";
-import { esperaMercadoPago, esperaTransferencia, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
+import { cobraAlEntregar, esperaMercadoPago, esperaTransferencia, puedeTomar, sePuedeCancelar, siguienteAccion, ultimoEstado } from "@/lib/pedidos-utils";
 import { nombreCorto } from "@/lib/avisos-utils";
 import type { PedidoResponse } from "@/lib/types";
 import { OrderStatusBadge } from "@/components/orders/OrderStatusBadge";
 import { AvisosClientePanel } from "@/components/pedidos/AvisosClientePanel";
 import { FacturacionPanel } from "@/components/pedidos/FacturacionPanel";
+import { TransferenciaPorRevisar } from "@/components/pedidos/TransferenciaPorRevisar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +21,7 @@ interface PedidoPanelProps {
   procesando: boolean;
   onClose: () => void;
   onCambiarEstado: (pedido: PedidoResponse, estado: string, motivo?: string) => void;
-  /** Takes the order (turns its alert off everywhere; a paid one also starts preparing). */
+  /** Takes the order (turns its alert off everywhere and starts preparing it). */
   onTomar?: (pedido: PedidoResponse) => void;
 }
 
@@ -41,8 +42,9 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
   const [confirmandoPago, setConfirmandoPago] = useState(false);
   const estado = ultimoEstado(pedido);
   const tomable = !!onTomar && puedeTomar(pedido);
-  // Taking a paid order already moves it to "en preparación": one button instead of two.
-  const accion = tomable && estado === "PAGADO" ? null : siguienteAccion(pedido);
+  // Taking an order already moves it to "en preparación": one button instead of two.
+  const accion = tomable ? null : siguienteAccion(pedido);
+  const efectivo = cobraAlEntregar(pedido) && (accion !== null || tomable);
   const transferencia = esperaTransferencia(pedido);
   const mercadoPago = esperaMercadoPago(pedido);
   const delivery = pedido.metodoEntrega.toLowerCase() === "delivery";
@@ -162,6 +164,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 Confirmar transferencia
               </Button>
             )}
+            {transferencia && <TransferenciaPorRevisar pedido={pedido} />}
             {mercadoPago && (
               <>
                 <p className="text-sm text-muted-foreground">
@@ -173,9 +176,15 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 </Button>
               </>
             )}
+            {efectivo && (
+              <p className="text-sm text-muted-foreground">
+                Se cobran <strong className="tabular-nums text-foreground">{formatPrice(pedido.total)}</strong> en efectivo al entregarlo, y se
+                suman a la caja abierta.
+              </p>
+            )}
             {tomable && (
               <Button size="lg" className="h-12 w-full text-base" loading={procesando} onClick={() => onTomar!(pedido)}>
-                {estado === "PAGADO" ? "Tomar y preparar" : "Tomar pedido"}
+                Tomar y preparar
               </Button>
             )}
             {accion && (
@@ -184,7 +193,7 @@ function Contenido({ pedido, procesando, onCambiarEstado, onTomar }: Omit<Pedido
                 {accion.etiqueta}
               </Button>
             )}
-            {estado === "PENDIENTE" && !transferencia && !mercadoPago && (
+            {estado === "PENDIENTE" && !transferencia && !mercadoPago && !efectivo && (
               <Button variant="outline" className="w-full" disabled={procesando} onClick={() => onCambiarEstado(pedido, "PAGADO")}>
                 Confirmar pago manualmente
               </Button>

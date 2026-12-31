@@ -11,6 +11,7 @@ import com.seminario.heladeria.service.ClienteService;
 import com.seminario.heladeria.service.DatosTransferencia;
 import com.seminario.heladeria.service.PagoService;
 import com.seminario.heladeria.service.PedidoService;
+import com.seminario.heladeria.service.TransferenciaService;
 import jakarta.validation.Valid;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,17 +33,20 @@ public class PedidoController {
     private final PagoService pagoService;
     private final SseHub hub;
     private final DatosTransferencia datosTransferencia;
+    private final TransferenciaService transferenciaService;
 
     public PedidoController(PedidoService pedidoService,
                             ClienteService clienteService,
                             PagoService pagoService,
                             SseHub hub,
-                            DatosTransferencia datosTransferencia) {
+                            DatosTransferencia datosTransferencia,
+                            TransferenciaService transferenciaService) {
         this.pedidoService = pedidoService;
         this.clienteService = clienteService;
         this.pagoService = pagoService;
         this.hub = hub;
         this.datosTransferencia = datosTransferencia;
+        this.transferenciaService = transferenciaService;
     }
 
     /**
@@ -96,6 +100,19 @@ public class PedidoController {
         PedidoResponse response = pedidoService.buildResponse(pedido).paraCliente();
         response.setInitPoint(pagoService.getInitPoint(pedido.getIdPedido()));
         return ResponseEntity.ok(response);
+    }
+
+    /** "Ya transferí": alerts the shop (screens and Telegram) so somebody checks the account. */
+    @PostMapping("/{id}/transferencia-avisada")
+    public ResponseEntity<PedidoResponse> avisarTransferencia(
+            @AuthenticationPrincipal Usuario usuario,
+            @PathVariable Long id) {
+        Pedido pedido = pedidoService.findById(id);
+        if (!pedido.perteneceA(usuario.getIdUsuario())) {
+            return ResponseEntity.status(403).build();
+        }
+        transferenciaService.avisar(id);
+        return ResponseEntity.ok(pedidoService.buildResponse(pedido).paraCliente());
     }
 
     @PutMapping("/{id}")

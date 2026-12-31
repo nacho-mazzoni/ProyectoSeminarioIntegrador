@@ -11,7 +11,7 @@ test("CP-E2E-15 · la tienda online se cierra y se abre con la caja", async ({ b
   const pote = await producto(request, "Pote 1/2 Kg");
   const pedir = () => request.post(`${API_URL}/pedidos`, {
     headers: auth(tCliente),
-    data: { metodoEntrega: "retiro", metodoPago: "mercado_pago", detalles: [{ idProducto: pote.idProducto, cantidad: 1, idsSabor: [1] }] },
+    data: { metodoEntrega: "retiro", metodoPago: "transferencia", detalles: [{ idProducto: pote.idProducto, cantidad: 1, idsSabor: [1] }] },
   });
 
   const cliente = await (await browser.newContext({ storageState: USUARIOS.cliente.estado })).newPage();
@@ -52,7 +52,7 @@ test("CP-E2E-15 · la tienda online se cierra y se abre con la caja", async ({ b
   await local.getByRole("button", { name: /Abrir caja/ }).click();
   await expect(local.getByRole("button", { name: "Web abierta" })).toBeVisible();
   await cliente.reload();
-  await expect(cliente.getByRole("button", { name: "Confirmar y pagar" })).toBeEnabled();
+  await expect(cliente.getByRole("button", { name: "Confirmar pedido" })).toBeEnabled();
   await expect(cliente.getByText("Ahora estamos cerrados.")).toBeHidden();
 
   // 4. A pause during the shift: the till stays open and "Volver" changes nothing.

@@ -25,6 +25,10 @@ public class PedidoResponse {
     private String metodoPago;
     private String estadoPago;
     private String initPoint;
+    /** The customer says the transfer was sent and nobody checked it yet. */
+    private Instant transferenciaAvisadaEn;
+    /** The shop looked for the transfer and it was not in the account yet. */
+    private Instant transferenciaNoVistaEn;
     /** Cash handed over at the counter; null for online orders. */
     private BigDecimal montoRecibido;
     /** Change given back (montoRecibido - total); null for online orders. */
@@ -86,6 +90,8 @@ public class PedidoResponse {
         this.metodoPago = pago.getMetodoPago();
         this.estadoPago = pago.getEstadoPago();
         this.initPoint = pago.getInitPoint();
+        this.transferenciaAvisadaEn = pago.transferenciaPorRevisar() ? pago.getTransferenciaAvisadaEn() : null;
+        this.transferenciaNoVistaEn = pago.getTransferenciaNoVistaEn();
         this.montoRecibido = pago.getMontoRecibido();
         this.vuelto = pago.getMontoRecibido() != null && pago.getMonto() != null
                 ? pago.getMontoRecibido().subtract(pago.getMonto())
@@ -107,6 +113,8 @@ public class PedidoResponse {
     public String getMetodoPago() { return metodoPago; }
     public String getEstadoPago() { return estadoPago; }
     public String getInitPoint() { return initPoint; }
+    public Instant getTransferenciaAvisadaEn() { return transferenciaAvisadaEn; }
+    public Instant getTransferenciaNoVistaEn() { return transferenciaNoVistaEn; }
     public String getTomadoPor() { return tomadoPor; }
     public Instant getTomadoEn() { return tomadoEn; }
     public Instant getAceptadoEn() { return aceptadoEn; }

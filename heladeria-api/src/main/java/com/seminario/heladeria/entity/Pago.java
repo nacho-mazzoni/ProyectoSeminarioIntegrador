@@ -32,6 +32,14 @@ public class Pago {
     @Column(name = "monto_recibido", precision = 10, scale = 2)
     private BigDecimal montoRecibido;
 
+    /** The customer says the transfer was sent and nobody checked it yet; null once the shop did not find it. */
+    @Column(name = "transferencia_avisada_en")
+    private Instant transferenciaAvisadaEn;
+
+    /** The shop looked for the transfer and it was not there; null again when the customer insists. */
+    @Column(name = "transferencia_no_vista_en")
+    private Instant transferenciaNoVistaEn;
+
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "id_pedido", nullable = false, unique = true)
     private Pedido pedido;
@@ -75,6 +83,17 @@ public class Pago {
 
     public BigDecimal getMontoRecibido() { return montoRecibido; }
     public void setMontoRecibido(BigDecimal montoRecibido) { this.montoRecibido = montoRecibido; }
+
+    public Instant getTransferenciaAvisadaEn() { return transferenciaAvisadaEn; }
+    public void setTransferenciaAvisadaEn(Instant transferenciaAvisadaEn) { this.transferenciaAvisadaEn = transferenciaAvisadaEn; }
+
+    public Instant getTransferenciaNoVistaEn() { return transferenciaNoVistaEn; }
+    public void setTransferenciaNoVistaEn(Instant transferenciaNoVistaEn) { this.transferenciaNoVistaEn = transferenciaNoVistaEn; }
+
+    /** Whether somebody has to look for the transfer in the account now. */
+    public boolean transferenciaPorRevisar() {
+        return transferenciaAvisadaEn != null && "transferencia".equals(metodoPago) && "pendiente".equals(estadoPago);
+    }
 
     public Pedido getPedido() { return pedido; }
     public void setPedido(Pedido pedido) { this.pedido = pedido; }

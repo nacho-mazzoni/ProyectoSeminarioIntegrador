@@ -1,7 +1,7 @@
 // CP-CARGA-04 · Stress: raises the traffic step by step (80 % browsing, 20 % orders) until the system degrades.
 // It stops by itself when p95 goes over 3 s or more than 5 % of the requests fail: the summary shows where.
 import { check } from "k6";
-import { ADMIN, CLIENTE, abrirCajaSiEstaCerrada, aprobarPago, cerrarCaja, fijarStock, login, mirarCatalogo, pedidoOnline, producto } from "./lib/comun.js";
+import { ADMIN, CLIENTE, abrirCajaSiEstaCerrada, cerrarCaja, confirmarTransferencia, fijarStock, login, mirarCatalogo, pedidoOnline, producto } from "./lib/comun.js";
 
 export const options = {
   scenarios: {
@@ -42,7 +42,7 @@ export default function (d) {
   } else {
     const res = pedidoOnline(d.cliente, d.p);
     if (check(res, { "pedido creado": (r) => r.status === 200 || r.status === 201 })) {
-      aprobarPago(res.json("idPedido") || res.json("pedido.idPedido"));
+      confirmarTransferencia(d.admin, res.json("idPedido") || res.json("pedido.idPedido"));
     }
   }
 }

@@ -79,7 +79,7 @@ class TiendaOnlineIntegrationTest {
         d.setIdsSabor(List.of(1L));
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(d));
         return request;
     }

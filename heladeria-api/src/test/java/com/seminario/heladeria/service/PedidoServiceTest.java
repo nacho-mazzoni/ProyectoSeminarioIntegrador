@@ -82,7 +82,7 @@ class PedidoServiceTest {
     void crear_shouldApplyPromoDiscount() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setCodigoPromocion("PROMO20");
         request.setDetalles(List.of(detalleRequest));
 
@@ -113,7 +113,7 @@ class PedidoServiceTest {
     void crear_shouldNotAddDeliveryCostForRetiro() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalleRequest));
 
         Pedido pedido = pedidoService.crear(cliente, request);
@@ -126,7 +126,7 @@ class PedidoServiceTest {
     void crear_shouldCreateHistorialEstado() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalleRequest));
 
         Pedido pedido = pedidoService.crear(cliente, request);
@@ -146,7 +146,7 @@ class PedidoServiceTest {
 
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(det));
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
@@ -158,7 +158,7 @@ class PedidoServiceTest {
     void crear_shouldThrowWhenPromoInvalid() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setCodigoPromocion("CODIGO_INVALIDO");
         request.setDetalles(List.of(detalleRequest));
 
@@ -171,7 +171,7 @@ class PedidoServiceTest {
     void crear_shouldThrowWhenPromoExpired() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setCodigoPromocion("EXPIRADA");
         request.setDetalles(List.of(detalleRequest));
 
@@ -197,7 +197,7 @@ class PedidoServiceTest {
     void crear_shouldWorkWithoutPromo() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalleRequest));
 
         Pedido pedido = pedidoService.crear(cliente, request);
@@ -225,7 +225,7 @@ class PedidoServiceTest {
     void crear_shouldPersistTrackingAndConsumeFlavorStockByWeight() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalleRequest));
 
         Pedido pedido = pedidoService.crear(cliente, request);
@@ -249,7 +249,7 @@ class PedidoServiceTest {
         detalle.setIdsSabor(List.of(1L));
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalle));
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
@@ -261,7 +261,7 @@ class PedidoServiceTest {
         detalleRequest.setIdsSabor(List.of(1L, 1L));
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalleRequest));
 
         assertThatThrownBy(() -> pedidoService.crear(cliente, request))
@@ -272,7 +272,7 @@ class PedidoServiceTest {
     void cancelar_shouldRestoreFlavorStock() {
         PedidoRequest request = new PedidoRequest();
         request.setMetodoEntrega("retiro");
-        request.setMetodoPago("efectivo");
+        request.setMetodoPago("transferencia");
         request.setDetalles(List.of(detalleRequest));
         Pedido pedido = pedidoService.crear(cliente, request);
 

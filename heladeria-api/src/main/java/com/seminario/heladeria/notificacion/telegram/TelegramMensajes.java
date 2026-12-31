@@ -41,12 +41,42 @@ public final class TelegramMensajes {
         sb.append("💵 <b>").append(precio(a.total())).append("</b> · ").append(pago(a)).append('\n');
         sb.append("🕐 ").append(hora(a.fecha()));
         if (a.numeroSeguimiento() != null) sb.append(" · <code>").append(esc(a.numeroSeguimiento())).append("</code>");
-        if (urlPanel != null && !urlPanel.isBlank()) {
-            String q = a.numeroSeguimiento() != null ? a.numeroSeguimiento() : String.valueOf(a.idPedido());
-            sb.append("\n🔗 ").append(esc(urlPanel.replaceAll("/+$", "")))
-                    .append("/admin/pedidos?q=").append(URLEncoder.encode(q, StandardCharsets.UTF_8));
-        }
+        sb.append(enlace(a, urlPanel));
         return sb.toString();
+    }
+
+    /** The customer says the transfer was sent: only a person looking at the account can confirm it. */
+    public static String transferencia(AvisoPedidoResponse a, String urlPanel) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("💸 <b>Revisar transferencia · Pedido ").append(a.etiqueta()).append("</b>\n\n");
+        sb.append("El cliente avisó que transfirió <b>").append(precio(a.total())).append("</b>.\n");
+        sb.append("Mirá la cuenta y confirmala en el panel: hasta entonces el pedido no se prepara.\n\n");
+        if (a.transferenciaAvisadaEn() != null) sb.append("🕐 ").append(hora(a.transferenciaAvisadaEn())).append(" · ");
+        sb.append(a.numeroSeguimiento() == null ? a.etiqueta() : "<code>" + esc(a.numeroSeguimiento()) + "</code>");
+        sb.append(enlace(a, urlPanel));
+        return sb.toString();
+    }
+
+    /** Line appended to the transfer message once somebody checked it. */
+    public static String cierreTransferencia(AvisoPedidoResponse a, Instant cuando) {
+        String estado = a.estado() == null ? "" : a.estado();
+        return switch (estado) {
+            case "PENDIENTE" -> "🔎 <b>Todavía no llegó</b>, le avisamos al cliente · " + hora(cuando);
+            case "CANCELADO", "RECHAZADO" -> "❌ <b>Pedido cancelado</b> · " + hora(cuando);
+            default -> "✅ <b>Transferencia confirmada</b> · " + hora(cuando);
+        };
+    }
+
+    public static String transferenciaEscalada(AvisoPedidoResponse a, Instant ahora) {
+        long minutos = Math.max(1, Duration.between(a.transferenciaAvisadaEn(), ahora).toMinutes());
+        return "⚠️ <b>Nadie revisó la transferencia del pedido " + a.etiqueta() + "</b> (" + minutos
+                + " min). El cliente está esperando.";
+    }
+
+    private static String enlace(AvisoPedidoResponse a, String urlPanel) {
+        if (urlPanel == null || urlPanel.isBlank()) return "";
+        String q = a.numeroSeguimiento() != null ? a.numeroSeguimiento() : String.valueOf(a.idPedido());
+        return "\n🔗 " + esc(urlPanel.replaceAll("/+$", "")) + "/admin/pedidos?q=" + URLEncoder.encode(q, StandardCharsets.UTF_8);
     }
 
     /** Line appended to the original message when the alert is closed. */
